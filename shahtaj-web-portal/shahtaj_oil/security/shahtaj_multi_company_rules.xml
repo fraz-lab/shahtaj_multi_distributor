@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+      Global multi-company isolation for Shahtaj ops models.
+      Users only see rows whose company_id is in their allowed companies.
+      Manufacturer (multi-company + all Dist companies) sees everything they are allowed.
+      Loaded with noupdate=0 so upgrades keep domains in sync.
+    -->
+    <data noupdate="0">
+
+        <record id="rule_shahtaj_zone_company" model="ir.rule">
+            <field name="name">Shahtaj Zone: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_zone"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_route_company" model="ir.rule">
+            <field name="name">Shahtaj Route: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_route"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_weekly_schedule_company" model="ir.rule">
+            <field name="name">Shahtaj Weekly Schedule: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_weekly_schedule"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_visit_task_company" model="ir.rule">
+            <field name="name">Shahtaj Visit Task: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_visit_task"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_visit_company" model="ir.rule">
+            <field name="name">Shahtaj Visit: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_visit"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_visit_target_company" model="ir.rule">
+            <field name="name">Shahtaj Visit Target: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_visit_target"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_dm_delivery_company" model="ir.rule">
+            <field name="name">Shahtaj DM Delivery: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_dm_delivery"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <!-- Office staff: all users whose home company is in Dist allowed companies.
+             Own-domain only (never HQ / other Dist). Self included via company_id. -->
+        <record id="rule_shahtaj_distributor_read_staff" model="ir.rule">
+            <field name="name">Distributor: users in own companies</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="domain_force">[
+                '|',
+                ('id', '=', user.id),
+                ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(6, 0, [ref('group_shahtaj_office_ops')])]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Manufacturer: read Dist / OB / DM users across allowed companies -->
+        <record id="rule_shahtaj_manufacturer_read_staff" model="ir.rule">
+            <field name="name">Manufacturer: read distributor and field staff</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="domain_force">[
+                '|', '|', '|',
+                ('shahtaj_is_distributor', '=', True),
+                ('shahtaj_is_order_booker', '=', True),
+                ('shahtaj_is_delivery_man', '=', True),
+                ('id', '=', user.id),
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_manufacturer'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Manufacturer sees ALL companies (OR with employee rule id in company_ids).
+             Required to list/create/open Dist tenants without Settings Admin. -->
+        <record id="rule_shahtaj_manufacturer_company_all" model="ir.rule">
+            <field name="name">Manufacturer: all companies</field>
+            <field name="model_id" ref="base.model_res_company"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_manufacturer'))]"/>
+        </record>
+
+    </data>
+</odoo>

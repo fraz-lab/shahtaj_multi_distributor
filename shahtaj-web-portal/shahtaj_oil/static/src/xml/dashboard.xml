@@ -1,0 +1,1074 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.DashboardViewTemplate" owl="1">
+
+        <style>
+            .smooth-accordion {
+                display: grid;
+                grid-template-rows: 0fr;
+                transition: grid-template-rows 0.3s ease-in-out, opacity 0.3s ease-in-out;
+                opacity: 0;
+            }
+            .smooth-accordion.open {
+                grid-template-rows: 1fr;
+                opacity: 1;
+            }
+            .smooth-accordion-inner {
+                overflow: hidden;
+            }
+            .so-ov-page {
+                max-width: 1320px;
+                margin: 0 auto;
+            }
+            .so-ov-board {
+                display: grid;
+                grid-template-columns: repeat(12, minmax(0, 1fr));
+                gap: 1rem;
+                align-items: stretch;
+                position: relative;
+            }
+            .so-ov-board > div {
+                grid-column: span 12;
+                min-width: 0;
+            }
+            @media (min-width: 992px) {
+                .so-ov-board > .so-ov-span-4 { grid-column: span 4; }
+                .so-ov-board > .so-ov-span-6 { grid-column: span 6; }
+            }
+            @media (min-width: 1200px) {
+                .so-ov-board > .so-ov-span-5 { grid-column: span 5; }
+                .so-ov-board > .so-ov-span-7 { grid-column: span 7; }
+                .so-ov-board > .so-ov-span-8 { grid-column: span 8; }
+            }
+            .so-ov-card {
+                background: #ffffff;
+                border: 1px solid #e8edf4;
+                border-radius: 20px;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+                height: 100%;
+                overflow: hidden;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+            .so-ov-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+            }
+            .so-ov-icon {
+                width: 44px;
+                height: 44px;
+                border-radius: 14px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .so-ov-icon--indigo { background: #eef2ff; color: #4f46e5; }
+            .so-ov-icon--teal { background: #ccfbf1; color: #0f766e; }
+            .so-ov-icon--violet { background: #f3e8ff; color: #7c3aed; }
+            .so-ov-icon--amber { background: #fef3c7; color: #d97706; }
+            .so-ov-icon--sky { background: #e0f2fe; color: #0284c7; }
+            .so-ov-icon--gold { background: #dbeafe; color: #2563eb; }
+            .so-ov-metric {
+                background: #f8fafc;
+                border: 1px solid transparent;
+                border-radius: 16px;
+                padding: 14px 16px;
+                cursor: pointer;
+                min-width: 0;
+                height: 100%;
+                transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+            }
+            .so-ov-metric:hover {
+                background: #eef2ff;
+                border-color: #c7d2fe;
+                transform: translateY(-1px);
+            }
+            .so-ov-metric--warn {
+                background: #fff7ed;
+            }
+            .so-ov-metric--warn:hover {
+                background: #ffedd5;
+                border-color: #fdba74;
+            }
+            .so-ov-metric--danger {
+                background: #fef2f2;
+            }
+            .so-ov-metric--danger:hover {
+                background: #fee2e2;
+                border-color: #fca5a5;
+            }
+            .so-ov-metric--live {
+                background: #ecfdf5;
+            }
+            .so-ov-metric--live:hover {
+                background: #d1fae5;
+                border-color: #6ee7b7;
+            }
+            .so-ov-group-title {
+                font-size: 12px;
+                font-weight: 700;
+                color: #475569;
+                letter-spacing: 0.02em;
+                margin-bottom: 8px;
+            }
+            .so-ov-metric-label {
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: #64748b;
+                margin-bottom: 6px;
+            }
+            .so-ov-metric-value {
+                font-size: 1.75rem;
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1.1;
+                letter-spacing: -0.03em;
+            }
+            .so-ov-bar {
+                height: 8px;
+                background: #e2e8f0;
+                border-radius: 999px;
+                overflow: hidden;
+            }
+            .so-ov-bar-fill {
+                height: 100%;
+                border-radius: 999px;
+                background: linear-gradient(90deg, #34d399, #059669);
+                transition: width 0.4s ease;
+            }
+            .so-ov-chip {
+                border: 0;
+                border-radius: 999px;
+                padding: 8px 14px;
+                font-size: 13px;
+                font-weight: 700;
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                cursor: default;
+            }
+            .so-ov-chip--warn { background: #fff7ed; color: #c2410c; }
+            .so-ov-chip--amber { background: #fef3c7; color: #b45309; }
+            .so-ov-chip--red { background: #fef2f2; color: #b91c1c; }
+            .so-ov-pulse {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: #10b981;
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+                animation: so-ov-pulse 1.6s infinite;
+            }
+            @keyframes so-ov-pulse {
+                0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+                70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+                100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+            }
+            .so-ov-finance {
+                position: relative;
+                overflow: hidden;
+                background: linear-gradient(135deg, rgba(30, 64, 175, 0.22) 0%, rgba(29, 78, 216, 0.28) 48%, rgba(37, 99, 235, 0.32) 100%);
+                color: #1e3a8a;
+                border: 0;
+                box-shadow: 0 16px 40px rgba(29, 78, 216, 0.14);
+            }
+            .so-ov-finance:hover {
+                transform: none;
+                box-shadow: 0 20px 48px rgba(29, 78, 216, 0.2);
+            }
+            .so-ov-finance::after {
+                content: "";
+                position: absolute;
+                width: 280px;
+                height: 280px;
+                right: -80px;
+                top: -90px;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(250, 204, 21, 0.32) 0%, rgba(250, 204, 21, 0) 70%);
+                pointer-events: none;
+            }
+            .so-ov-finance-metric {
+                background: rgba(255, 255, 255, 0.58);
+                border: 1px solid rgba(30, 64, 175, 0.14);
+                border-radius: 16px;
+                padding: 16px;
+                cursor: pointer;
+                height: 100%;
+                backdrop-filter: blur(8px);
+                transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+            }
+            .so-ov-finance-metric:hover {
+                background: rgba(255, 255, 255, 0.78);
+                border-color: rgba(250, 204, 21, 0.7);
+                transform: translateY(-1px);
+            }
+            .so-ov-finance-label {
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.07em;
+                text-transform: uppercase;
+                color: #1d4ed8;
+                margin-bottom: 8px;
+            }
+            .so-ov-finance-value {
+                font-size: 1.35rem;
+                font-weight: 800;
+                color: #1e3a8a;
+                line-height: 1.2;
+                letter-spacing: -0.03em;
+            }
+            .so-ov-finance-value.so-ov-finance-value--neg {
+                color: #b45309;
+            }
+            .so-ov-range {
+                display: inline-flex;
+                background: rgba(255, 255, 255, 0.5);
+                border-radius: 999px;
+                padding: 3px;
+                position: relative;
+                z-index: 1;
+            }
+            .so-ov-range button {
+                border: 0;
+                background: transparent;
+                color: #1e40af;
+                font-weight: 700;
+                font-size: 12px;
+                padding: 6px 12px;
+                border-radius: 999px;
+            }
+            .so-ov-range button.active {
+                background: #facc15;
+                color: #1e3a8a;
+            }
+            .so-ov-chart {
+                position: relative;
+                height: 240px;
+                z-index: 1;
+                margin-top: 8px;
+            }
+            .so-ov-loading {
+                position: absolute;
+                inset: 0;
+                z-index: 4;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                background: rgba(255, 255, 255, 0.78);
+                backdrop-filter: blur(2px);
+            }
+            .so-ov-finance .so-ov-loading {
+                background: rgba(239, 246, 255, 0.78);
+            }
+            .so-ov-loading--board {
+                background: rgba(255, 255, 255, 0.94);
+            }
+            .so-ov-bills-metric .so-ov-metric-value {
+                font-size: 1.5rem;
+            }
+        </style>
+
+        <div class="d-flex w-100 h-100 bg-light position-relative overflow-hidden">
+
+            <div t-if="this.state.isSidebarOpen" class="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-md-none" style="z-index: 1040;" t-on-click="toggleSidebar"></div>
+
+            <div t-attf-class="bg-white border-end shadow-sm flex-column overflow-y-auto transition-all #{this.state.isSidebarOpen ? 'position-fixed top-0 start-0 d-flex h-100' : 'd-none d-md-flex h-100 position-relative'}" style="width: 280px; min-width: 280px; z-index: 1050;">
+
+                <div class="p-4 border-bottom text-center bg-white position-relative">
+                    <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-2 d-md-none shadow-sm" t-on-click="toggleSidebar">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x">
+                            <path d="M18 6 6 18"/>
+                            <path d="m6 6 12 12"/>
+                        </svg>
+                    </button>
+                    <img src="/web/binary/company_logo" alt="Shahtaj Oil Logo" style="max-height: 100px; width: 100%; object-fit: contain;" class="mb-2 mt-2 mt-md-0"/>
+                    <h6 class="mb-0 fw-bold text-dark mt-2" t-esc="this.portalTitle"/>
+                </div>
+
+                <div class="list-group list-group-flush p-3 fw-bold flex-grow-1">
+                    <!-- NEW: Dashboard Overview Button -->
+                    <div class="mb-2">
+                        <button t-on-click="() => this.switchTab('overview')" data-shahtaj-nav="overview" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center transition-all w-100" t-att-style="this.state.activeTab === 'overview' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <span class="me-3 d-flex align-items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard">
+                                    <rect width="7" height="9" x="3" y="3" rx="1"/>
+                                    <rect width="7" height="5" x="14" y="3" rx="1"/>
+                                    <rect width="7" height="9" x="14" y="12" rx="1"/>
+                                    <rect width="7" height="5" x="3" y="16" rx="1"/>
+                                </svg>
+                            </span>
+                            Dashboard Overview
+                        </button>
+                    </div>
+                    <div class="mb-2" t-if="this.canSeeMenu('territory')">
+                        
+                        <button t-on-click="() => this.toggleMenu('territory', 'areas')" data-shahtaj-nav="territory" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'territory' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map">
+                                        <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/>
+                                        <path d="M15 5.764v15"/>
+                                        <path d="M9 3.236v15"/>
+                                    </svg>
+                                </span>
+                                Territory &amp; Routes
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.territory ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.territory ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('territory', 'areas')" t-on-click="() => this.switchTab('territory', 'areas')" data-shahtaj-nav="territory" data-shahtaj-sub="areas" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'territory' and this.state.activeSubTab === 'areas' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Zones</button>
+                                    <button t-if="this.canSee('territory', 'routes')" t-on-click="() => this.switchTab('territory', 'routes')" data-shahtaj-nav="territory" data-shahtaj-sub="routes" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'territory' and this.state.activeSubTab === 'routes' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Routes</button>
+                                    <button t-if="this.canSee('territory', 'shops')" t-on-click="() => this.switchTab('territory', 'shops')" data-shahtaj-nav="territory" data-shahtaj-sub="shops" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'territory' and this.state.activeSubTab === 'shops' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Shops</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2" t-if="this.canSeeMenu('warehouse')">
+                        <button t-on-click="() => this.toggleMenu('warehouse', 'inventory')" data-shahtaj-nav="warehouse" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'warehouse' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-warehouse">
+                                        <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/>
+                                        <path d="M6 18h12"/>
+                                        <path d="M6 14h12"/>
+                                        <rect width="12" height="12" x="6" y="10"/>
+                                    </svg>
+                                </span>
+                                Warehouse &amp; Stock
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.warehouse ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.warehouse ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('warehouse', 'inventory')" t-on-click="() => this.switchTab('warehouse', 'inventory')" data-shahtaj-nav="warehouse" data-shahtaj-sub="inventory" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'warehouse' and this.state.activeSubTab === 'inventory' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Product List</button>
+                                    <button t-if="this.canSee('warehouse', 'management')" t-on-click="() => this.switchTab('warehouse', 'management')" data-shahtaj-nav="warehouse" data-shahtaj-sub="management" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'warehouse' and this.state.activeSubTab === 'management' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Stock Overview</button>
+                                    <button t-if="this.canSee('warehouse', 'taxes')" t-on-click="() => this.switchTab('warehouse', 'taxes')" data-shahtaj-nav="warehouse" data-shahtaj-sub="taxes" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'warehouse' and this.state.activeSubTab === 'taxes' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Sales Taxes</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2" t-if="this.canSeeMenu('operations')">
+                        <button t-on-click="() => this.toggleMenu('operations', 'checkins')" data-shahtaj-nav="operations" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'operations' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity">
+                                        <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.48 12H2"/>
+                                    </svg>
+                                </span>
+                                Operations Tracking
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.operations ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.operations ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('operations', 'checkins')" t-on-click="() => this.openCheckins()" data-shahtaj-nav="operations" data-shahtaj-sub="checkins" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'operations' and this.state.activeSubTab === 'checkins' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Shop Check-ins/GPS</button>
+                                    <button t-if="this.canSee('operations', 'deliveries')" t-on-click="() => this.openDmOperations()" data-shahtaj-nav="operations" data-shahtaj-sub="deliveries" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'operations' and this.state.activeSubTab === 'deliveries' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">DM Operations</button>
+                                    <button t-if="this.canSee('operations', 'orders')" t-on-click="() => this.switchTab('operations', 'orders')" data-shahtaj-nav="operations" data-shahtaj-sub="orders" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'operations' and this.state.activeSubTab === 'orders' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Live Orders</button>
+                                    <button t-if="this.canSee('operations', 'performance')" t-on-click="() => this.switchTab('operations', 'performance')" data-shahtaj-nav="operations" data-shahtaj-sub="performance" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'operations' and this.state.activeSubTab === 'performance' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Bookers Performance</button>
+                                    <button t-if="this.canSee('operations', 'dm_performance')" t-on-click="() => this.switchTab('operations', 'dm_performance')" data-shahtaj-nav="operations" data-shahtaj-sub="dm_performance" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'operations' and this.state.activeSubTab === 'dm_performance' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">DM Performance</button>
+                                    
+                                   
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2" t-if="this.canSeeMenu('financials')">
+                        <button t-on-click="() => this.toggleMenu('financials', 'money')" data-shahtaj-nav="financials" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'financials' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dollar-sign">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/>
+                                        <path d="M12 18V6"/>
+                                    </svg>
+                                </span>
+                                Financials
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.financials ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.financials ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('financials', 'money')" t-on-click="() => this.switchTab('financials', 'money')" data-shahtaj-nav="financials" data-shahtaj-sub="money" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and this.state.activeSubTab === 'money' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Money Overview</button>
+                                    <button t-if="this.canSee('financials', 'cash')" t-on-click="() => this.switchTab('financials', 'cash')" data-shahtaj-nav="financials" data-shahtaj-sub="cash" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and this.state.activeSubTab === 'cash' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Cash Activity</button>
+                                    <button t-if="this.canSee('financials', 'invoices')" t-on-click="() => this.switchTab('financials', 'invoices')" data-shahtaj-nav="financials" data-shahtaj-sub-group="invoices,all_orders,orders,customer_invoices,payments,credit_notes" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and ['invoices', 'all_orders', 'orders', 'customer_invoices', 'payments', 'credit_notes'].includes(this.state.activeSubTab) ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Invoice Management</button>
+                                    <button t-if="this.canSee('financials', 'po_management')" t-on-click="() => this.switchTab('financials', 'po_management')" data-shahtaj-nav="financials" data-shahtaj-sub-group="po_management,purchase_orders,receipts,vendor_bills,vendors" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and ['po_management', 'purchase_orders', 'receipts', 'vendor_bills', 'vendors'].includes(this.state.activeSubTab) ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">PO Management</button>
+                                    <button t-if="this.canSee('financials', 'credit')" t-on-click="() => this.switchTab('financials', 'credit')" data-shahtaj-nav="financials" data-shahtaj-sub-group="credit,balances" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and ['credit', 'balances'].includes(this.state.activeSubTab) ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Credit Risk Control</button>
+                                    <!-- Hidden for now; uncomment to restore
+                                    <button t-on-click="() => this.switchTab('financials', 'tax_ledger')" data-shahtaj-nav="financials" data-shahtaj-sub="tax_ledger" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and this.state.activeSubTab === 'tax_ledger' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Tax Ledger</button>
+                                    <button t-on-click="() => this.switchTab('financials', 'expenses')" data-shahtaj-nav="financials" data-shahtaj-sub="expenses" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and this.state.activeSubTab === 'expenses' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Expense Management</button>
+                                    <button t-on-click="() => this.switchTab('financials', 'pnl')" data-shahtaj-nav="financials" data-shahtaj-sub="pnl" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'financials' and this.state.activeSubTab === 'pnl' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Profit &amp; Loss</button>
+                                    -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2" t-if="this.canSeeMenu('schedules')">
+                        <button t-on-click="() => this.toggleMenu('schedules', 'schedules')" data-shahtaj-nav="schedules" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'schedules' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-days">
+                                        <path d="M8 2v4"/>
+                                        <path d="M16 2v4"/>
+                                        <rect width="18" height="18" x="3" y="4" rx="2"/>
+                                        <path d="M3 10h18"/>
+                                        <path d="M8 14h.01"/>
+                                        <path d="M12 14h.01"/>
+                                        <path d="M16 14h.01"/>
+                                        <path d="M8 18h.01"/>
+                                        <path d="M12 18h.01"/>
+                                        <path d="M16 18h.01"/>
+                                    </svg>
+                                </span>
+                                Schedules &amp; Targets
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.schedules ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.schedules ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('schedules', 'schedules')" t-on-click="() => this.switchTab('schedules', 'schedules')" data-shahtaj-nav="schedules" data-shahtaj-sub="schedules" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'schedules' and this.state.activeSubTab === 'schedules' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Weekly Schedules</button>
+                                    <button t-if="this.canSee('schedules', 'targets')" t-on-click="() => this.switchTab('schedules', 'targets')" data-shahtaj-nav="schedules" data-shahtaj-sub="targets" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'schedules' and this.state.activeSubTab === 'targets' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Performance Targets</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <hr class="my-2"/>
+                    <button t-if="this.canSeeMenu('staff')" t-on-click="() => this.switchTab('staff')" data-shahtaj-nav="staff" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded mb-2 text-start d-flex align-items-center transition-all" t-att-style="this.state.activeTab === 'staff' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                        <span class="me-3 d-flex align-items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </span>
+                        Staff Management
+                    </button>
+ <div class="mb-2" t-if="this.canSeeMenu('accounting')">
+                        <button t-on-click="() => this.toggleMenu('accounting', 'journals')" data-shahtaj-nav="accounting" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'accounting' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open">
+                                        <path d="M12 7v14"/>
+                                        <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
+                                    </svg>
+                                </span>
+                                Accounting
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.accounting ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.accounting ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('accounting', 'journals')" t-on-click="() => this.switchTab('accounting', 'journals')" data-shahtaj-nav="accounting" data-shahtaj-sub="journals" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'accounting' and this.state.activeSubTab === 'journals' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Journals</button>
+                                    <button t-if="this.canSee('accounting', 'accounts')" t-on-click="() => this.switchTab('accounting', 'accounts')" data-shahtaj-nav="accounting" data-shahtaj-sub="accounts" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'accounting' and this.state.activeSubTab === 'accounts' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Chart of Accounts</button>
+                                    <button t-if="this.canSee('accounting', 'audit')" t-on-click="() => this.switchTab('accounting', 'audit')" data-shahtaj-nav="accounting" data-shahtaj-sub="audit" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'accounting' and this.state.activeSubTab === 'audit' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Audit Trail</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2" t-if="this.canSeeMenu('reports')">
+                        <button t-on-click="() => this.toggleMenu('reports', 'field_reports')" data-shahtaj-nav="reports" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'reports' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <div class="d-flex align-items-center">
+                                <span class="me-3 d-flex align-items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flag">
+                                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                                        <line x1="4" x2="4" y1="22" y2="15"/>
+                                    </svg>
+                                </span>
+                                Reports
+                            </div>
+                            <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.reports ? 'transform: rotate(180deg);' : ''">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div t-attf-class="smooth-accordion #{this.state.expandedMenus.reports ? 'open' : ''}">
+                            <div class="smooth-accordion-inner">
+                                <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
+                                    <button t-if="this.canSee('reports', 'field_reports')" t-on-click="() => this.switchTab('reports', 'field_reports')" data-shahtaj-nav="reports" data-shahtaj-sub="field_reports" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'field_reports' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Field Reports</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                   
+
+                    <button t-if="this.canSeeMenu('settings')" t-on-click="() => this.switchTab('settings')" data-shahtaj-nav="settings" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded mb-2 text-start d-flex align-items-center transition-all" t-att-style="this.state.activeTab === 'settings' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                        <span class="me-3 d-flex align-items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings">
+                                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </span>
+                        Settings
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="flex-grow-1 d-flex flex-column h-100" style="min-width: 0;">
+
+                <div class="d-md-none bg-white p-3 border-bottom d-flex justify-content-between align-items-center shadow-sm flex-shrink-0" style="z-index: 1020;">
+                    <div class="d-flex align-items-center">
+                        <img src="/web/binary/company_logo" alt="Logo" style="height: 32px;" class="me-2 object-fit-contain"/>
+                        <h6 class="mb-0 fw-bold text-dark">Portal</h6>
+                    </div>
+                    <button class="btn btn-light border shadow-sm px-2 py-1" t-on-click="toggleSidebar">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-menu">
+                            <line x1="4" x2="20" y1="12" y2="12"/>
+                            <line x1="4" x2="20" y1="6" y2="6"/>
+                            <line x1="4" x2="20" y1="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="flex-grow-1 p-2 p-md-3 overflow-y-auto position-relative d-flex flex-column" style="min-height: 0; background-color: #f8fafc;">
+                    
+
+                    <!-- THE LOGO LOADING OVERLAY -->
+                    <t t-if="!this.contentReady">
+
+                        <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center" style="background-color: rgba(248, 250, 252, 0.85); z-index: 1000; backdrop-filter: blur(3px); pointer-events: auto;" t-on-click.stop.prevent="" t-on-mousedown.stop.prevent="">
+
+                            <div t-if="this.state.companyLogoSrc">
+                                <img t-att-src="this.state.companyLogoSrc" alt="" style="height: 142px; width: auto; object-fit: contain;"/>
+                            </div>
+
+                            <h5 class="fw-bold text-muted d-flex align-items-center" style="letter-spacing: 0.5px;">
+                                <span class="spinner-border spinner-border-sm text-primary me-2" role="status"></span>
+                                Loading Workspace...
+                            </h5>
+                        </div>
+                    </t>
+
+                    <!-- MASTER DASHBOARD OVERVIEW -->
+                    <div t-if="this.contentReady and this.state.renderedTab === 'overview'" class="p-2 p-md-3">
+                        <div class="so-ov-page">
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <h2 class="fw-bold text-dark mb-0">System Overview</h2>
+                                    </div>
+                                    <div class="text-muted">A snapshot of your network, field activity, and stock.</div>
+                                    <div class="small text-secondary mt-1" t-esc="this.overviewDateLabel"/>
+                                </div>
+                                <button class="btn btn-dark fw-bold shadow-sm d-inline-flex align-items-center px-3 py-2 rounded-3" t-on-click="() => this.fetchMasterKPIs({ force: true })" t-att-disabled="this.state.isLoadingKpis" title="Refresh KPIs">
+                                    <span t-if="this.state.isLoadingKpis" class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <i t-else="" class="fa fa-refresh me-2"></i>
+                                    Refresh
+                                </button>
+                            </div>
+
+                            <div t-if="this.hasAttentionItems" class="d-flex flex-wrap gap-2 mb-4">
+                                <span t-if="this.canSeeCard('territory') and this.state.kpis.pendingShops > 0" class="so-ov-chip so-ov-chip--warn">
+                                    <t t-esc="this.state.kpis.pendingShops"/> shops awaiting approval
+                                </span>
+                                <span t-if="this.canSeeCard('deliveryJobs') and this.state.kpis.pendingDeliveries > 0" class="so-ov-chip so-ov-chip--amber">
+                                    <t t-esc="this.state.kpis.pendingDeliveries"/> pending deliveries
+                                </span>
+                                <span t-if="this.canSeeCard('dispatch') and this.state.kpis.ordersToDispatch > 0" class="so-ov-chip so-ov-chip--amber">
+                                    <t t-esc="this.state.kpis.ordersToDispatch"/> orders to dispatch
+                                </span>
+                                <span t-if="this.canSeeCard('deliveryJobs') and this.state.kpis.dmInTransit > 0" class="so-ov-chip so-ov-chip--amber">
+                                    <t t-esc="this.state.kpis.dmInTransit"/> jobs in transit
+                                </span>
+                                <span t-if="this.canSeeCard('warehouse') and this.state.kpis.outOfStockProducts > 0" class="so-ov-chip so-ov-chip--red">
+                                    <t t-esc="this.state.kpis.outOfStockProducts"/> products out of stock
+                                </span>
+                                <span t-if="this.canSeeCard('invoices') and this.state.kpis.toInvoice > 0" class="so-ov-chip so-ov-chip--warn">
+                                    <t t-esc="this.state.kpis.toInvoice"/> orders to invoice
+                                </span>
+                            </div>
+
+                            <div class="position-relative">
+                            <div class="so-ov-board">
+                                <div t-if="this.canSeeCard('territory')" t-att-class="this.overviewSpanClass('territory')">
+                                    <div class="so-ov-card p-4">
+                                        <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="so-ov-icon so-ov-icon--indigo">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/>
+                                                        <path d="M15 5.764v15"/>
+                                                        <path d="M9 3.236v15"/>
+                                                    </svg>
+                                                </div>
+                                                <div>
+                                                    <h5 class="fw-bold mb-0 text-dark">Territory</h5>
+                                                    <small class="text-muted">Zones, routes, and the retail network</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-6 col-md-3">
+                                                <div class="so-ov-metric" t-on-click="() => this.switchTab('territory', 'areas')">
+                                                    <div class="so-ov-metric-label">Zones</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.totalZones"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6 col-md-3">
+                                                <div class="so-ov-metric" t-on-click="() => this.switchTab('territory', 'routes')">
+                                                    <div class="so-ov-metric-label">Routes</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.totalRoutes"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6 col-md-3">
+                                                <div class="so-ov-metric" t-on-click="() => this.switchTab('territory', 'shops')">
+                                                    <div class="so-ov-metric-label">Shops</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.totalShops"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6 col-md-3">
+                                                <div t-attf-class="so-ov-metric #{this.state.kpis.pendingShops > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="() => this.openShops({ shopStatus: 'pending' })">
+                                                    <div class="so-ov-metric-label">Pending</div>
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.pendingShops"/>
+                                                        <span t-if="this.state.kpis.pendingShops > 0" class="badge rounded-pill bg-warning ">Review</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="so-ov-metric" t-on-click="openRegisteredShops">
+                                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                                        <div class="so-ov-metric-label mb-0">Shops registered by OBs</div>
+                                                        <input type="date" class="form-control form-control-sm" style="max-width: 150px;"
+                                                               t-att-value="this.state.shopRegDate"
+                                                               t-on-click.stop=""
+                                                               t-on-change="onShopRegDateChange"/>
+                                                    </div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.shopsRegisteredByOb"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div t-if="this.showFieldCard" t-att-class="this.overviewSpanClass('field')">
+                                    <div class="so-ov-card p-4 position-relative">
+                                        <div class="d-flex align-items-start justify-content-between gap-3 mb-4 flex-wrap">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="so-ov-icon so-ov-icon--teal">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.48 12H2"/>
+                                                    </svg>
+                                                </div>
+                                                <div>
+                                                    <h5 class="fw-bold mb-0 text-dark">Field Activity</h5>
+                                                    <small class="text-muted">Check-ins, orders, and deliveries for <t t-esc="this.opsDateLabel"/></small>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <input type="date" class="form-control form-control-sm" style="max-width: 150px;"
+                                                       t-att-value="this.state.opsDate"
+                                                       t-att-disabled="this.state.isLoadingOps"
+                                                       t-on-click.stop=""
+                                                       t-on-change="onOpsDateChange"/>
+                                                <span t-if="this.isOpsDateToday" class="badge rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2" style="background: #ecfdf5; color: #047857;">
+                                                    <span class="so-ov-pulse"></span>
+                                                    Live
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div class="so-ov-ops-group" t-if="this.canSeeCard('checkins') or this.canSeeCard('orders')">
+                                            <div class="so-ov-group-title">OB Operations</div>
+                                            <div class="row g-2">
+                                                <div t-att-class="this.obMetricColClass" t-if="this.canSeeCard('checkins')">
+                                                    <div class="so-ov-metric" t-on-click="() => this.openTodayCheckins()">
+                                                        <div class="so-ov-metric-label">Shop Visits</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.todayCheckins"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.obMetricColClass" t-if="this.canSeeCard('orders')">
+                                                    <div class="so-ov-metric" t-on-click="openLiveOrders">
+                                                        <div class="so-ov-metric-label">Orders</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.todayOrders"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="so-ov-ops-group mt-3" t-if="this.canSeeCard('dispatch') or this.canSeeCard('deliveryJobs')">
+                                            <div class="so-ov-group-title">DM Operations</div>
+                                            <div class="row g-2">
+                                                <div t-att-class="this.dmMetricColClass" t-if="this.canSeeCard('dispatch')">
+                                                    <div t-attf-class="so-ov-metric #{this.state.kpis.todayDeliveries > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="openToDispatch">
+                                                        <div class="so-ov-metric-label">To Dispatch</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.todayDeliveries"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.dmMetricColClass" t-if="this.canSeeCard('deliveryJobs')">
+                                                    <div class="so-ov-metric" t-on-click="() => this.openDmJobs({ dmState: 'except_not_ready' })">
+                                                        <div class="so-ov-metric-label">DM Jobs</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.dmJobsToday"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.dmMetricColClass" t-if="this.canSeeCard('deliveryJobs')">
+                                                    <div t-attf-class="so-ov-metric #{this.state.kpis.todayInTransit > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="() => this.openDmJobs({ dmFieldState: 'in_transit' })">
+                                                        <div class="so-ov-metric-label">In Transit</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.todayInTransit"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div t-if="this.state.isLoadingOps" class="so-ov-loading">
+                                            <span class="spinner-border text-primary" role="status"></span>
+                                            <span class="small fw-bold text-muted">Loading activity...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div t-if="this.showStaffCard" t-att-class="this.overviewSpanClass('staff')">
+                                    <div class="so-ov-card p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="so-ov-icon so-ov-icon--violet">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                                    <circle cx="9" cy="7" r="4"/>
+                                                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                                                </svg>
+                                            </div>
+                                            <div>
+                                                <h5 class="fw-bold mb-0 text-dark">Staff</h5>
+                                                <small class="text-muted">Bookers and delivery men</small>
+                                            </div>
+                                        </div>
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-6" t-if="this.canSeeCard('staffBookers')">
+                                                <div class="so-ov-metric" t-on-click="() => this.openStaff('order_booker', 'all')">
+                                                    <div class="so-ov-metric-label">Bookers</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.totalBookers"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6" t-if="this.canSeeCard('staffBookers')">
+                                                <div t-attf-class="so-ov-metric #{this.state.kpis.onlineBookers > 0 ? 'so-ov-metric--live' : ''}" t-on-click="() => this.openStaff('order_booker', 'online')">
+                                                    <div class="so-ov-metric-label">Bookers online</div>
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.onlineBookers"/>
+                                                        <span t-if="this.state.kpis.onlineBookers > 0" class="badge rounded-pill bg-success">Live</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-6" t-if="this.canSeeCard('deliveryMen')">
+                                                <div class="so-ov-metric" t-on-click="() => this.openStaff('delivery_man', 'all')">
+                                                    <div class="so-ov-metric-label">Delivery men</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.totalDeliveryMen"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6" t-if="this.canSeeCard('deliveryMen')">
+                                                <div t-attf-class="so-ov-metric #{this.state.kpis.onlineDeliveryMen > 0 ? 'so-ov-metric--live' : ''}" t-on-click="() => this.openStaff('delivery_man', 'online')">
+                                                    <div class="so-ov-metric-label">DMs online</div>
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.onlineDeliveryMen"/>
+                                                        <span t-if="this.state.kpis.onlineDeliveryMen > 0" class="badge rounded-pill bg-success">Live</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between small text-muted mb-1">
+                                            <span>Online now</span>
+                                            <span class="fw-bold" t-esc="this.onlineFieldPct + '%'"/>
+                                        </div>
+                                        <div class="so-ov-bar">
+                                            <div class="so-ov-bar-fill" t-attf-style="width: #{this.onlineFieldPct}%"/>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div t-if="this.canSeeCard('warehouse')" t-att-class="this.overviewSpanClass('warehouse')">
+                                    <div class="so-ov-card p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="so-ov-icon so-ov-icon--amber">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/>
+                                                    <path d="M6 18h12"/>
+                                                    <path d="M6 14h12"/>
+                                                </svg>
+                                            </div>
+                                            <div>
+                                                <h5 class="fw-bold mb-0 text-dark">Warehouse</h5>
+                                                <small class="text-muted">Sellable stock on hand</small>
+                                            </div>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <div class="so-ov-metric" t-on-click="() => this.openStock('in_stock')">
+                                                    <div class="so-ov-metric-label">In stock</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.inStockProducts"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div t-attf-class="so-ov-metric #{this.state.kpis.outOfStockProducts > 0 ? 'so-ov-metric--danger' : ''}" t-on-click="() => this.openStock('out_of_stock')">
+                                                    <div class="so-ov-metric-label">Out of stock</div>
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.outOfStockProducts"/>
+                                                        <span t-if="this.state.kpis.outOfStockProducts > 0" class="badge rounded-pill text-white bg-danger">Low</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="small text-muted mt-3">
+                                            <t t-esc="this.state.kpis.totalProducts"/> sellable products in the catalog
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div t-if="this.canSeeCard('schedules')" t-att-class="this.overviewSpanClass('schedules')">
+                                    <div class="so-ov-card p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="so-ov-icon so-ov-icon--sky">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M8 2v4"/>
+                                                    <path d="M16 2v4"/>
+                                                    <rect width="18" height="18" x="3" y="4" rx="2"/>
+                                                    <path d="M3 10h18"/>
+                                                    <path d="M8 14h.01"/>
+                                                    <path d="M12 14h.01"/>
+                                                    <path d="M16 14h.01"/>
+                                                    <path d="M8 18h.01"/>
+                                                    <path d="M12 18h.01"/>
+                                                    <path d="M16 18h.01"/>
+                                                </svg>
+                                            </div>
+                                            <div>
+                                                <h5 class="fw-bold mb-0 text-dark">Schedules</h5>
+                                                <small class="text-muted">Weekly plans and targets</small>
+                                            </div>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <div class="so-ov-metric" t-on-click="() => this.switchTab('schedules', 'schedules')">
+                                                    <div class="so-ov-metric-label">Schedules</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.activeSchedules"/>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="so-ov-metric" t-on-click="() => this.switchTab('schedules', 'targets')">
+                                                    <div class="so-ov-metric-label">Targets</div>
+                                                    <div class="so-ov-metric-value" t-esc="this.state.kpis.activeTargets"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                    <div t-if="this.canSeeCard('financials')" t-att-class="this.overviewSpanClass('financials')">
+                                        <div class="so-ov-card so-ov-finance p-4">
+                                            <div class="d-flex align-items-start justify-content-between gap-3 mb-4 position-relative" style="z-index: 1;">
+                                                <div class="d-flex align-items-center gap-3">
+                                                    <div class="so-ov-icon so-ov-icon--gold">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                            <circle cx="12" cy="12" r="10"/>
+                                                            <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/>
+                                                            <path d="M12 18V6"/>
+                                                        </svg>
+                                                    </div>
+                                                    <div>
+                                                        <h5 class="fw-bold mb-0" style="color: #1e3a8a;">Financials</h5>
+                                                        <small style="color: #2563eb;">Cash in, cash out, and money still owed</small>
+                                                    </div>
+                                                </div>
+                                                <div class="so-ov-range">
+                                                    <button t-att-class="this.state.cashRangeDays === 7 ? 'active' : ''" t-att-disabled="this.state.isLoadingCash" t-on-click="() => this.setCashRangeDays(7)">7 days</button>
+                                                    <button t-att-class="this.state.cashRangeDays === 30 ? 'active' : ''" t-att-disabled="this.state.isLoadingCash" t-on-click="() => this.setCashRangeDays(30)">30 days</button>
+                                                </div>
+                                            </div>
+                                            <div class="row g-2 position-relative mb-3" style="z-index: 1;">
+                                                <div class="col-6 col-lg-3">
+                                                    <div class="so-ov-finance-metric" t-on-click="() => this.openCash('inbound')">
+                                                        <div class="so-ov-finance-label">Cash in</div>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.cashIn)"/>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-lg-3">
+                                                    <div class="so-ov-finance-metric" t-on-click="() => this.openCash('outbound')">
+                                                        <div class="so-ov-finance-label">Cash out</div>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.cashOut)"/>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-lg-3">
+                                                    <div class="so-ov-finance-metric" t-on-click="() => this.switchTab('financials', 'money')">
+                                                        <div class="so-ov-finance-label">Net cash</div>
+                                                        <div t-attf-class="so-ov-finance-value #{this.state.kpis.netCash &lt; 0 ? 'so-ov-finance-value--neg' : ''}" t-esc="this.formatMoney(this.state.kpis.netCash)"/>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-lg-3">
+                                                    <div class="so-ov-finance-metric" t-on-click="() => this.switchTab('financials', 'credit')">
+                                                        <div class="so-ov-finance-label">Still owed</div>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.stillOwed)"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="so-ov-chart">
+                                                <canvas t-ref="cashChart"/>
+                                            </div>
+                                            <div t-if="this.state.isLoadingCash" class="so-ov-loading">
+                                                <span class="spinner-border text-primary" role="status"></span>
+                                                <span class="small fw-bold" style="color: #1e3a8a;">Loading financials...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div t-if="this.canSeeCard('invoices')" t-att-class="this.overviewSpanClass('invoices')">
+                                        <div class="so-ov-card p-4">
+                                            <div class="d-flex align-items-center gap-3 mb-4">
+                                                <div class="so-ov-icon so-ov-icon--sky">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                                                        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                                                        <path d="M10 9H8"/>
+                                                        <path d="M16 13H8"/>
+                                                        <path d="M16 17H8"/>
+                                                    </svg>
+                                                </div>
+                                                <div>
+                                                    <h5 class="fw-bold mb-0 text-dark">Invoices &amp; Bills</h5>
+                                                    <small class="text-muted">Documents waiting on action</small>
+                                                </div>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div t-att-class="this.invoiceMetricColClass">
+                                                    <div class="so-ov-metric so-ov-bills-metric" t-on-click="() => this.switchTab('financials', 'all_orders')" data-shahtaj-nav="financials" data-shahtaj-sub="all_orders">
+                                                        <div class="so-ov-metric-label">Total orders</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.totalOrders"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.invoiceMetricColClass">
+                                                    <div t-attf-class="so-ov-metric so-ov-bills-metric #{this.state.kpis.toInvoice > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="() => this.switchTab('financials', 'orders')" data-shahtaj-nav="financials" data-shahtaj-sub="orders">
+                                                        <div class="so-ov-metric-label">To invoice</div>
+                                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                                            <div class="so-ov-metric-value" t-esc="this.state.kpis.toInvoice"/>
+                                                            <span t-if="this.state.kpis.toInvoice > 0" class="badge rounded-pill bg-warning text-dark">Action</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.invoiceMetricColClass">
+                                                    <div class="so-ov-metric so-ov-bills-metric" t-on-click="() => this.openCustomerInvoices('Open')">
+                                                        <div class="so-ov-metric-label">Open invoices</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.openInvoices"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.invoiceMetricColClass">
+                                                    <div class="so-ov-metric so-ov-bills-metric" t-on-click="() => this.switchTab('financials', 'credit_notes')" data-shahtaj-nav="financials" data-shahtaj-sub="credit_notes">
+                                                        <div class="so-ov-metric-label">Credit notes</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.creditNotes"/>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12" t-if="this.canSee('financials', 'vendor_bills')">
+                                                    <div class="so-ov-metric so-ov-bills-metric" t-on-click="() => this.switchTab('financials', 'vendor_bills')" data-shahtaj-nav="financials" data-shahtaj-sub="vendor_bills">
+                                                        <div class="so-ov-metric-label">Vendor bills</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.vendorBills"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                    <div t-if="this.state.isLoadingKpis" class="so-ov-loading so-ov-loading--board">
+                                        <span class="spinner-border text-primary" role="status"></span>
+                                        <span class="small fw-bold text-muted">Loading overview...</span>
+                                    </div>
+                                </div>
+
+                        </div>
+                    </div>
+                    <div t-if="this.contentReady and this.state.renderedTab === 'territory'">
+                        <TerritoryRoutes requestedSubTab="this.state.renderedSubTab" requestedShopStatus="this.state.shopStatus" requestedShopRegisteredOn="this.state.shopRegisteredOn" requestedShopRegistrar="this.state.shopRegistrar" requestedOpenShopId="this.state.openShopId" requestedOpenShopNonce="this.state.openShopNonce" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'warehouse'">
+                        <WarehouseInventory requestedSubTab="this.state.renderedSubTab" requestedStockStatus="this.state.stockStatus" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'operations' and this.state.renderedSubTab !== 'dm_performance'">
+                        <OperationsTracking requestedSubTab="this.state.renderedSubTab" requestedDeliveriesSubTab="this.state.deliveriesSubTab" requestedCheckinPurpose="this.state.checkinPurpose" requestedCheckinRole="this.state.checkinRole" requestedCheckinDate="this.state.checkinDate" requestedOrderDate="this.state.orderDate" requestedDispatchDate="this.state.dispatchDate" requestedDmDate="this.state.dmDate" requestedDmFieldState="this.state.dmFieldState" requestedDmState="this.state.dmState" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'operations' and this.state.renderedSubTab === 'dm_performance'">
+                        <DeliveryManPerformance />
+                    </div>
+
+                    <div t-if="this.contentReady and this.canSee('financials', this.state.renderedSubTab) and this.state.renderedTab === 'financials'">
+                        <FinancialsInvoicing requestedSubTab="this.state.renderedSubTab" requestedInvoiceStatus="this.state.invoiceStatus" requestedCashDirection="this.state.cashDirection" requestedCashDateFrom="this.state.cashDateFrom" requestedCashDateTo="this.state.cashDateTo" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'staff'">
+                        <StaffManagement requestedStaffRole="this.state.staffRole" requestedStaffStatus="this.state.staffStatus" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'reports'">
+                        <FieldReports requestedSubTab="this.state.renderedSubTab" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'schedules'">
+                        <SchedulesTargets requestedSubTab="this.state.renderedSubTab" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.canSee('transactions') and this.state.renderedTab === 'transactions'">
+                        <BankTransactions />
+                    </div>
+
+                    <div t-if="this.contentReady and this.canSee('accounting', this.state.renderedSubTab) and this.state.renderedTab === 'accounting'" class="w-100" style="min-width: 0;">
+                        <Accounting requestedSubTab="this.state.renderedSubTab" />
+                    </div>
+
+                    <div t-if="this.contentReady and this.state.renderedTab === 'settings'">
+                        <PortalSettings />
+                    </div>
+
+                    <div t-if="this.contentReady" class="px-2 px-md-3 py-3 mt-auto border-top small text-muted flex-shrink-0">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="flex-fill text-start">
+                                <i class="fa fa-copyright me-1" aria-hidden="true"/>
+                                <t t-esc="this.state.appName"/> <t t-esc="this.currentYear"/>
+                            </div>
+                            <div class="flex-fill text-center">
+                                Designed &amp; Developed by <a href="https://www.wmsols.com" target="_blank" class="text-dark">WMSols</a>
+                            </div>
+                            <div class="flex-fill text-end">
+                                System Version: <span class="fw-semibold text-dark" t-esc="this.state.appVersion"/>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

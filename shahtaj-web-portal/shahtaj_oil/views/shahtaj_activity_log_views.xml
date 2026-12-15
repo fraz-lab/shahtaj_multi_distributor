@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_activity_log_list" model="ir.ui.view">
+        <field name="name">shahtaj.activity.log.list</field>
+        <field name="model">shahtaj.activity.log</field>
+        <field name="arch" type="xml">
+            <list string="Shahtaj Activity Logs" create="false" edit="false" delete="false" default_order="event_at desc">
+                <field name="event_at"/>
+                <field name="event_timezone" optional="show"/>
+                <field name="status"/>
+                <field name="source"/>
+                <field name="operation"/>
+                <field name="actor_user_id" optional="show"/>
+                <field name="actor_role" optional="show"/>
+                <field name="related_name" string="Related Record" optional="show"/>
+                <field name="message" optional="show"/>
+                <field name="request_ip" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_activity_log_form" model="ir.ui.view">
+        <field name="name">shahtaj.activity.log.form</field>
+        <field name="model">shahtaj.activity.log</field>
+        <field name="arch" type="xml">
+            <form string="Shahtaj Activity Log" create="false" edit="false" delete="false">
+                <sheet>
+                    <group>
+                        <group string="What Happened">
+                            <field name="name"/>
+                            <field name="operation"/>
+                            <field name="status"/>
+                            <field name="source"/>
+                            <field name="message"/>
+                            <field name="error_details" invisible="status != 'failed'"/>
+                        </group>
+                        <group string="Who and When">
+                            <field name="event_at"/>
+                            <field name="event_date"/>
+                            <field name="event_timezone"/>
+                            <field name="actor_user_id"/>
+                            <field name="actor_role"/>
+                            <field name="company_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Related Record">
+                            <field name="related_model"/>
+                            <field name="related_res_id"/>
+                            <field name="related_name"/>
+                        </group>
+                        <group string="Request Details">
+                            <field name="request_path"/>
+                            <field name="request_method"/>
+                            <field name="request_ip"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_activity_log_search" model="ir.ui.view">
+        <field name="name">shahtaj.activity.log.search</field>
+        <field name="model">shahtaj.activity.log</field>
+        <field name="arch" type="xml">
+            <search string="Search Activity Logs">
+                <field name="name"/>
+                <field name="operation"/>
+                <field name="actor_user_id"/>
+                <field name="status"/>
+                <field name="source"/>
+                <field name="event_timezone"/>
+                <field name="related_model"/>
+                <field name="related_name"/>
+                <separator/>
+                <filter name="failed" string="Failed Only" domain="[('status', '=', 'failed')]"/>
+                <filter name="success" string="Success Only" domain="[('status', '=', 'success')]"/>
+                <separator/>
+                <filter name="order_booker_api" string="Order Booker API" domain="[('source', '=', 'order_booker_api')]"/>
+                <filter name="order_booker_ui" string="Order Booker UI" domain="[('source', '=', 'order_booker_ui')]"/>
+                <filter name="distributor_ui" string="Distributor UI" domain="[('source', '=', 'distributor_ui')]"/>
+                <filter name="admin_ui" string="Admin UI" domain="[('source', '=', 'admin_ui')]"/>
+                <filter name="system_cron" string="System / Cron" domain="[('source', 'in', ['system', 'cron'])]"/>
+                <separator/>
+                <filter name="op_task" string="Visit Tasks" domain="[('operation', '=like', 'task.%')]"/>
+                <filter name="op_task_orphan" string="Task Orphan Cancel" domain="[('operation', '=', 'task.cancel_orphan')]"/>
+                <filter name="op_task_generate" string="Task Generate" domain="[('operation', '=', 'task.generate')]"/>
+                <filter name="op_schedule" string="Schedules" domain="[('operation', '=like', 'schedule.%')]"/>
+                <filter name="op_shop" string="Shops" domain="[('operation', '=like', 'shop.%')]"/>
+                <filter name="op_visit" string="Visits" domain="[('operation', '=like', 'visit.%')]"/>
+                <filter name="op_route" string="Routes" domain="[('operation', '=like', 'route.%')]"/>
+                <filter name="op_zone" string="Zones" domain="[('operation', '=like', 'zone.%')]"/>
+                <filter name="event_at" string="Event Time" date="event_at"/>
+                <separator/>
+                <filter name="group_status" string="Group by Status" context="{'group_by': 'status'}"/>
+                <filter name="group_source" string="Group by Source" context="{'group_by': 'source'}"/>
+                <filter name="group_operation" string="Group by Operation" context="{'group_by': 'operation'}"/>
+                <filter name="group_user" string="Group by User" context="{'group_by': 'actor_user_id'}"/>
+                <filter name="group_day" string="Group by Date" context="{'group_by': 'event_date'}"/>
+                <filter name="group_timezone" string="Group by Timezone" context="{'group_by': 'event_timezone'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_activity_logs" model="ir.actions.act_window">
+        <field name="name">Activity Logs (List)</field>
+        <field name="res_model">shahtaj.activity.log</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_shahtaj_activity_log_list"/>
+        <field name="search_view_id" ref="view_shahtaj_activity_log_search"/>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No activity logs yet</p>
+            <p>
+                This admin-only screen records important Shahtaj order booker,
+                distributor, and system operations along with any captured errors.
+                Logs older than 2 days are removed automatically.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_activity_logs_html" model="ir.actions.act_url">
+        <field name="name">Activity Logs</field>
+        <field name="url">/shahtaj/activity-logs</field>
+        <field name="target">self</field>
+    </record>
+
+    <!-- Same place as Activity Logs: Settings → Shahtaj Storage -->
+    <record id="action_shahtaj_storage_dashboard" model="ir.actions.act_url">
+        <field name="name">Shahtaj Storage</field>
+        <field name="url">/shahtaj/storage</field>
+        <field name="target">self</field>
+    </record>
+
+    <menuitem id="menu_shahtaj_storage_dashboard"
+              name="Shahtaj Storage"
+              parent="base.menu_administration"
+              action="action_shahtaj_storage_dashboard"
+              sequence="94"
+              groups="base.group_system"/>
+
+    <!-- Admin-only: under Settings, not the Shahtaj Oil app menu -->
+    <menuitem id="menu_shahtaj_activity_logs"
+              name="Shahtaj Activity Logs"
+              parent="base.menu_administration"
+              action="action_shahtaj_activity_logs_html"
+              sequence="95"
+              groups="base.group_system"/>
+
+    <menuitem id="menu_shahtaj_activity_logs_list"
+              name="Shahtaj Activity Logs (List)"
+              parent="base.menu_administration"
+              action="action_shahtaj_activity_logs"
+              sequence="96"
+              groups="base.group_system"/>
+
+</odoo>

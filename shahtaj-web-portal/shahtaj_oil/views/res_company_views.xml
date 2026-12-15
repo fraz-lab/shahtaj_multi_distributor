@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Narrow Dist form: Manufacturer manages identity + archive/delete, not Accounting Settings. -->
+    <record id="view_shahtaj_distributor_company_list" model="ir.ui.view">
+        <field name="name">res.company.list.shahtaj.distributor</field>
+        <field name="model">res.company</field>
+        <field name="arch" type="xml">
+            <list string="Distributor Companies" create="0" delete="0">
+                <field name="name"/>
+                <field name="shahtaj_distributor_code"/>
+                <field name="phone"/>
+                <field name="email"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_distributor_company_form" model="ir.ui.view">
+        <field name="name">res.company.form.shahtaj.distributor.simple</field>
+        <field name="model">res.company</field>
+        <field name="priority">1</field>
+        <field name="arch" type="xml">
+            <form string="Distributor Company" create="0" delete="0">
+                <header groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                    <button name="action_shahtaj_open_delete_distributor_wizard"
+                            type="object"
+                            string="Archive / Delete Distributor"
+                            class="btn-secondary"
+                            invisible="not shahtaj_is_distributor_company"
+                            confirm="Open archive/delete wizard for this distributor company?"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <group>
+                        <group string="Distributor">
+                            <field name="name"/>
+                            <field name="shahtaj_is_distributor_company" readonly="1"/>
+                            <field name="shahtaj_distributor_code"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group string="Contact">
+                            <field name="phone"/>
+                            <field name="email"/>
+                        </group>
+                    </group>
+                    <group string="Field GPS" groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                        <field name="shahtaj_min_shop_distance_m"/>
+                        <field name="shahtaj_max_shop_distance_m"/>
+                    </group>
+                    <div class="alert alert-info" role="alert">
+                        Manufacturer manages distributor identity and archive/delete here.
+                        Accounting, currency, and journals are owned by each Dist admin /
+                        Administrator — use Create Distributor to onboard new tenants.
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Keep Shahtaj fields on the native company form for Administrators. -->
+    <record id="view_shahtaj_res_company_form" model="ir.ui.view">
+        <field name="name">res.company.form.shahtaj.distributor</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                    <button name="action_shahtaj_open_delete_distributor_wizard"
+                            type="object"
+                            string="Archive / Delete Distributor"
+                            class="btn-secondary"
+                            confirm="Open archive/delete wizard for this distributor company?"/>
+                </header>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <group string="Shahtaj Distributor" groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                    <field name="shahtaj_is_distributor_company"/>
+                    <field name="shahtaj_distributor_code"
+                             invisible="not shahtaj_is_distributor_company"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

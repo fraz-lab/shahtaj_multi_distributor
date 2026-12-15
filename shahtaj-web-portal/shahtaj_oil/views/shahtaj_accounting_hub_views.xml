@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_accounting_hub_form" model="ir.ui.view">
+        <field name="name">shahtaj.accounting.hub.form</field>
+        <field name="model">shahtaj.accounting.hub</field>
+        <field name="arch" type="xml">
+            <form string="Shop Accounting" create="false" edit="false" delete="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>Shop Accounting</h1>
+                        <p class="text-muted" groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            Bill shops for field orders, record payments, and issue credit notes for returns.
+                        </p>
+                        <p class="text-muted" groups="shahtaj_oil.group_shahtaj_manager">
+                            Review customer invoices, payments, credit notes, expenses, and shop balances.
+                        </p>
+                    </div>
+                    <group string="Overview">
+                        <group groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <field name="field_order_count" readonly="1"/>
+                            <field name="orders_to_deliver_count" readonly="1"/>
+                            <field name="orders_to_invoice_count" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="open_invoice_count" readonly="1"/>
+                            <field name="credit_note_count" readonly="1"/>
+                            <field name="expense_invoice_count" readonly="1"/>
+                            <field name="shop_count" readonly="1"/>
+                        </group>
+                        <group string="Purchase (stock in)" groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <field name="purchase_order_count" readonly="1"/>
+                            <field name="incoming_receipt_count" readonly="1"/>
+                            <field name="vendor_bill_count" readonly="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="alert"
+                         groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                        <strong>Typical workflow</strong>
+                        <ol class="mb-0 mt-2">
+                            <li>Order bookers place orders during shop visits.</li>
+                            <li>Mark <b>Delivery</b> (full or partial) so stock leaves the warehouse.</li>
+                            <li>Create a <b>Regular invoice</b> for delivered quantities.</li>
+                            <li>Record payments on the invoice (partial payments are allowed).</li>
+                            <li>For returns, open a posted invoice → <b>Credit Note</b> → post the credit note.</li>
+                            <li>Record operating costs as <b>Expense Invoices</b> (fuel, salary, rent) paid from Cash/Bank.</li>
+                            <li>To restock from the manufacturer: create a <b>Purchase Order</b>, confirm it, then <b>Receive Products</b>. Stock increases and a draft vendor bill is created from the PO. Post the bill, then Register Payment from Cash/Bank.</li>
+                            <li>Use <b>Add Stock</b> only for opening stock or manual adjustments (Inventory menu).</li>
+                            <li>Review each shop's balance under Shop Balances.</li>
+                        </ol>
+                    </div>
+                    <div class="alert alert-info" role="alert"
+                         groups="shahtaj_oil.group_shahtaj_manager">
+                        <strong>Manager focus</strong>
+                        <ol class="mb-0 mt-2">
+                            <li>Open <b>Customer Invoices &amp; Credit Notes</b> or payments under Billing &amp; Returns.</li>
+                            <li>Use <b>Shop Balances</b> to review each shop's outstanding.</li>
+                        </ol>
+                    </div>
+                    <group string="Open a section">
+                        <group string="Step 1 — Sales" groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <button name="action_open_field_sales_orders" type="object"
+                                    string="Field Sales Orders"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-shopping-cart"/>
+                            <button name="action_open_orders_to_deliver" type="object"
+                                    string="Orders to Deliver"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-truck"/>
+                            <button name="action_open_orders_to_invoice" type="object"
+                                    string="Orders to Invoice"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-file-text-o"/>
+                        </group>
+                        <group string="Step 2 — Billing &amp; Returns"
+                               groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <button name="action_open_customer_invoices" type="object"
+                                    string="Customer Invoices &amp; Credit Notes"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-pencil-square-o"/>
+                            <button name="action_open_credit_notes" type="object"
+                                    string="Credit Notes Only"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-undo"/>
+                            <button name="action_open_opening_balance_invoices" type="object"
+                                    string="Opening Balance Invoices"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-bookmark"/>
+                            <button name="action_open_customer_payments" type="object"
+                                    string="Customer Payments"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-money"/>
+                            <button name="action_open_expenses" type="object"
+                                    string="Expense Invoices"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-credit-card"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Step 3 — Shop balances"
+                               groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <button name="action_open_shop_balances" type="object"
+                                    string="Shop Balances"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-balance-scale"/>
+                        </group>
+                        <group string="Stock in — Purchase" groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                            <button name="action_open_vendors" type="object"
+                                    string="Vendors"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-building"/>
+                            <button name="action_open_purchase_orders" type="object"
+                                    string="Purchase Orders"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-shopping-basket"/>
+                            <button name="action_open_incoming_receipts" type="object"
+                                    string="Incoming Receipts"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-download"/>
+                            <button name="action_open_vendor_bills" type="object"
+                                    string="Vendor Bills"
+                                    class="btn btn-secondary mb-2"
+                                    icon="fa-file-text"/>
+                        </group>
+                    </group>
+                    <group groups="shahtaj_oil.group_shahtaj_ui_pack_finance">
+                        <group string="Step 4 — Tax &amp; Financial Statements">
+                            <button name="action_open_tax_ledger" type="object"
+                                    string="Tax Ledger"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-percent"/>
+                            <button name="action_open_trial_balance" type="object"
+                                    string="Trial Balance"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-balance-scale"/>
+                            <button name="action_open_balance_sheet" type="object"
+                                    string="Balance Sheet"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-university"/>
+                            <button name="action_open_pnl_dashboard" type="object"
+                                    string="Profit &amp; Loss Dashboard"
+                                    class="btn btn-primary mb-2"
+                                    icon="fa-line-chart"/>
+                            <button name="action_open_expense_categories" type="object"
+                                    string="Expense Categories"
+                                    class="btn btn-secondary"
+                                    icon="fa-tags"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_accounting_hub" model="ir.actions.server">
+        <field name="name">Shop Accounting</field>
+        <field name="model_id" ref="model_shahtaj_accounting_hub"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_accounting_hub()</field>
+    </record>
+
+</odoo>

@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.PortalSettings" owl="1">
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+
+            <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-center rounded-top">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-0">General Settings</h2>
+                    <small class="text-muted">Company profile, branding, and order booker GPS range.</small>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-dark px-3 py-2 fs-6 text-white">Admin</span>
+                </div>
+            </div>
+
+            <t t-if="this.state.isLoading">
+                <div class="p-5 text-center text-muted">
+                    <i class="fa fa-circle-o-notch fa-spin me-2"/> Loading settings...
+                </div>
+            </t>
+            <t t-else="">
+                <div class="p-4">
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card border shadow-sm p-4 rounded-3 bg-white mb-4">
+                                <div class="d-flex justify-content-between align-items-center gap-3">
+                                    <div>
+                                        <h5 class="fw-bold mb-1">DM Overwrite Buttons</h5>
+                                        <small class="text-muted">
+                                            Show Mark Delivery, Pick Stock, Reset &amp; Retry, and Return WH override actions in DM Operations.
+                                            Saved for this company, applies on the next Operations refresh.
+                                        </small>
+                                    </div>
+                                    <div class="form-check form-switch flex-shrink-0 mb-0">
+                                        <input class="form-check-input cursor-pointer" type="checkbox" role="switch"
+                                               id="dmOverwriteButtonsSwitch"
+                                               t-att-checked="this.state.dmOverwriteButtons"
+                                               t-att-disabled="this.state.isSavingDmOverwrite"
+                                               t-on-change="onDmOverwriteToggle"/>
+                                        <label class="form-check-label small fw-bold cursor-pointer" for="dmOverwriteButtonsSwitch">
+                                            <t t-esc="this.state.dmOverwriteButtons ? 'On' : 'Off'"/>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card border shadow-sm p-4 rounded-3 bg-white mb-4">
+                                <div class="d-flex justify-content-between align-items-start gap-3">
+                                    <div>
+                                        <h5 class="fw-bold mb-1">Auto Legacy Balance Invoices</h5>
+                                        <small class="text-muted">
+                                            Keep OFF during shop/legacy imports. When ON, approval can create invoices (after confirm),
+                                            and you can generate pending invoices in batches below.
+                                        </small>
+                                    </div>
+                                    <div class="form-check form-switch flex-shrink-0 mb-0">
+                                        <input class="form-check-input cursor-pointer" type="checkbox" role="switch"
+                                               id="legacyInvoiceAutoSwitch"
+                                               t-att-checked="this.state.legacyInvoice.enabled"
+                                               t-att-disabled="this.state.isSavingLegacyInvoice or this.state.isRunningLegacyBatch"
+                                               t-on-change="onLegacyInvoiceToggle"/>
+                                        <label class="form-check-label small fw-bold cursor-pointer" for="legacyInvoiceAutoSwitch">
+                                            <t t-esc="this.state.legacyInvoice.enabled ? 'On' : 'Off'"/>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <t t-if="this.state.legacyInvoice.enabled">
+                                    <div class="row g-3 mt-3">
+                                        <div class="col-md-3">
+                                            <div class="border rounded-3 p-3 bg-light h-100">
+                                                <div class="small text-muted fw-bold text-uppercase">Created</div>
+                                                <div class="fs-4 fw-bold text-success"
+                                                     t-esc="this.state.legacyInvoice.created_count"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded-3 p-3 bg-light h-100">
+                                                <div class="small text-muted fw-bold text-uppercase">Pending</div>
+                                                <div class="fs-4 fw-bold text-warning"
+                                                     t-esc="this.state.legacyInvoice.pending_count"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="small fw-bold text-muted mb-1 d-block">Batch size</label>
+                                            <input type="number" class="form-control" min="1" max="500" step="1"
+                                                   t-model.number="this.state.legacyInvoice.batch_size"
+                                                   t-att-disabled="this.state.isSavingLegacyInvoice or this.state.isRunningLegacyBatch"
+                                                   t-on-change="onLegacyBatchSizeChange"/>
+                                            <small class="text-muted">Recommend 50–200 on small servers</small>
+                                        </div>
+                                        <div class="col-md-3 d-flex align-items-end">
+                                            <button class="btn btn-dark fw-bold text-white w-100"
+                                                    t-on-click="startLegacyInvoiceBatch"
+                                                    t-att-disabled="this.state.isRunningLegacyBatch or this.state.legacyInvoice.pending_count &lt;= 0">
+                                                <span t-if="this.state.isRunningLegacyBatch" class="spinner-border spinner-border-sm me-2"/>
+                                                <t t-if="this.state.legacyInvoice.pending_count &lt;= 0">All Caught Up</t>
+                                                <t t-else="">Start Batch</t>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block mt-2"
+                                           t-if="this.state.legacyInvoice.pending_count &lt;= 0">
+                                        No approved shops left with a non-zero legacy balance and no invoice.
+                                    </small>
+                                </t>
+                            </div>
+                            <div class="card border shadow-sm p-4 rounded-3 bg-white">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div>
+                                        <h5 class="fw-bold mb-1">Order Booker GPS Range</h5>
+                                        <small class="text-muted">
+                                            Check-in and place-order must be within this range of the shop pin.
+                                            Changes apply immediately on the next GPS check.
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="row g-3 align-items-start">
+                                    <div class="col-md-3">
+                                        <label class="small fw-bold text-muted mb-1 d-block">Min distance (metres)</label>
+                                        <input type="number" class="form-control" min="0" step="1"
+                                               t-model="this.state.gpsForm.min_m"
+                                               t-att-disabled="this.state.isSavingGps"/>
+                                        <small class="text-muted">Use 0 for no minimum</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="small fw-bold text-muted mb-1 d-block">Max distance (metres)</label>
+                                        <input type="number" class="form-control" min="10" step="1"
+                                               t-model="this.state.gpsForm.max_m"
+                                               t-att-disabled="this.state.isSavingGps"/>
+                                        <small class="text-muted">Recommended 150-200 if 100 is too strict.</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="small fw-bold text-muted mb-1 d-block invisible" aria-hidden="true">Save</label>
+                                        <button class="btn btn-dark fw-bold text-white px-4"
+                                                t-on-click="saveGpsSettings"
+                                                t-att-disabled="this.state.isSavingGps">
+                                            <span t-if="this.state.isSavingGps" class="spinner-border spinner-border-sm me-2"/>
+                                            Save GPS Range
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-7 border-end pe-4">
+                            <h5 class="fw-bold mb-4">Company Profile</h5>
+
+                            <div class="mb-3">
+                                <label class="small fw-bold text-muted mb-1">Distributor Name (Appears on Invoices)</label>
+                                <input type="text" class="form-control" t-model="this.state.companyForm.name"
+                                       t-att-disabled="this.state.isSavingCompany"/>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="small fw-bold text-muted mb-1">Primary Contact Number</label>
+                                <input type="text" class="form-control" t-model="this.state.companyForm.phone"
+                                       t-att-disabled="this.state.isSavingCompany"/>
+                            </div>
+
+                            <button class="btn btn-dark fw-bold px-4 text-white"
+                                    t-on-click="saveCompanySettings"
+                                    t-att-disabled="this.state.isSavingCompany">
+                                <span t-if="this.state.isSavingCompany" class="spinner-border spinner-border-sm me-2"/>
+                                Save Company Profile
+                            </button>
+                        </div>
+
+                        <div class="col-md-5 ps-4">
+                            <h5 class="fw-bold mb-4">Company Logo</h5>
+
+                            <div class="p-4 border rounded-3 bg-light text-center shadow-sm">
+                                <div class="mb-3">
+                                    <t t-if="this.state.companyForm.logo_preview">
+                                        <img t-att-src="this.state.companyForm.logo_preview"
+                                             class="img-fluid rounded-3 border shadow-sm bg-white"
+                                             style="max-height: 120px; object-fit: contain;"/>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="bg-white border rounded-3 d-inline-flex justify-content-center align-items-center shadow-sm"
+                                             style="width: 120px; height: 120px;">
+                                            <i class="fa fa-image fa-3x text-muted opacity-50"/>
+                                        </div>
+                                    </t>
+                                </div>
+
+                                <h6 class="fw-bold text-dark mb-1">Upload Logo</h6>
+                                <small class="text-muted d-block mb-3">PNG or JPG, max 2 MB. Saved as soon as you choose a file.</small>
+
+                                <input type="file" id="companyLogoInput" class="d-none"
+                                       accept="image/png,image/jpeg"
+                                       t-on-change="onLogoSelected"/>
+                                <div class="d-flex flex-wrap justify-content-center gap-2">
+                                    <label for="companyLogoInput"
+                                           class="btn btn-sm btn-outline-dark fw-bold d-inline-flex align-items-center cursor-pointer mb-0"
+                                           t-att-class="{'disabled': this.state.isSavingLogo}">
+                                        <span t-if="this.state.isSavingLogo" class="spinner-border spinner-border-sm me-2"/>
+                                        <i t-else="" class="fa fa-upload me-2"/>
+                                        Choose Image
+                                    </label>
+                                    <button t-if="this.state.companyForm.logo_preview"
+                                            class="btn btn-sm btn-outline-danger fw-bold"
+                                            t-on-click="removeLogo"
+                                            t-att-disabled="this.state.isSavingLogo">
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </t>
+
+            <div class="px-4 pb-4">
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex align-items-center justify-content-between gap-3 mb-2">
+                        <div>
+                            <div class="small fw-bold text-uppercase text-muted">Connection</div>
+                            <div class="small text-muted">Link is the path to the server. Server is the slowest portal request in the last few seconds.</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <span class="d-inline-flex align-items-end gap-1" style="height: 18px;" aria-hidden="true">
+                                <t t-foreach="[1, 2, 3, 4]" t-as="level" t-key="level">
+                                    <span t-att-style="this.linkBarStyle(level)"/>
+                                </t>
+                            </span>
+                            <span class="small fw-semibold" t-att-class="this.linkQualityClass" t-esc="this.linkQualityLabel"/>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-4 small">
+                        <span>Link <span class="fw-semibold text-dark" t-esc="this.formatDuration(this.state.linkMs)"/></span>
+                        <span>Server <span class="fw-semibold text-dark" t-esc="this.formatDuration(this.state.serverMs)"/></span>
+                    </div>
+                </div>
+            </div>
+            <t t-if="this.state.confirmModal.isOpen">
+                <ConfirmModal
+                    title="this.state.confirmModal.title"
+                    message="this.state.confirmModal.message"
+                    onConfirm="this.state.confirmModal.onConfirm"
+                    onCancel="() => this.closeConfirm()"
+                    confirmLabel="this.state.confirmModal.confirmLabel"
+                    cancelLabel="this.state.confirmModal.cancelLabel"
+                    confirmClass="this.state.confirmModal.confirmClass"
+                />
+            </t>
+        </div>
+    </t>
+</templates>

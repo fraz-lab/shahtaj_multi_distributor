@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="paperformat_shahtaj_sale_invoice" model="report.paperformat">
+        <field name="name">Shahtaj Sale Invoice</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="page_height">0</field>
+        <field name="page_width">0</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">12</field>
+        <field name="margin_bottom">8</field>
+        <field name="margin_left">8</field>
+        <field name="margin_right">8</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_sale_invoice" model="ir.actions.report">
+        <field name="name">Sale Invoice</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">shahtaj_oil.report_sale_invoice</field>
+        <field name="report_file">shahtaj_oil.report_sale_invoice</field>
+        <field name="print_report_name">'Sale Invoice - %s' % (object.name or '')</field>
+        <field name="paperformat_id" ref="paperformat_shahtaj_sale_invoice"/>
+    </record>
+
+    <template id="report_sale_invoice_document">
+        <div class="article page shahtaj-sale-invoice" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="lang">
+            <style>
+                .shahtaj-sale-invoice {
+                    font-family: Arial, Helvetica, sans-serif;
+                    font-size: 12px;
+                    color: #111;
+                }
+                .shahtaj-sale-invoice .si-title {
+                    text-align: center;
+                    font-weight: 700;
+                    font-size: 16px;
+                    letter-spacing: 0.4px;
+                    line-height: 1.2;
+                }
+                .shahtaj-sale-invoice .si-company {
+                    text-align: center;
+                    font-weight: 700;
+                    font-size: 18px;
+                    margin-top: 2px;
+                    line-height: 1.2;
+                }
+                .shahtaj-sale-invoice .si-head,
+                .shahtaj-sale-invoice .si-meta,
+                .shahtaj-sale-invoice .si-foot {
+                    width: 100%;
+                    overflow: hidden;
+                    border: 0;
+                }
+                .shahtaj-sale-invoice .si-logo {
+                    float: left;
+                    width: 110px;
+                }
+                .shahtaj-sale-invoice .si-heading {
+                    margin: 0 110px;
+                    text-align: center;
+                }
+                .shahtaj-sale-invoice .si-meta {
+                    margin-top: 8px;
+                    font-weight: 700;
+                    font-size: 12px;
+                    line-height: 1.45;
+                }
+                .shahtaj-sale-invoice .si-meta-left {
+                    float: left;
+                    width: 58%;
+                }
+                .shahtaj-sale-invoice .si-meta-right {
+                    float: right;
+                    width: 40%;
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .shahtaj-sale-invoice .si-lines {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 8px;
+                    font-size: 11px;
+                }
+                .shahtaj-sale-invoice .si-lines th,
+                .shahtaj-sale-invoice .si-lines td {
+                    border: 1px solid #222;
+                    padding: 3px 6px;
+                }
+                .shahtaj-sale-invoice .si-lines th {
+                    background: #4a4a4a;
+                    color: #fff;
+                    font-weight: 700;
+                    text-align: center;
+                }
+                .shahtaj-sale-invoice .si-lines td.num,
+                .shahtaj-sale-invoice .si-lines th.num {
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .shahtaj-sale-invoice .si-lines td.ctr {
+                    text-align: center;
+                }
+                .shahtaj-sale-invoice .si-lines tr.si-total td {
+                    font-weight: 700;
+                }
+                .shahtaj-sale-invoice .si-foot {
+                    margin-top: 8px;
+                    font-weight: 700;
+                    font-size: 12px;
+                    line-height: 1.45;
+                }
+                .shahtaj-sale-invoice .si-foot-left {
+                    float: left;
+                }
+                .shahtaj-sale-invoice .si-foot-right {
+                    float: right;
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .shahtaj-sale-invoice .si-note {
+                    font-weight: 700;
+                    text-align: left;
+                    font-size: 11px;
+                    line-height: 1.45;
+                    margin: 12px 0 0;
+                }
+            </style>
+
+            <t t-set="inv_name" t-value="o.name or ''"/>
+            <t t-set="year_pos" t-value="inv_name.find('20')"/>
+            <t t-set="after_year" t-value="inv_name[year_pos + 4:] if year_pos != -1 else inv_name"/>
+            <t t-set="receipt_digits" t-value="''.join(ch for ch in after_year if ch.isdigit())"/>
+            <t t-set="receipt_no" t-value="receipt_digits[-5:] if receipt_digits else inv_name"/>
+
+            <t t-set="sale_orders" t-value="o.invoice_line_ids.sale_line_ids.order_id"/>
+            <t t-set="sale_order" t-value="sale_orders[:1]"/>
+            <t t-set="bookers" t-value="sale_orders.shahtaj_order_booker_id"/>
+            <t t-set="shop_phone" t-value="(o.partner_id.phone or o.partner_id.owner_phone or '') if o.partner_id else ''"/>
+            <t t-set="mop_label" t-value="'Cash Sales' if (o.partner_id.shahtaj_shop_category == 'cash' or o.partner_id.shahtaj_is_walk_in) else 'Credit Sales'"/>
+
+            <t t-set="product_lines" t-value="o.invoice_line_ids.filtered(lambda line: line.display_type == 'product')"/>
+            <t t-set="total_qty" t-value="sum(line.quantity or 0.0 for line in product_lines)"/>
+            <t t-set="total_discount" t-value="sum((line.price_unit or 0.0) * (line.quantity or 0.0) * (line.discount or 0.0) / 100.0 for line in product_lines)"/>
+            <t t-set="gross_total" t-value="sum((line.price_unit or 0.0) * (line.quantity or 0.0) for line in product_lines)"/>
+            <t t-set="lines_amount" t-value="gross_total - total_discount"/>
+            <t t-set="total_kg" t-value="sum((line.quantity or 0.0) * (line.product_id.shahtaj_kg_per_unit or 0.0) for line in product_lines)"/>
+
+            <div class="si-head">
+                <div class="si-logo">
+                    <img t-if="o.company_id.logo"
+                         t-att-src="image_data_uri(o.company_id.logo)"
+                         style="max-height: 52px; max-width: 110px;"
+                         alt="Logo"/>
+                </div>
+                <div class="si-heading">
+                    <div class="si-title">
+                        <t t-if="o.move_type == 'out_refund'">CREDIT NOTE</t>
+                        <t t-else="">SALE INVOICE</t>
+                    </div>
+                    <div class="si-company" t-esc="o.company_id.name"/>
+                </div>
+            </div>
+
+            <div class="si-meta">
+                <div class="si-meta-right">
+                    <div>
+                        Date:
+                        <t t-if="sale_order and sale_order.date_order">
+                            <span t-field="sale_order.date_order" t-options='{"widget": "datetime", "format": "dd-MMM-yyyy hh:mm:ss a"}'/>
+                        </t>
+                        <t t-else="">
+                            <span t-field="o.create_date" t-options='{"widget": "datetime", "format": "dd-MMM-yyyy hh:mm:ss a"}'/>
+                        </t>
+                    </div>
+                    <div>MOP : <t t-esc="mop_label"/></div>
+                </div>
+                <div class="si-meta-left">
+                    <div>Receipt #: <t t-esc="receipt_no"/></div>
+                    <div>
+                        Sales Person:
+                        <t t-if="bookers">Order Booker <t t-esc="', '.join(bookers.mapped('name'))"/></t>
+                    </div>
+                    <div>Name: <t t-esc="o.partner_id.name or ''"/></div>
+                    <div>Phone#: <t t-if="shop_phone" t-esc="shop_phone"/></div>
+                </div>
+            </div>
+
+            <table class="si-lines">
+                <thead>
+                    <tr>
+                        <th style="width: 8%;">Sr.</th>
+                        <th>Product</th>
+                        <th class="num" style="width: 10%;">Qty</th>
+                        <th class="num" style="width: 16%;">Unit Price</th>
+                        <th class="num" style="width: 14%;">Discount</th>
+                        <th class="num" style="width: 16%;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="product_lines" t-as="line">
+                        <td class="ctr"><t t-esc="line_index + 1"/></td>
+                        <td><t t-esc="line.product_id.name or line.name or ''"/></td>
+                        <td class="num">
+                            <t t-esc="str(int(line.quantity)) if line.quantity == int(line.quantity) else '{:,.2f}'.format(line.quantity)"/>
+                        </td>
+                        <td class="num"><t t-esc="'{:,.2f}'.format(line.price_unit or 0.0)"/></td>
+                        <td class="num"><t t-esc="'{:,.2f}'.format((line.price_unit or 0.0) * (line.quantity or 0.0) * (line.discount or 0.0) / 100.0)"/></td>
+                        <td class="num"><t t-esc="'{:,.2f}'.format((line.price_unit or 0.0) * (line.quantity or 0.0) * (1.0 - (line.discount or 0.0) / 100.0))"/></td>
+                    </tr>
+                    <tr class="si-total">
+                        <td/>
+                        <td class="num">Total:</td>
+                        <td class="num">
+                            <t t-esc="str(int(total_qty)) if total_qty == int(total_qty) else '{:,.2f}'.format(total_qty)"/>
+                        </td>
+                        <td/>
+                        <td class="num"><t t-esc="'{:,.2f}'.format(total_discount)"/></td>
+                        <td class="num"><t t-esc="'{:,.2f}'.format(lines_amount)"/></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="si-foot">
+                <div class="si-foot-right">
+                    <div>Gross Total &#160;&#160; <t t-esc="'{:,.2f}'.format(gross_total)"/></div>
+                    <div>Net Total: &#160;&#160; <t t-esc="'{:,.2f}'.format(o.amount_total)"/></div>
+                </div>
+                <div class="si-foot-left">Total Weight: <t t-esc="'{:,.2f}'.format(total_kg)"/> KG</div>
+            </div>
+
+            <p class="si-note">Note: The distributor is not responsible for leakage, damage, expiry, or any kind of transaction of the stock. Any cutting on the bill will void the bill. Cash payment must be entered on the original bill, and online payment must be made only into the company's account. Customer collection.</p>
+        </div>
+    </template>
+
+    <template id="report_sale_invoice">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="lang" t-value="o.partner_id.lang"/>
+                <t t-call="shahtaj_oil.report_sale_invoice_document" t-lang="lang"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_invoice_document_shahtaj" inherit_id="account.report_invoice_document" priority="99">
+        <xpath expr="//t[@t-call='web.external_layout']" position="before">
+            <t t-if="o.move_type in ('out_invoice', 'out_refund')" t-call="shahtaj_oil.report_sale_invoice_document"/>
+        </xpath>
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-if">o.move_type not in ('out_invoice', 'out_refund')</attribute>
+        </xpath>
+    </template>
+
+</odoo>

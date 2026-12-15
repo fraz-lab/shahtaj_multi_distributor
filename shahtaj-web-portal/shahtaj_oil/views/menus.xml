@@ -1,0 +1,847 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+      Native menu visibility uses UI packs (group_shahtaj_ui_pack_*), not role names.
+      Role → packs via: group_shahtaj_native_distributor_ui / group_shahtaj_native_manager_ui
+      / group_shahtaj_native_kpo_ui / group_shahtaj_native_warehouse_ui
+      / group_shahtaj_native_manufacturer_ui (HQ marker; Products via manufacturer group).
+      To share a menu with a new role, either add the pack to that role's native_*_ui
+      implied_ids, or add a new pack.
+      HQ must not get ui_pack_catalog — that pack also shows Inventory / Add Stock.
+    -->
+
+    <record id="action_shahtaj_dashboard" model="ir.actions.client">
+        <field name="name">Distributor Portal</field>
+        <field name="tag">shahtaj_dashboard_tag</field>
+    </record>
+
+    <menuitem id="menu_shahtaj_root"
+              name="Shahtaj Oil"
+              sequence="5"
+              web_icon="shahtaj_oil,static/description/icon.png"/>
+
+    <menuitem id="menu_shahtaj_dashboard_tab"
+              name="Distributor Portal"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dashboard"
+              sequence="1"
+              groups="shahtaj_oil.group_shahtaj_custom_portal_user"/>
+
+    <!-- Manufacturer / HQ: list first (app home), then create / archive.
+         Create must NOT be the first leaf — Odoo opens the first action when
+         clicking the Shahtaj app, and Create uses target=new (wizard popup). -->
+    <menuitem id="menu_shahtaj_manufacturer"
+              name="1. Manufacturer"
+              parent="menu_shahtaj_root"
+              sequence="2"
+              action="action_shahtaj_distributor_companies"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_distributor_companies"
+              name="Distributor Companies"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_distributor_companies"
+              sequence="5"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_create_distributor"
+              name="Create Distributor"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_create_distributor_wizard"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_delete_distributor"
+              name="Archive / Delete Distributor"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_delete_distributor_wizard"
+              sequence="30"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_manufacturer_quick_add_product"
+              name="Quick Add Product"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_quick_add_product"
+              sequence="40"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_manufacturer_product_list"
+              name="Product Catalog"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_product_list"
+              sequence="50"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <!-- ── 3. Order Booker Operations (UI pack: ob_ops) ── -->
+    <menuitem id="menu_shahtaj_order_booker_ops"
+              name="3. Order Booker"
+              parent="menu_shahtaj_root"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_order_bookers"
+              name="Order Bookers"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_order_booker_management"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_create_order_booker"
+              name="Create Order Booker"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_create_order_booker_wizard"
+              sequence="11"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_staff_admin"/>
+
+    <menuitem id="menu_shahtaj_order_booker_overview"
+              name="Overview"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_order_booker_hub"
+              sequence="1"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_weekly_schedules"
+              name="Weekly Schedules"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_schedule_hub"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_visit_tasks_progress"
+              name="Visit Tasks Progress"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_visit_hub_ob"
+              sequence="21"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_all_visit_tasks"
+              name="All Visit Tasks"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_visit_task"
+              sequence="22"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_generate_tasks"
+              name="Generate Tasks"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_generate_tasks_wizard"
+              sequence="23"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_shop_visits"
+              name="Shop Visits"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_visit"
+              sequence="30"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_targets"
+              name="Sales Targets"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_visit_target"
+              sequence="31"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_zones"
+              name="Zones"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_zone"
+              sequence="40"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_routes"
+              name="Routes"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_route"
+              sequence="41"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_shops"
+              name="All Shops"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_shop"
+              sequence="42"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_shop_approvals"
+              name="Pending Shop Approvals"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_shop_pending"
+              sequence="43"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_shops_unassigned"
+              name="Unassigned Shops"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_shop_unassigned"
+              sequence="44"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_orders_overview"
+              name="Field Orders Overview"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_orders_hub"
+              sequence="50"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_orders_needing_verification"
+              name="Orders Needing Verification"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_orders_needing_verification"
+              sequence="51"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_orders_all"
+              name="All Field Sales Orders"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_field_sales_orders"
+              sequence="52"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_orders_rejected"
+              name="Rejected Orders"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_orders_rejected"
+              sequence="53"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_ob_ops"/>
+
+    <menuitem id="menu_shahtaj_ob_orders_to_invoice"
+              name="Orders to Invoice"
+              parent="menu_shahtaj_order_booker_ops"
+              action="action_shahtaj_orders_to_invoice"
+              sequence="54"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <!-- ── 4. Delivery Man Operations (UI pack: dm_ops — Distributor only for now) ── -->
+    <menuitem id="menu_shahtaj_delivery_man_ops"
+              name="4. Delivery Man"
+              parent="menu_shahtaj_root"
+              sequence="15"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_delivery_man_overview"
+              name="Overview"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_delivery_man_hub"
+              sequence="1"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <!-- <menuitem id="menu_shahtaj_delivery_men"
+              name="Delivery Men"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_delivery_man_management"
+              sequence="10"
+<<<<<<< HEAD
+              groups="shahtaj_oil.group_shahtaj_native_distributor_ui"/> -->
+=======
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+>>>>>>> 5eea2f3fdc0c8aeb779e805cdbd0ea06ff5c883e
+
+    <menuitem id="menu_shahtaj_create_delivery_man"
+              name="Create Delivery Man"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_create_delivery_man_wizard"
+              sequence="11"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_staff_admin"/>
+
+    <menuitem id="menu_shahtaj_dm_dispatch_orders"
+              name="Dispatch Orders"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_dispatch_orders"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_dispatch_jobs"
+              name="Delivery Jobs"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_dispatch_jobs"
+              sequence="21"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_overdue_jobs"
+              name="Overdue / Not Done"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_overdue_jobs"
+              sequence="22"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_all_deliveries"
+              name="All Delivery Orders"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_delivery_all"
+              sequence="23"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_visit_tasks_progress"
+              name="DM Daily Progress"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_visit_hub_dm"
+              sequence="24"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_wallet_collections_dist"
+              name="DM Wallet Collections"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_wallet_collections_all"
+              sequence="27"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_wallet_settle_dist"
+              name="Settle DM Wallet"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_wallet_settle"
+              sequence="28"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <menuitem id="menu_shahtaj_dm_wallet_settlements_dist"
+              name="DM Wallet Settlements"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_wallet_settlements"
+              sequence="29"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_dm_ops"/>
+
+    <!-- ── 5. KPO Operations (UI pack: kpo — KPO native only; Dist menus unchanged) ── -->
+    <menuitem id="menu_shahtaj_kpo_ops"
+              name="5. KPO Operations"
+              parent="menu_shahtaj_root"
+              sequence="18"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_orders_print"
+              name="Orders to Print"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_field_sales_orders"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_wallet_collections"
+              name="DM Wallet Collections"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_dm_wallet_collections_all"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_wallet_settle"
+              name="Settle DM Wallet"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_dm_wallet_settle"
+              sequence="21"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_wallet_settlements"
+              name="DM Wallet Settlements"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_dm_wallet_settlements"
+              sequence="22"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_purchase_orders"
+              name="Purchase Orders"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_purchase_orders"
+              sequence="30"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_incoming_receipts"
+              name="Receipts &amp; Returns"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_incoming_receipts"
+              sequence="31"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_vendors"
+              name="Vendors"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_vendors"
+              sequence="32"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <menuitem id="menu_shahtaj_kpo_vendor_bills"
+              name="Vendor Bills"
+              parent="menu_shahtaj_kpo_ops"
+              action="action_shahtaj_vendor_bills"
+              sequence="33"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_kpo"/>
+
+    <!-- ── 5b. Warehouse Operations (UI pack: warehouse — DM ops + stock; no wallet) ── -->
+    <menuitem id="menu_shahtaj_warehouse_ops"
+              name="5b. Warehouse Operations"
+              parent="menu_shahtaj_root"
+              sequence="19"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_overview"
+              name="Overview"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_delivery_man_hub"
+              sequence="1"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_delivery_men"
+              name="Delivery Men"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_delivery_man_management"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_dispatch_orders"
+              name="Dispatch Orders"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_dm_dispatch_orders"
+              sequence="15"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_dispatch_jobs"
+              name="Delivery Jobs"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_dm_dispatch_jobs"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_overdue_jobs"
+              name="Overdue / Not Done"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_dm_overdue_jobs"
+              sequence="21"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_all_deliveries"
+              name="All Delivery Orders"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_dm_delivery_all"
+              sequence="22"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_visit_progress"
+              name="DM Daily Progress"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_visit_hub_dm"
+              sequence="23"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_day_sessions"
+              name="DM Day Sessions"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_dm_day_session"
+              sequence="24"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_stock_overview"
+              name="Stock Overview"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_stock_overview"
+              sequence="30"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_warehouse_product_list"
+              name="Product List"
+              parent="menu_shahtaj_warehouse_ops"
+              action="action_shahtaj_product_list"
+              sequence="31"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_warehouse"/>
+
+    <menuitem id="menu_shahtaj_dm_day_sessions"
+              name="DM Day Sessions"
+              parent="menu_shahtaj_delivery_man_ops"
+              action="action_shahtaj_dm_day_session"
+              sequence="25"
+              groups="shahtaj_oil.group_shahtaj_distributor,shahtaj_oil.group_shahtaj_native_distributor_ui"/>
+
+    <!-- Parent is a folder; Overview restores the hub screen that child menus had hidden. -->
+    <menuitem id="menu_shahtaj_accounting"
+              name="8. Shop Accounting"
+              parent="menu_shahtaj_root"
+              sequence="42"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_accounting_overview"
+              name="Overview"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_accounting_hub"
+              sequence="1"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_bank_cash_journals"
+              name="Bank &amp; Cash Journals"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_bank_cash_journals"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_journal_transactions"
+              name="Journal Transactions"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_journal_transactions"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_customer_payments_native"
+              name="Customer Payments"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_customer_payments"
+              sequence="30"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_customer_invoices_native"
+              name="Customer Invoices"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_customer_invoices"
+              sequence="32"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_credit_notes_native"
+              name="Credit Notes"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_credit_notes"
+              sequence="33"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_opening_balance_invoices_native"
+              name="Opening Balance Invoices"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_opening_balance_invoices"
+              sequence="34"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_shop_balances_native"
+              name="Shop Balances"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_shop_balances"
+              sequence="35"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_expenses"
+              name="Expense Invoices"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_expense"
+              sequence="36"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_shop_trading,shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_vendor_bills"
+              name="Vendor Bills"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_vendor_bills"
+              sequence="37"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_tax_ledger"
+              name="Tax Ledger"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_tax_ledger"
+              sequence="38"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_trial_balance"
+              name="Trial Balance"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_trial_balance"
+              sequence="39"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_balance_sheet"
+              name="Balance Sheet"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_balance_sheet"
+              sequence="40"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_expense_categories"
+              name="Expense Categories"
+              parent="menu_shahtaj_accounting"
+              action="action_shahtaj_expense_category"
+              sequence="45"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <menuitem id="menu_shahtaj_pnl_dashboard"
+              name="8. Profit &amp; Loss"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_pnl_dashboard"
+              sequence="43"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_finance"/>
+
+    <!-- Products: Dist/Manager via catalog pack; HQ via manufacturer (no Inventory pack). -->
+    <menuitem id="menu_shahtaj_products"
+              name="Products"
+              parent="menu_shahtaj_root"
+              sequence="45"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_catalog,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_quick_add_product"
+              name="Quick Add Product"
+              parent="menu_shahtaj_products"
+              action="action_shahtaj_quick_add_product"
+              sequence="5"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_products_list"
+              name="Product List"
+              parent="menu_shahtaj_products"
+              action="action_shahtaj_product_list"
+              sequence="10"/>
+
+    <menuitem id="menu_shahtaj_sale_taxes"
+              name="Sales Taxes"
+              parent="menu_shahtaj_products"
+              action="action_shahtaj_sale_taxes"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_products_advanced"
+              name="Advanced Product Settings"
+              parent="menu_shahtaj_products"
+              action="action_shahtaj_product_advanced"
+              sequence="90"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <!-- Inventory / Add Stock: Dist catalog pack only — hidden from HQ Manufacturer. -->
+    <menuitem id="menu_shahtaj_inventory"
+              name="Inventory"
+              parent="menu_shahtaj_root"
+              sequence="46"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_catalog"/>
+
+    <menuitem id="menu_shahtaj_add_stock"
+              name="Add Stock"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_add_stock"
+              sequence="5"
+              groups="shahtaj_oil.group_shahtaj_office_ops"/>
+
+    <menuitem id="menu_shahtaj_purchase_orders"
+              name="Purchase Orders"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_purchase_orders"
+              sequence="6"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_shahtaj_incoming_receipts"
+              name="Receipts &amp; Returns"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_incoming_receipts"
+              sequence="7"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_shahtaj_vendors"
+              name="Vendors"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_vendors"
+              sequence="9"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_shahtaj_orders_to_deliver"
+              name="Orders to Deliver"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_orders_to_deliver"
+              sequence="8"
+              groups="shahtaj_oil.group_shahtaj_office_ops,shahtaj_oil.group_shahtaj_warehouse_acl"/>
+
+    <menuitem id="menu_shahtaj_inventory_overview"
+              name="Stock Overview"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_stock_overview"
+              sequence="10"/>
+
+    <menuitem id="menu_shahtaj_manufacturer_summary"
+              name="Manufacturer Summary"
+              parent="menu_shahtaj_inventory"
+              action="action_shahtaj_manufacturer_summary_open"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_distributor_financial"/>
+
+    <menuitem id="menu_shahtaj_visit_task_today"
+              name="My Tasks Today"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_my_tasks_today_menu"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <menuitem id="menu_shahtaj_my_weekly_schedule"
+              name="My Weekly Schedule"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_my_weekly_schedule"
+              sequence="21"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <menuitem id="menu_shahtaj_shop_register"
+              name="My Registered Shops"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_shop_register"
+              sequence="22"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <menuitem id="menu_shahtaj_my_visits"
+              name="My Shop Visits"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_my_visits"
+              sequence="23"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <menuitem id="menu_shahtaj_visit_target_my"
+              name="My Targets"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_visit_target_my"
+              sequence="24"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <menuitem id="menu_shahtaj_active_visit"
+              name="Active Visit"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_active_visit"
+              sequence="25"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <!-- ── Delivery Man menus (visible only when logged in as delivery man) ── -->
+    <!-- Lowest sequence among DM menus so Shahtaj app opens My Deliveries, not a server action -->
+    <menuitem id="menu_shahtaj_dm_pending"
+              name="My Deliveries"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_my_deliveries"
+              sequence="28"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_all_orders"
+              name="All My Orders"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_all_delivery_orders"
+              sequence="31"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_my_van_stock"
+              name="Today Load"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_today_load"
+              sequence="32"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_van_transfer"
+              name="My Van Procedure"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_van_transfer"
+              sequence="33"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_walk_in"
+              name="Walk-in Delivery"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_walk_in"
+              sequence="34"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_collect_payment"
+              name="Collect Payment"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_collect_payment"
+              sequence="35"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_dm_my_wallet"
+              name="My Wallet Collections"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_dm_my_wallet_collections"
+              sequence="36"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <menuitem id="menu_shahtaj_gps_attempts"
+              name="Shop GPS Attempts"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_gps_attempt"
+              sequence="95"
+              groups="shahtaj_oil.group_shahtaj_distributor,shahtaj_oil.group_shahtaj_native_distributor_ui"/>
+    <menuitem id="menu_shahtaj_dm_my_reports"
+              name="My Reports"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_field_report_mine"
+              sequence="37"
+              groups="shahtaj_oil.group_shahtaj_delivery_man"/>
+
+    <!-- Field reports (office native) -->
+    <menuitem id="menu_shahtaj_field_reports_root"
+              name="Field Reports"
+              parent="menu_shahtaj_root"
+              sequence="47"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_field_reports"/>
+
+    <menuitem id="menu_shahtaj_field_reports"
+              name="All Reports"
+              parent="menu_shahtaj_field_reports_root"
+              action="action_shahtaj_field_report"
+              sequence="10"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_field_reports"/>
+
+    <menuitem id="menu_shahtaj_field_report_tags"
+              name="Report Tags"
+              parent="menu_shahtaj_field_reports_root"
+              action="action_shahtaj_field_report_tag"
+              sequence="20"
+              groups="shahtaj_oil.group_shahtaj_ui_pack_field_reports"/>
+
+    <!-- Order booker native: own reports -->
+    <menuitem id="menu_shahtaj_ob_my_reports"
+              name="My Reports"
+              parent="menu_shahtaj_root"
+              action="action_shahtaj_field_report_mine"
+              sequence="26"
+              groups="shahtaj_oil.group_shahtaj_order_booker"/>
+
+    <!-- Legacy top-level Orders &amp; Dispatch folder (replaced by OB/DM parents) -->
+    <delete model="ir.ui.menu" id="menu_shahtaj_orders"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_orders_overview"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_orders_needing_verification"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_orders_all"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_orders_rejected_menu"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_dm_start_on_the_way"/>
+
+    <!-- Force-replace menu groups (menuitem @groups merges on upgrade and leaves stale packs). -->
+    <record id="menu_shahtaj_accounting" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_accounting_overview" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_bank_cash_journals" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_journal_transactions" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_customer_payments_native" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_customer_invoices_native" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_credit_notes_native" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_opening_balance_invoices_native" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_shop_balances_native" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_expenses" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_shop_trading'), ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_vendor_bills" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_tax_ledger" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_trial_balance" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_balance_sheet" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_expense_categories" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_pnl_dashboard" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+    <record id="menu_shahtaj_ob_orders_to_invoice" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_shahtaj_ui_pack_finance')])]"/>
+    </record>
+
+</odoo>

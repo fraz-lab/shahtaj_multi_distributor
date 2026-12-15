@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Shared catalog list: HQ creates products; Dist/KPO order via Create PO -->
+    <record id="view_shahtaj_product_list" model="ir.ui.view">
+        <field name="name">product.template.list.shahtaj</field>
+        <field name="model">product.template</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <list string="Products">
+                <header>
+                    <button name="action_shahtaj_create_po_from_products"
+                            type="object"
+                            string="Create Purchase Order"
+                            class="btn-primary"
+                            groups="purchase.group_purchase_user,shahtaj_oil.group_shahtaj_kpo_acl,shahtaj_oil.group_shahtaj_office_ops"/>
+                </header>
+                <field name="name"/>
+                <field name="shahtaj_vendor_id" string="Vendor" optional="show"/>
+                <field name="shahtaj_sale_uom" string="Unit"/>
+                <field name="standard_price" string="Cost"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="list_price" string="Sales Price"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="shahtaj_unit_margin" string="Profit/Unit" optional="show"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="shahtaj_margin_percent" string="Margin %" optional="show"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="taxes_id" widget="many2many_tags" string="Taxes" optional="show"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="qty_available" string="On Hand"/>
+                <field name="shahtaj_qty_bookable" string="Available to Book"/>
+                <field name="is_storable" string="Tracked" widget="boolean"/>
+                <field name="active" widget="boolean_toggle" optional="hide"
+                       groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Simplified product form: HQ edits catalog; Dist sees read-only master data -->
+    <record id="view_shahtaj_product_form" model="ir.ui.view">
+        <field name="name">product.template.form.shahtaj</field>
+        <field name="model">product.template</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <form string="Product">
+                <header>
+                    <button name="action_shahtaj_create_po_from_products"
+                            type="object"
+                            string="Create Purchase Order"
+                            class="btn-primary"
+                            invisible="not id or not purchase_ok"
+                            groups="purchase.group_purchase_user,shahtaj_oil.group_shahtaj_kpo_acl,shahtaj_oil.group_shahtaj_office_ops"/>
+                </header>
+                <sheet>
+                    <field name="shahtaj_catalog_readonly" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. Cooking Oil 5L"
+                                   readonly="shahtaj_catalog_readonly"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Pricing &amp; Supplier"
+                               groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                            <field name="shahtaj_vendor_id" string="Primary Vendor"
+                                   readonly="shahtaj_catalog_readonly"
+                                   domain="[('supplier_rank', '>', 0), ('is_shahtaj_shop', '=', False)]"
+                                   context="{'default_supplier_rank': 1, 'res_partner_search_mode': 'supplier'}"/>
+                            <field name="standard_price" string="Cost Price"
+                                   readonly="shahtaj_catalog_readonly"
+                                   help="HQ sets the catalog cost. After Dist receipts, Dist company cost follows AVCO from purchases."/>
+                            <field name="list_price" string="Sales Price"
+                                   readonly="shahtaj_catalog_readonly"/>
+                            <field name="shahtaj_unit_margin" string="Profit per Unit" readonly="1"/>
+                            <field name="shahtaj_margin_percent" string="Margin %" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Supplier"
+                               groups="shahtaj_oil.group_shahtaj_warehouse,shahtaj_oil.group_shahtaj_warehouse_acl">
+                            <field name="shahtaj_vendor_id" string="Primary Vendor" readonly="1"
+                                   domain="[('supplier_rank', '>', 0), ('is_shahtaj_shop', '=', False)]"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Sales">
+                            <field name="shahtaj_sale_uom" string="Selling Unit"
+                                   readonly="shahtaj_catalog_readonly"/>
+                            <field name="shahtaj_kg_per_unit"
+                                   invisible="shahtaj_sale_uom in ('kg', 'ton')"
+                                   required="shahtaj_sale_uom in ('litre', 'piece')"
+                                   readonly="shahtaj_catalog_readonly"/>
+                            <field name="taxes_id" widget="many2many_tags"
+                                   string="Customer Taxes"
+                                   force_save="1"
+                                   domain="[('type_tax_use', '=', 'sale'), ('active', '=', True)]"
+                                   context="{'default_type_tax_use': 'sale'}"
+                                   readonly="shahtaj_catalog_readonly"
+                                   groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Inventory">
+                            <field name="is_storable" string="Track Inventory"
+                                   readonly="shahtaj_catalog_readonly"/>
+                            <field name="invoice_policy" string="Invoice Policy"
+                                   readonly="1"
+                                   force_save="1"/>
+                            <field name="qty_available" string="On Hand" readonly="1"/>
+                            <field name="shahtaj_qty_bookable" string="Available to Book"
+                                   readonly="1"/>
+                            <field name="uom_id" readonly="1"/>
+                        </group>
+                        <group string="Sales Summary" invisible="not id">
+                            <field name="shahtaj_qty_received" readonly="1"/>
+                            <field name="shahtaj_qty_sold" readonly="1"/>
+                            <field name="shahtaj_payable_to_manufacturer" readonly="1"
+                                   groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                        </group>
+                    </group>
+                    <group string="Optional">
+                        <field name="barcode" placeholder="Scan or type barcode"
+                               readonly="shahtaj_catalog_readonly"/>
+                        <field name="default_code" string="Internal Reference"
+                               readonly="shahtaj_catalog_readonly"/>
+                    </group>
+                    <field name="categ_id" invisible="1"/>
+                    <field name="sale_ok" invisible="1"/>
+                    <field name="purchase_ok" invisible="1"/>
+                    <field name="type" invisible="1"/>
+                    <field name="tracking" invisible="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Stock overview list -->
+    <record id="view_shahtaj_product_stock_list" model="ir.ui.view">
+        <field name="name">product.template.list.shahtaj.stock</field>
+        <field name="model">product.template</field>
+        <field name="priority">31</field>
+        <field name="arch" type="xml">
+            <list string="Stock Overview" create="false">
+                <field name="name"/>
+                <field name="shahtaj_qty_received" string="Received"/>
+                <field name="shahtaj_qty_sold" string="Sold"/>
+                <field name="qty_available" string="On Hand"/>
+                <field name="shahtaj_qty_bookable" string="Available to Book"/>
+                <field name="standard_price" string="Cost" optional="hide"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="shahtaj_payable_to_manufacturer" string="Purchased Value" optional="show"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="virtual_available" string="Forecast" optional="hide"/>
+                <field name="list_price" string="Price" optional="show"
+                       groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Manufacturer printable summary list -->
+    <record id="view_shahtaj_manufacturer_summary_list" model="ir.ui.view">
+        <field name="name">product.template.list.shahtaj.manufacturer</field>
+        <field name="model">product.template</field>
+        <field name="priority">32</field>
+        <field name="arch" type="xml">
+            <list string="Manufacturer Summary" create="false">
+                <field name="name"/>
+                <field name="shahtaj_sale_uom" string="Unit"/>
+                <field name="standard_price" string="Cost/Unit"/>
+                <field name="shahtaj_qty_received" string="Received"/>
+                <field name="shahtaj_qty_sold" string="Delivered"/>
+                <field name="qty_available" string="On Hand"/>
+                <field name="shahtaj_payable_to_manufacturer" string="Purchased Value"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_product_search" model="ir.ui.view">
+        <field name="name">product.template.search.shahtaj</field>
+        <field name="model">product.template</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="barcode"/>
+                <filter string="Tracked in Inventory" name="storable"
+                        domain="[('is_storable', '=', True)]"/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_product_list" model="ir.actions.act_window">
+        <field name="name">Products</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_shahtaj_product_search"/>
+        <field name="domain">[('sale_ok', '=', True), ('default_code', '!=', 'SHAHTAJ-LEGACY')]</field>
+        <field name="context">{
+            'shahtaj_simple_product': True,
+            'default_sale_ok': True,
+            'default_purchase_ok': True,
+            'default_is_storable': True,
+            'default_type': 'consu',
+            'default_invoice_policy': 'order',
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No products in the catalog yet
+            </p>
+            <p>
+                Manufacturer / HQ adds products with <b>Quick Add Product</b>.
+                Distributors select products here and use <b>Create Purchase Order</b>
+                to order stock.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_product_list_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_product_list"/>
+        <field name="act_window_id" ref="action_shahtaj_product_list"/>
+    </record>
+
+    <record id="action_shahtaj_product_list_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_product_form"/>
+        <field name="act_window_id" ref="action_shahtaj_product_list"/>
+    </record>
+
+    <record id="action_shahtaj_stock_overview" model="ir.actions.act_window">
+        <field name="name">Stock Overview</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_shahtaj_product_search"/>
+        <field name="domain">[('sale_ok', '=', True), ('is_storable', '=', True)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No tracked products in stock
+            </p>
+            <p>
+                Add products first, then use <b>Add Stock</b> to receive inventory.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_stock_overview_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_product_stock_list"/>
+        <field name="act_window_id" ref="action_shahtaj_stock_overview"/>
+    </record>
+
+    <record id="action_shahtaj_stock_overview_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_product_form"/>
+        <field name="act_window_id" ref="action_shahtaj_stock_overview"/>
+    </record>
+
+    <!-- Full Odoo product form — optional advanced access -->
+    <record id="action_shahtaj_product_advanced" model="ir.actions.act_window">
+        <field name="name">Advanced Product Settings</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('sale_ok', '=', True), ('default_code', '!=', 'SHAHTAJ-LEGACY')]</field>
+        <field name="context">{'default_is_storable': True}</field>
+        <field name="help" type="html">
+            <p>Full Odoo product form with all tabs (purchase, accounting, variants, etc.).</p>
+        </field>
+    </record>
+
+</odoo>

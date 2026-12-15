@@ -1,0 +1,1670 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.FinancialsInvoiceManagement" owl="1">
+            <t t-if="this.state.activeSubTab === 'invoices'">
+                <div class="px-4 pt-3 bg-white border-bottom shadow-sm" style="overflow-x: auto; overflow-y: hidden;">
+                    <ul class="nav nav-tabs border-0 flex-nowrap text-nowrap mb-0">
+                        <li class="nav-item me-4">
+                            <button t-on-click="() => this.setInvoiceSubTab('all_orders')" t-attf-class="nav-link bg-transparent border-0 fw-bold pb-2 fs-6 #{this.state.invoiceSubTab === 'all_orders' ? 'text-primary border-bottom border-primary border-3 rounded-0' : 'text-muted'}" title="View all sales orders created from the field">
+                                <i class="fa fa-list-alt me-1"></i> Sales Orders
+                            </button>
+                        </li>
+                        <li class="nav-item me-4">
+                            <button t-on-click="() => this.setInvoiceSubTab('orders')" t-attf-class="nav-link bg-transparent border-0 fw-bold pb-2 fs-6 #{this.state.invoiceSubTab === 'orders' ? 'text-primary border-bottom border-primary border-3 rounded-0' : 'text-muted'}" title="Confirmed orders waiting to be billed">
+                                <i class="fa fa-shopping-cart me-1"></i> Orders to Invoice
+                            </button>
+                        </li>
+                        <li class="nav-item me-4">
+                            <button t-on-click="() => this.setInvoiceSubTab('customer_invoices')" t-attf-class="nav-link bg-transparent border-0 fw-bold pb-2 fs-6 #{this.state.invoiceSubTab === 'customer_invoices' ? 'text-primary border-bottom border-primary border-3 rounded-0' : 'text-muted'}" title="View draft, posted, and paid invoices">
+                                <i class="fa fa-file-text-o me-1"></i> Customer Invoices
+                            </button>
+                        </li>
+                        <li class="nav-item me-4">
+                            <button t-on-click="() => this.setInvoiceSubTab('payments')" t-attf-class="nav-link bg-transparent border-0 fw-bold pb-2 fs-6 #{this.state.invoiceSubTab === 'payments' ? 'text-primary border-bottom border-primary border-3 rounded-0' : 'text-muted'}" title="Log of all money collected from shops">
+                                <i class="fa fa-money me-1"></i> Customer Payments
+                            </button>
+                        </li>
+                        <li class="nav-item me-4">
+                            <button t-on-click="() => this.setInvoiceSubTab('credit_notes')" t-attf-class="nav-link bg-transparent border-0 fw-bold pb-2 fs-6 #{this.state.invoiceSubTab === 'credit_notes' ? 'text-primary border-bottom border-primary border-3 rounded-0' : 'text-muted'}" title="View refunded invoices and credit notes">
+                                <i class="fa fa-reply me-1"></i> Credit Notes
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- i) Sales Orders Tab -->
+                <t t-if="this.state.invoiceSubTab === 'all_orders'">
+                    <t t-if="!this.state.selectedOrder">
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-3 bg-light border-bottom">
+                            <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                                <span class="input-group-text bg-white border-end-0">
+                                    <i class="fa fa-search text-muted"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0 ps-0" placeholder="Search orders or shops..." 
+                                       t-att-value="this.state.filters.allOrders.search" 
+                                       t-on-input="(ev) => this.onSearchInput(ev, 'allOrders')"/>
+                            </div>
+                            <ShopFilter shopId="this.state.filters.allOrders.shop"
+                                        shopName="this.state.filters.allOrders.shopName"
+                                        onSelect="(shopId, shopName) => this.onShopFilterSelect('allOrders', shopId, shopName)"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.allOrders.dateFrom"
+                                   t-on-change="() => this.onFilterChange('allOrders')"
+                                   title="From date"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.allOrders.dateTo"
+                                   t-on-change="() => this.onFilterChange('allOrders')"
+                                   title="To date"/>
+                            <select class="form-select form-select-sm w-auto shadow-sm" 
+                                    t-model="this.state.filters.allOrders.status"
+                                    t-on-change="() => this.onFilterChange('allOrders')">
+                                <option value="all">All Statuses</option>
+                                <option value="Confirmed">Confirmed</option>
+                                <option value="Draft">Draft</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('allOrders')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                <i class="fa fa-times me-1"/> Clear filters
+                            </button>
+                        </div>
+
+                        <div class="position-relative">
+                            <t t-if="this.state.isLoadingList">
+                                <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                            </t>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                    <tr>
+                                        <th class="ps-4 py-3">Order Ref #</th>
+                                        <th>Shop Name</th>
+                                        <th>Order Booker</th>
+                                        <th>Order Date</th>
+                                        <th class="text-end">Total Amount</th>
+                                        <th class="text-center pe-4">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                        <t t-if="this.state.allOrders.length === 0 and !this.state.isLoadingList">
+                                        <tr>
+                                                <td colspan="6" class="text-center py-5 text-muted">
+                                                    <i class="fa fa-shopping-bag fs-1 mb-3 opacity-50"></i>
+                                                    <p class="mb-1 fw-bold fs-5 text-dark">No sales orders found.</p>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                        <t t-else="">
+                                            <t t-foreach="this.state.allOrders" t-as="ord" t-key="ord.id">
+                                        <tr style="cursor:pointer;" class="transition-all" t-on-click="() => this.viewOrder(ord)">
+                                                    <td class="ps-4 fw-bold text-dark"><t t-esc="ord.display_name"/></td>
+                                                    <td class="fw-bold"><t t-esc="ord.shop"/><small class="d-block text-muted fw-normal">ID: <t t-esc="ord.shopId"/></small></td>
+                                                    <td><span class="badge "><i class="fa fa-user me-1"></i><t t-esc="ord.booker"/></span></td>
+                                                    <td class="text-muted"><t t-esc="ord.date"/></td>
+                                                    <td class="text-end fw-bold text-dark">Rs. <t t-esc="ord.amount"/></td>
+                                                    <td class="text-center pe-4"><span t-attf-class="badge #{ord.status === 'Confirmed' ? 'bg-primary text-white' : ord.status === 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary text-dark'} px-2 py-1 shadow-sm"><t t-esc="ord.status"/></span></td>
+                                        </tr>
+                                            </t>
+                                    </t>
+                                </tbody>
+                            </table>
+                            </div>
+
+                            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                                <small class="text-muted fw-bold">
+                                    Showing <t t-esc="this.state.pagination.allOrders.total === 0 ? 0 : ((this.state.pagination.allOrders.page - 1) * this.state.pagination.allOrders.limit) + 1"/>
+                                    to 
+                                    <t t-esc="Math.min(this.state.pagination.allOrders.page * this.state.pagination.allOrders.limit, this.state.pagination.allOrders.total)"/>
+                                    of <t t-esc="this.state.pagination.allOrders.total"/>
+                                </small>
+                                <div class="btn-group shadow-sm">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('allOrders', -1)" t-att-disabled="this.state.pagination.allOrders.page === 1">Prev</button>
+                                    <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                        <t t-esc="this.state.pagination.allOrders.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.allOrders.total / this.state.pagination.allOrders.limit))"/>
+                                    </button>
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('allOrders', 1)" t-att-disabled="this.state.pagination.allOrders.page &gt;= Math.ceil(this.state.pagination.allOrders.total / this.state.pagination.allOrders.limit)">Next</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <div class="p-4 bg-light">
+                            <div class="d-flex justify-content-between mb-4">
+                                <button class="btn btn-sm btn-light bg-white border fw-bold px-3 shadow-sm" t-on-click="() => this.closeOrderDetail('allOrders')">
+                                    <i class="fa fa-arrow-left me-1"></i> Back to Orders
+                                </button>
+                                <button t-if="this.canMutate and this.state.selectedOrder.invoice_status === 'to invoice'" class="btn btn-primary fw-bold text-white shadow-sm px-4" t-on-click="() => this.triggerCreateInvoice(this.state.selectedOrder)" t-att-disabled="this.state.isCreatingInvoice">
+                                    <span t-if="this.state.isCreatingInvoice" class="spinner-border spinner-border-sm me-2"/>
+                                    <t t-if="this.state.isCreatingInvoice">Generating...</t>
+                                    <t t-elif="this.state.selectedOrder.isPartialInvoice">
+                                        <i class="fa fa-file-text me-1"></i> Invoice Remaining</t>
+                                    <t t-else="">
+                                        <i class="fa fa-file-text me-1"></i> Generate Invoice</t>
+                                </button>
+                            </div>
+                            <div class="card p-0 shadow-sm border-0 border-start border-4 border-dark overflow-hidden">
+                                <div class="p-4 border-bottom bg-white">
+                                    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                                        <h4 class="text-dark fw-bold mb-0">Order Details: <t t-esc="this.state.selectedOrder.display_name"/>
+                                        </h4>
+                                        <div class="d-flex gap-2 align-items-center">
+                                            <span t-if="this.state.selectedOrder.isPartialInvoice" class="badge bg-warning text-dark fs-6 shadow-sm">Partial Invoiced</span>
+                                            <span class="badge text-info fs-6 shadow-sm">
+                                                <t t-esc="this.state.selectedOrder.status"/>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="row gx-4 gy-3">
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Customer / Shop</div>
+                                            <div class="fw-bold text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.shop"/>
+                                            </div>
+                                            <small class="text-muted">Shop ID: <t t-esc="this.state.selectedOrder.shopId"/>
+                                            </small>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Order Booker</div>
+                                            <div class="fw-bold text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.booker"/>
+                                            </div>
+                                            <small class="text-muted">Booker ID: <t t-esc="this.state.selectedOrder.bookerId"/>
+                                            </small>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Order Date</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.date"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Associated Visit Task</div>
+                                            <div class="text-primary fw-bold small">
+                                                <t t-esc="this.state.selectedOrder.visit"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Payment Terms</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.paymentTerms"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Pricelist</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.pricelist"/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="p-0 bg-white">
+                                    <table class="table table-hover align-middle mb-0 border-bottom">
+                                        <thead class="bg-light text-muted small fw-bold">
+                                            <tr>
+                                                <th class="ps-4">Product</th>
+                                                <th class="text-center">Ordered</th>
+                                                <th class="text-center">Delivered</th>
+                                                <th class="text-center">Invoiced</th>
+                                                <th class="text-end">Unit Price</th>
+                                                <th class="text-center">Taxes</th>
+                                                <th class="text-end pe-4">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-if="this.state.isLoadingLines">
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <i class="fa fa-circle-o-notch fa-spin me-2"></i> Loading Order Lines...
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <t t-elif="this.state.selectedOrderLines.length === 0">
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <i class="fa fa-exclamation-circle me-2"></i> No products found on this order.
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <t t-else="">
+                                                <t t-foreach="this.state.selectedOrderLines" t-as="line" t-key="line.id">
+                                                    <tr>
+                                                        <td class="ps-4 fw-bold text-dark"><t t-esc="line.product"/></td>
+                                                        <td class="text-center text-primary fw-bold"><t t-esc="line.qty"/></td>
+                                                        <td class="text-center"><t t-esc="line.delivered"/></td>
+                                                        <td class="text-center"><t t-esc="line.invoiced"/></td>
+                                                        <td class="text-end text-muted">Rs. <t t-esc="line.price"/></td>
+                                                        <td class="text-center"><span class="badge bg-light border text-dark"><t t-esc="line.taxes"/></span></td>
+                                                        <td class="text-end fw-bold text-dark pe-4">Rs. <t t-esc="line.subtotal"/></td>
+                                                    </tr>
+                                                </t>
+                                            </t>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="p-4 bg-light text-end">
+                                    <div class="row justify-content-end">
+                                        <div class="col-md-5 col-lg-4">
+                                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-2 border-secondary">
+                                                <span class="text-dark fw-bold text-uppercase">Total:</span>
+                                                <h3 class="text-success fw-bold mb-0">Rs. <t t-esc="this.state.selectedOrder.amount"/>
+                                                </h3>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ii) Orders to Invoice Tab -->
+                <t t-if="this.state.invoiceSubTab === 'orders'">
+                    <t t-if="!this.state.selectedOrder">
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-3 bg-light border-bottom">
+                            <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                                <span class="input-group-text bg-white border-end-0">
+                                    <i class="fa fa-search text-muted"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0 ps-0" placeholder="Search unbilled orders..." 
+                                       t-att-value="this.state.filters.orders.search" 
+                                       t-on-input="(ev) => this.onSearchInput(ev, 'orders')"/>
+                            </div>
+                            <ShopFilter shopId="this.state.filters.orders.shop"
+                                        shopName="this.state.filters.orders.shopName"
+                                        onSelect="(shopId, shopName) => this.onShopFilterSelect('orders', shopId, shopName)"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.orders.dateFrom"
+                                   t-on-change="() => this.onFilterChange('orders')"
+                                   title="From date"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.orders.dateTo"
+                                   t-on-change="() => this.onFilterChange('orders')"
+                                   title="To date"/>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('orders')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                <i class="fa fa-times me-1"/> Clear filters
+                            </button>
+                        </div>
+
+                        <div class="position-relative">
+                            <t t-if="this.state.isLoadingList">
+                                <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                            </t>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                    <tr>
+                                        <th class="ps-4 py-3">Order Ref #</th>
+                                        <th>Shop Name</th>
+                                        <th>Order Booker</th>
+                                        <th>Order Date</th>
+                                        <th class="text-center">Invoice</th>
+                                        <th class="text-end">Total Amount</th>
+                                        <th class="text-end pe-4">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                        <t t-if="this.state.orders.length === 0 and !this.state.isLoadingList">
+                                        <tr>
+                                                <td colspan="7" class="text-center py-5 text-muted">
+                                                    <i class="fa fa-file-clock-o fs-1 mb-3 opacity-50"></i>
+                                                    <p class="mb-1 fw-bold fs-5 text-dark">No pending orders to invoice.</p>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                        <t t-else="">
+                                            <t t-foreach="this.state.orders" t-as="ord" t-key="ord.id">
+                                                <tr>
+                                                    <td class="ps-4 fw-bold text-primary"><t t-esc="ord.display_name"/></td>
+                                                    <td class="fw-bold"><t t-esc="ord.shop"/><small class="d-block text-muted fw-normal">Shop ID: <t t-esc="ord.shopId"/></small></td>
+                                                    <td><span class="badge bg-secondary text-dark"><i class="fa fa-user me-1"></i><t t-esc="ord.booker"/></span><small class="d-block text-muted mt-1">Booker ID: <t t-esc="ord.bookerId"/></small></td>
+                                                    <td class="text-muted"><t t-esc="ord.date"/></td>
+                                                    <td class="text-center">
+                                                        <span t-if="ord.isPartialInvoice" class="badge bg-warning text-dark" title="Some quantity already invoiced; remaining qty can still be billed">Partial Invoiced</span>
+                                                        <span t-else="" class="badge bg-light text-muted border">To Invoice</span>
+                                                    </td>
+                                                    <td class="text-end fw-bold text-dark">Rs. <t t-esc="ord.amount"/></td>
+                                                    <td class="text-end pe-4"><button class="btn btn-sm btn-dark fw-bold px-3" t-on-click="() => this.viewOrder(ord)" t-att-title="this.isKpo ? 'Open this order to verify items' : 'Open this order to verify items and generate a bill'"><t t-if="this.isKpo">View</t><t t-else="">View &amp; Invoice</t></button></td>
+                                        </tr>
+                                            </t>
+                                    </t>
+                                </tbody>
+                            </table>
+                            </div>
+
+                            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                                <small class="text-muted fw-bold">
+                                    Showing <t t-esc="this.state.pagination.orders.total === 0 ? 0 : ((this.state.pagination.orders.page - 1) * this.state.pagination.orders.limit) + 1"/>
+                                    to 
+                                    <t t-esc="Math.min(this.state.pagination.orders.page * this.state.pagination.orders.limit, this.state.pagination.orders.total)"/>
+                                    of <t t-esc="this.state.pagination.orders.total"/>
+                                </small>
+                                <div class="btn-group shadow-sm">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('orders', -1)" t-att-disabled="this.state.pagination.orders.page === 1">Prev</button>
+                                    <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                        <t t-esc="this.state.pagination.orders.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.orders.total / this.state.pagination.orders.limit))"/>
+                                    </button>
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('orders', 1)" t-att-disabled="this.state.pagination.orders.page &gt;= Math.ceil(this.state.pagination.orders.total / this.state.pagination.orders.limit)">Next</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <div class="p-4 bg-light">
+                            <div class="d-flex justify-content-between mb-4">
+                                <button class="btn btn-sm btn-light bg-white border fw-bold px-3 shadow-sm" t-on-click="() => this.closeOrderDetail('orders')" title="Go back to the pending orders list">
+                                    <i class="fa fa-arrow-left me-1"></i> Back to Orders
+                                </button>
+                                <button t-if="this.canMutate" class="btn btn-primary fw-bold text-white shadow-sm px-4" t-on-click="() => this.triggerCreateInvoice(this.state.selectedOrder)" t-att-disabled="this.state.isCreatingInvoice">
+                                    <span t-if="this.state.isCreatingInvoice" class="spinner-border spinner-border-sm me-2"/>
+                                    <t t-if="this.state.isCreatingInvoice">Generating...</t>
+                                    <t t-elif="this.state.selectedOrder.isPartialInvoice">
+                                        <i class="fa fa-file-text me-1"></i> Invoice Remaining</t>
+                                    <t t-else="">
+                                        <i class="fa fa-file-text me-1"></i> Generate Invoice</t>
+                                </button>
+                            </div>
+
+                            <div class="card p-0 shadow-sm border-0 border-start border-4 border-primary overflow-hidden">
+                                <div class="p-4 border-bottom bg-white">
+                                    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                                        <h4 class="mb-0 text-dark fw-bold">Order Details: <t t-esc="this.state.selectedOrder.display_name"/>
+                                        </h4>
+                                        <span t-if="this.state.selectedOrder.isPartialInvoice" class="badge bg-warning text-dark fs-6 shadow-sm">Partial Invoiced</span>
+                                    </div>
+                                    <div class="row gx-4 gy-3">
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Customer / Shop</div>
+                                            <div class="fw-bold text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.shop"/>
+                                            </div>
+                                            <small class="text-muted">Shop ID: <t t-esc="this.state.selectedOrder.shopId"/>
+                                            </small>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Order Booker</div>
+                                            <div class="fw-bold text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.booker"/>
+                                            </div>
+                                            <small class="text-muted">Booker ID: <t t-esc="this.state.selectedOrder.bookerId"/>
+                                            </small>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Order Date</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.date"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Associated Visit Task</div>
+                                            <div class="text-primary fw-bold small">
+                                                <t t-esc="this.state.selectedOrder.visit"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Payment Terms</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.paymentTerms"/>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="small text-muted fw-bold text-uppercase mb-1">Pricelist</div>
+                                            <div class="text-dark fs-6">
+                                                <t t-esc="this.state.selectedOrder.pricelist"/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="p-0 bg-white">
+                                    <table class="table table-hover align-middle mb-0 border-bottom">
+                                        <thead class="bg-light text-muted small fw-bold">
+                                            <tr>
+                                                <th class="ps-4">Product</th>
+                                                <th class="text-center" title="Quantity requested by the shop">Ordered</th>
+                                                <th class="text-center" title="Quantity successfully delivered">Delivered</th>
+                                                <th class="text-center" title="Quantity already billed">Invoiced</th>
+                                                <th class="text-end">Unit Price</th>
+                                                <th class="text-center">Taxes</th>
+                                                <th class="text-end pe-4">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-if="this.state.isLoadingLines">
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <i class="fa fa-circle-o-notch fa-spin me-2"></i> Loading Order Lines...
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <t t-elif="this.state.selectedOrderLines.length === 0">
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <i class="fa fa-exclamation-circle me-2"></i> No products found on this order.
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <t t-else="">
+                                                <t t-foreach="this.state.selectedOrderLines" t-as="line" t-key="line.id">
+                                                    <tr>
+                                                        <td class="ps-4 fw-bold text-dark"><t t-esc="line.product"/></td>
+                                                        <td class="text-center text-primary fw-bold"><t t-esc="line.qty"/></td>
+                                                        <td class="text-center"><t t-esc="line.delivered"/></td>
+                                                        <td class="text-center"><t t-esc="line.invoiced"/></td>
+                                                        <td class="text-end text-muted">Rs. <t t-esc="line.price"/></td>
+                                                        <td class="text-center"><span class="badge bg-light border text-dark"><t t-esc="line.taxes"/></span></td>
+                                                        <td class="text-end fw-bold text-dark pe-4">Rs. <t t-esc="line.subtotal"/></td>
+                                                    </tr>
+                                                </t>
+                                            </t>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="p-4 bg-light text-end">
+                                    <div class="row justify-content-end">
+                                        <div class="col-md-5 col-lg-4">
+                                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-2 border-secondary">
+                                                <span class="text-dark fw-bold text-uppercase">Total:</span>
+                                                <h3 class="text-success fw-bold mb-0">Rs. <t t-esc="this.state.selectedOrder.amount"/>
+                                                </h3>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- iii) Customer Invoices Tab -->
+                <t t-if="this.state.invoiceSubTab === 'customer_invoices'">
+                    <t t-if="!this.state.selectedInvoice">
+                        <!-- HEADER WITH NEW HANDLER BINDINGS -->
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-3 bg-light border-bottom">
+                            <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                                <span class="input-group-text bg-white border-end-0"><i class="fa fa-search text-muted"></i></span>
+                                <input type="text" class="form-control border-start-0 ps-0" placeholder="Search invoices or shops..." 
+                                       t-att-value="this.state.filters.invoices.search" 
+                                       t-on-input="(ev) => this.onSearchInput(ev, 'invoices')"/>
+                            </div>
+                            <ShopFilter shopId="this.state.filters.invoices.shop"
+                                        shopName="this.state.filters.invoices.shopName"
+                                        onSelect="(shopId, shopName) => this.onShopFilterSelect('invoices', shopId, shopName)"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.invoices.dateFrom"
+                                   t-on-change="() => this.onFilterChange('invoices')"
+                                   title="From date"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.invoices.dateTo"
+                                   t-on-change="() => this.onFilterChange('invoices')"
+                                   title="To date"/>
+                            <select class="form-select form-select-sm w-auto shadow-sm" 
+                                    t-model="this.state.filters.invoices.status" 
+                                    t-on-change="() => this.onFilterChange('invoices')">
+                                <option value="all">All Statuses</option>
+                                <option value="Open">Open (unpaid or partial)</option>
+                                <option value="Posted">Posted (Open)</option>
+                                <option value="Partial">Partially Paid</option>
+                                <option value="Paid">Paid</option>
+                                <option value="Draft">Draft</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                            <div class="form-check form-switch mb-0 d-flex align-items-center">
+                                <input class="form-check-input mt-0" type="checkbox" role="switch" id="customerInvoicesWalkIn"
+                                       t-att-checked="this.state.filters.invoices.walkIn"
+                                       t-on-change="onInvoicesWalkInToggle"/>
+                                <label class="form-check-label small fw-bold text-nowrap ms-2" for="customerInvoicesWalkIn">Walk In</label>
+                            </div>
+                            <div class="form-check form-switch mb-0 d-flex align-items-center">
+                                <input class="form-check-input mt-0" type="checkbox" role="switch" id="customerInvoicesLegacyBalance"
+                                       t-att-checked="this.state.filters.invoices.legacyBalance"
+                                       t-on-change="onInvoicesLegacyBalanceToggle"/>
+                                <label class="form-check-label small fw-bold text-nowrap ms-2" for="customerInvoicesLegacyBalance">Legacy Balance</label>
+                            </div>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold ms-auto" t-on-click="printCustomerInvoices" t-att-disabled="this.state.isPrintingList or this.state.isLoadingList" title="Print the rows that match the current filters">
+                                <i class="fa fa-print me-1"/> Print
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('invoices')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                <i class="fa fa-times me-1"/> Clear filters
+                            </button>
+                        </div>
+
+                        <!-- LIST CONTAINER WITH LOADER AND FOOTER -->
+                        <div class="position-relative">
+                            <!-- Loading Overlay -->
+                            <t t-if="this.state.isLoadingList">
+                                <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                            </t>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                    <tr>
+                                        <th class="ps-4 py-3">Invoice #</th>
+                                        <th>Billed Shop</th>
+                                        <th>Date</th>
+                                        <th class="text-end">Total Amount</th>
+                                        <th class="text-end">Amount Due</th>
+                                        <th class="text-center pe-4">Billing Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                        <t t-if="this.state.invoices.length === 0 and !this.state.isLoadingList">
+                                        <tr>
+                                            <td colspan="6" class="text-center py-5 text-muted">
+                                                <i class="fa fa-file-text-o fs-1 mb-3 opacity-50"></i>
+                                                <p class="mb-1 fw-bold fs-5 text-dark">No invoices match your search.</p>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                        <t t-foreach="this.state.invoices" t-as="inv" t-key="inv.id">
+                                            <tr style="cursor:pointer;" class="transition-all" t-on-click="() => this.viewInvoice(inv)">
+                                                <td class="ps-4 fw-bold text-primary">
+                                                    <t t-esc="inv.display_name"/>
+                                                    <span t-if="inv.isWalkIn" class="badge bg-warning text-dark ms-2">Walk-in</span>
+                                                    <span t-if="inv.isLegacyBalance" class="badge bg-info text-white ms-2">Legacy Balance</span>
+                                                </td>
+                                                <td class="fw-bold"><t t-esc="inv.shop"/></td>
+                                                <td><t t-esc="inv.date"/></td>
+                                                <td class="text-end fw-bold">Rs. <t t-esc="inv.amount"/></td>
+                                                <td class="text-end fw-bold text-danger">Rs. <t t-esc="inv.residual"/></td>
+                                            <td class="text-center pe-4">
+                                                    <span t-attf-class="badge #{inv.status === 'Paid' ? 'bg-success text-white' : inv.status === 'Posted' ? 'bg-info text-white' : inv.status === 'Partial' ? 'bg-warning text-dark' : inv.status === 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary text-dark'} px-2 py-1 shadow-sm">
+                                                    <t t-esc="inv.status"/>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                            </div>
+
+                            <!-- UNIVERSAL PAGINATION FOOTER -->
+                            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                                <small class="text-muted fw-bold">
+                                    Showing <t t-esc="this.state.pagination.invoices.total === 0 ? 0 : ((this.state.pagination.invoices.page - 1) * this.state.pagination.invoices.limit) + 1"/>
+                                    to 
+                                    <t t-esc="Math.min(this.state.pagination.invoices.page * this.state.pagination.invoices.limit, this.state.pagination.invoices.total)"/>
+                                    of <t t-esc="this.state.pagination.invoices.total"/>
+                                </small>
+                                <div class="btn-group shadow-sm">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('invoices', -1)" t-att-disabled="this.state.pagination.invoices.page === 1">Prev</button>
+                                    <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                        <t t-esc="this.state.pagination.invoices.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.invoices.total / this.state.pagination.invoices.limit))"/>
+                                    </button>
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('invoices', 1)" t-att-disabled="this.state.pagination.invoices.page &gt;= Math.ceil(this.state.pagination.invoices.total / this.state.pagination.invoices.limit)">Next</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                    <!-- Detailed Invoice view -->
+                    <t t-else="">
+                        <div class="p-4 bg-light">
+                            <div class="d-flex justify-content-between mb-4">
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold px-3 shadow-sm" t-on-click="() => this.closeInvoiceDetail('invoices')">
+                                        <i class="fa fa-arrow-left me-1"></i> Back
+                                    </button>
+                                    <t t-if="this.state.isEditingInvoice">
+                                        <button t-if="this.canMutate" class="btn btn-sm btn-success fw-bold text-white px-3 shadow-sm" t-on-click="saveInvoiceEdits" t-att-disabled="this.state.isSavingInvoice">
+                                            <span t-if="this.state.isSavingInvoice" class="spinner-border spinner-border-sm me-2"/>
+                                            <t t-if="this.state.isSavingInvoice">Saving...</t>
+                                            <t t-else="">
+                                                <i class="fa fa-save me-1"></i> Save Changes</t>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary fw-bold bg-white px-3 shadow-sm" t-on-click="cancelEditInvoice" t-att-disabled="this.state.isSavingInvoice">
+                                        Discard
+                                        </button>
+                                    </t>
+                                </div>
+
+                                <t t-if="!this.state.isEditingInvoice">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button t-if="this.state.selectedInvoice.status !== 'Draft'" class="btn btn-outline-dark fw-bold bg-white px-3 " t-on-click="() => this.actionPrintInvoice(this.state.selectedInvoice.id)">
+                                            <i class="fa fa-print me-1"></i> Print PDF
+                                        </button>
+
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-outline-primary fw-bold bg-white px-3" t-on-click="toggleEditInvoice" title="Modify quantities and prices">
+                                            <i class="fa fa-pencil me-1"></i> Edit Lines
+                                        </button>
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-outline-danger fw-bold bg-white px-3" t-on-click="() => this.actionCancelInvoice(this.state.selectedInvoice)" t-att-disabled="this.state.isCancelling" title="Cancel this draft refund">
+                                            <span t-if="this.state.isCancelling" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-times me-1"></i>
+                                            <t t-if="this.state.isCancelling">Cancelling...</t>
+                                            <t t-else="">Cancel</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and (this.state.selectedInvoice.status === 'Posted' or this.state.selectedInvoice.status === 'Cancelled')" class="btn btn-warning fw-bold text-dark px-3" t-on-click="() => this.actionResetToDraft(this.state.selectedInvoice)" t-att-disabled="this.state.isResetting" title="Revert back to draft">
+                                            <span t-if="this.state.isResetting" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-undo me-1"></i>
+                                            <t t-if="this.state.isResetting">Resetting...</t>
+                                            <t t-else="">Reset to Draft</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-success fw-bold text-white px-3 shadow-sm" t-on-click="() => this.actionConfirmInvoice(this.state.selectedInvoice)" t-att-disabled="this.state.isConfirming" title="Finalize this refund">
+                                            <span t-if="this.state.isConfirming" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-check me-1"></i>
+                                            <t t-if="this.state.isConfirming">Confirming...</t>
+                                            <t t-else="">Confirm Invoice</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and (this.state.selectedInvoice.status === 'Posted' or this.state.selectedInvoice.status === 'Partial')" class="btn btn-success fw-bold text-white px-4 shadow-sm" t-on-click="openPaymentModal" title="Record outgoing payment for this refund">
+                                            <i class="fa fa-money me-1"></i> Register Payment
+                                        </button>
+
+                                        <button t-if="this.canMutate and this.canIssueCreditNote(this.state.selectedInvoice)" class="btn btn-danger fw-bold text-white px-3 shadow-sm" t-on-click="openRefundModal" title="Create a full or partial Credit Note for this invoice">
+                                            <i class="fa fa-reply me-1"></i> Refund / Credit Note
+                                        </button>
+                                    </div>
+                                </t>
+                            </div>
+
+                            <div t-attf-class="card p-0 shadow-sm border-0 border-start border-4 #{this.state.selectedInvoice.status === 'Paid' ? 'border-success' : this.state.selectedInvoice.status === 'Posted' ? 'border-info' : this.state.selectedInvoice.status === 'Partial' ? 'border-warning text-dark' : this.state.selectedInvoice.status === 'Cancelled' ? 'border-danger' : 'border-secondary '}">
+                                <div class="p-4 bg-white border-bottom">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h4 class="text-dark fw-bold mb-0 d-flex align-items-center flex-wrap gap-2">Invoice: <t t-esc="this.state.selectedInvoice.display_name"/>
+                                            <span t-if="this.state.selectedInvoice.isWalkIn" class="badge bg-warning text-dark">Walk-in Delivery</span>
+                                            <span t-if="this.state.selectedInvoice.isLegacyBalance" class="badge bg-info text-white">Legacy Balance</span>
+                                        </h4>
+                                        <span t-attf-class="badge fs-6 #{this.state.selectedInvoice.status === 'Paid' ? 'bg-success text-white' : this.state.selectedInvoice.status === 'Posted' ? 'bg-info text-white' : this.state.selectedInvoice.status === 'Partial' ? 'bg-warning text-dark' : this.state.selectedInvoice.status === 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary text-dark'} px-3 py-2 shadow-sm">
+                                            <t t-esc="this.state.selectedInvoice.status"/>
+                                        </span>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-2">
+                                            <span class="text-muted fw-bold">Billed To:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedInvoice.shop"/>
+                                            </span>
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <span class="text-muted fw-bold">Date:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedInvoice.date"/>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive bg-white">
+                                    <table class="table table-borderless table-striped align-middle mb-0">
+                                        <thead class="bg-light text-muted small fw-bold text-uppercase">
+                                            <tr>
+                                                <th class="ps-4 py-3">Product Description</th>
+                                                <th class="text-center">Quantity</th>
+                                                <th class="text-end">Unit Price</th>
+                                                <th class="text-center">Taxes</th>
+                                                <th class="text-end pe-4">Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-foreach="this.state.selectedInvoice.full_lines || []" t-as="line" t-key="line.id || line_index">
+                                                <tr t-attf-class="#{this.state.isEditingInvoice ? 'bg-light' : ''}">
+                                                    <td class="ps-4 fw-bold text-dark">
+                                                        <t t-if="this.state.isEditingInvoice">
+                                                            <select class="form-select form-select-sm" t-model="line.productId">
+                                                                <option value="">Select Product...</option>
+                                                                <t t-foreach="this.state.allProducts" t-as="p" t-key="p.id">
+                                                                    <option t-att-value="p.id">
+                                                                        <t t-esc="p.name"/>
+                                                                    </option>
+                                                                </t>
+                                                            </select>
+                                                        </t>
+                                                        <t t-else="">
+                                                            <t t-esc="line.product"/>
+                                                        </t>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <t t-if="this.state.isEditingInvoice">
+                                                            <input type="number" class="form-control form-control-sm text-center" t-model="line.qty"/>
+                                                        </t>
+                                                        <t t-else="">
+                                                            <t t-esc="line.qty"/>
+                                                        </t>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <t t-if="this.state.isEditingInvoice">
+                                                            <input type="number" step="any" class="form-control form-control-sm text-end" t-model="line.price"/>
+                                                        </t>
+                                                        <t t-else="">
+                    Rs. <t t-esc="line.price"/>
+                                                        </t>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <t t-if="this.state.isEditingInvoice">
+                                                            <select class="form-select form-select-sm" t-model="line.tax_id">
+                                                                <option value="">None</option>
+                                                                <t t-foreach="this.state.availableTaxes" t-as="tax" t-key="tax.id">
+                                                                    <option t-att-value="tax.id">
+                                                                        <t t-esc="tax.name"/>
+                                                                    </option>
+                                                                </t>
+                                                            </select>
+                                                        </t>
+                                                        <t t-else="">
+                                                            <span class="badge bg-light border text-dark">
+                                                                <t t-esc="line.taxes"/>
+                                                            </span>
+                                                        </t>
+                                                    </td>
+                                                    <td class="text-end pe-4 fw-bold">
+                                                        <t t-if="this.state.isEditingInvoice">
+                                                            <button class="btn btn-sm btn-outline-danger" t-on-click="() => this.removeLine(line_index, line)">
+                                                                <i class="fa fa-trash"></i>
+                                                            </button>
+                                                        </t>
+                                                        <t t-else="">
+                    Rs. <t t-esc="line.subtotal"/>
+                                                        </t>
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <!-- Add Line Button -->
+                                            <t t-if="this.state.isEditingInvoice">
+                                                <tr>
+                                                    <td colspan="5" class="ps-4 py-3 border-bottom-0">
+                                                        <button class="btn btn-sm btn-outline-primary fw-bold" t-on-click="addLine">
+                                                            <i class="fa fa-plus me-1"></i> Add Product
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="p-4 bg-light text-end border-top">
+                                    <div class="d-flex flex-column align-items-end justify-content-end">
+
+                                        <div style="min-width: 350px;">
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span class="text-muted fw-bold fs-6">Untaxed Amount:</span>
+                                                <span class="fw-bold text-dark fs-6">Rs. <t t-esc="this.state.selectedInvoice.amount_untaxed ? this.state.selectedInvoice.amount_untaxed.toLocaleString(undefined, {minimumFractionDigits: 2}) : '0.00'"/>
+                                                </span>
+                                            </div>
+                                            <div class="d-flex justify-content-between mb-3 border-bottom pb-3">
+                                                <span class="text-muted fw-bold fs-6">Taxes:</span>
+                                                <span class="fw-bold text-dark fs-6">Rs. <t t-esc="this.state.selectedInvoice.amount_tax ? this.state.selectedInvoice.amount_tax.toLocaleString(undefined, {minimumFractionDigits: 2}) : '0.00'"/>
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <h4 class="text-dark fw-bold mb-1">Total Amount: Rs. <t t-esc="this.state.selectedInvoice.amount"/>
+                                        </h4>
+
+                                        <t t-if="this.state.selectedInvoice.status === 'Partial' or this.state.selectedInvoice.status === 'Posted'">
+                                            <h4 class="text-danger fw-bold mt-2">Amount Due: Rs. <t t-esc="this.state.selectedInvoice.residual"/>
+                                            </h4>
+                                        </t>
+
+                                        <small class="text-muted mt-2" t-if="this.state.isEditingInvoice">Totals will update automatically after you Save Changes.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <t t-if="this.state.showRefundModal">
+                            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1050;">
+                                <div class="bg-white p-4 rounded-3 shadow-lg" t-att-style="this.state.refundForm.mode === 'partial' ? 'width: min(760px, 96vw); max-height: 90vh; overflow:auto;' : 'width: 520px;'">
+                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+                                        <div>
+                                            <h5 class="fw-bold text-dark mb-0">
+                                                <i class="fa fa-reply text-danger me-2"></i> Issue Refund / Credit Note</h5>
+                                            <small class="text-muted">Create a full or partial credit note against this invoice.</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold text-muted">Original Invoice</label>
+                                        <input type="text" class="form-control bg-light fw-bold text-primary" t-att-value="this.state.selectedInvoice.display_name" disabled="1"/>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold d-block mb-2">Credit Note Type</label>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" name="shahtajRefundMode" id="shahtajRefundFull"
+                                                       t-att-checked="this.state.refundForm.mode === 'full'"
+                                                       t-on-change="() => this.setRefundMode('full')"/>
+                                                <label class="form-check-label fw-bold" for="shahtajRefundFull">Full credit note</label>
+                                                <div class="text-muted small">Reverse the entire invoice.</div>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" name="shahtajRefundMode" id="shahtajRefundPartial"
+                                                       t-att-checked="this.state.refundForm.mode === 'partial'"
+                                                       t-on-change="() => this.setRefundMode('partial')"/>
+                                                <label class="form-check-label fw-bold" for="shahtajRefundPartial">Partial credit note</label>
+                                                <div class="text-muted small">Return selected products / quantities (e.g. 1 unit).</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-8 mb-3">
+                                            <label class="small fw-bold">Reason for Refund</label>
+                                            <input type="text" class="form-control" t-model="this.state.refundForm.reason" placeholder="e.g. Products returned damaged"/>
+                                        </div>
+                                        <div class="col-md-4 mb-3">
+                                            <label class="small fw-bold">Refund Date</label>
+                                            <input type="date" class="form-control" t-model="this.state.refundForm.date"/>
+                                        </div>
+                                    </div>
+
+                                    <t t-if="this.state.refundForm.mode === 'partial'">
+                                        <div class="mb-3">
+                                            <label class="small fw-bold d-block mb-2">Products to Credit</label>
+                                            <div class="table-responsive border rounded">
+                                                <table class="table table-sm align-middle mb-0">
+                                                    <thead class="bg-light text-muted small text-uppercase">
+                                                        <tr>
+                                                            <th class="ps-3">Product</th>
+                                                            <th class="text-center" style="width: 100px;">Invoiced</th>
+                                                            <th class="text-center" style="width: 120px;">Return Qty</th>
+                                                            <th class="text-end pe-3" style="width: 120px;">Unit Price</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <t t-if="!this.state.refundForm.lines.length">
+                                                            <tr>
+                                                                <td colspan="4" class="text-center text-muted py-3">No product lines on this invoice.</td>
+                                                            </tr>
+                                                        </t>
+                                                        <t t-foreach="this.state.refundForm.lines" t-as="rline" t-key="rline.sourceLineId">
+                                                            <tr>
+                                                                <td class="ps-3 fw-bold text-dark">
+                                                                    <t t-esc="rline.product"/>
+                                                                </td>
+                                                                <td class="text-center text-muted">
+                                                                    <t t-esc="rline.maxQty"/>
+                                                                </td>
+                                                                <td class="text-center">
+                                                                    <input type="number" class="form-control form-control-sm text-center mx-auto"
+                                                                           style="width: 90px;" min="0" step="any"
+                                                                           t-att-max="rline.maxQty"
+                                                                           t-model="rline.qty"/>
+                                                                </td>
+                                                                <td class="text-end pe-3">
+                                                                    <t t-esc="rline.price"/>
+                                                                </td>
+                                                            </tr>
+                                                        </t>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <small class="text-muted d-block mt-2">Set return qty to 0 to exclude a product. Leave all at invoiced qty for a full credit.</small>
+                                        </div>
+                                    </t>
+
+                                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                                        <div class="small text-muted">
+                                            Est. untaxed credit:
+                                            <span class="fw-bold text-dark">Rs. <t t-esc="this.getRefundEstimate().toLocaleString(undefined, {minimumFractionDigits: 2})"/></span>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                        <button class="btn btn-light fw-bold border px-4" t-on-click="closeRefundModal" t-att-disabled="this.state.isRefunding">Cancel</button>
+                                        <button t-if="this.canMutate" class="btn btn-danger fw-bold text-white px-4 shadow-sm" t-on-click="processRefund" t-att-disabled="this.state.isRefunding">
+                                            <span t-if="this.state.isRefunding" class="spinner-border spinner-border-sm me-2"/>
+                                            <t t-if="this.state.isRefunding">Processing...</t>
+                                                <t t-else="">Create Credit Note</t>
+                                        </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                        <!-- Regular Payment Modal -->
+                        <t t-if="this.state.showPaymentModal">
+                            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1050; padding: 1rem;">
+                                <div class="bg-white p-4 rounded-3 shadow-lg" style="width: 500px; max-height: 90vh; overflow-y: auto;">
+                                    
+                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+                                        <div>
+                                            <h5 class="fw-bold text-dark mb-0">
+                                                <i class="fa fa-money text-success me-2"></i> Register Payment</h5>
+                                            <small class="text-muted">Record cash or bank deposits received from the shop.</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold text-muted">Linking to Document</label>
+                                        <input type="text" class="form-control bg-light fw-bold text-primary" t-att-value="this.state.paymentForm.invoice_name" disabled="1"/>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-6 mb-3">
+                                            <label class="small fw-bold">Payment Amount (Rs.)</label>
+                                            <input type="number" class="form-control fw-bold text-success" t-model="this.state.paymentForm.amount"/>
+                                            <small class="text-muted">Enter a lesser amount for a partial payment.</small>
+                                        </div>
+                                        <div class="col-6 mb-3">
+                                            <label class="small fw-bold">Payment Date</label>
+                                            <input type="date" class="form-control" t-model="this.state.paymentForm.date"/>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3 mt-2">
+                                        <label class="small fw-bold">Payment Method</label>
+                                        <select class="form-select form-control" t-model="this.state.paymentForm.method">
+                                            <option value="cash">Cash</option>
+                                            <option value="cheque">Cheque</option>
+                                            <option value="online">Online Bank Transfer</option>
+                                            <option value="card">Card / POS</option>
+                                            <option value="other">Other Bank Payment</option>
+                                        </select>
+                                    </div>
+
+                                    <t t-if="this.state.paymentForm.method !== 'cash'">
+                                        <div class="row bg-light border rounded-3 p-3 mb-3 mx-0">
+                                            <div class="col-12 mb-2">
+                                                <label class="small fw-bold text-muted">Customer Bank</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.bank_name" placeholder="e.g. HBL, Meezan"/>
+                                            </div>
+                                            <div class="col-6 mb-2">
+                                                <label class="small fw-bold text-muted">Customer Acc No</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.account_number"/>
+                                            </div>
+                                            <div class="col-6 mb-0">
+                                                <label class="small fw-bold text-muted">Cheque/Trans Ref</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.reference"/>
+                                            </div>
+                                        </div>
+                                    </t>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold">Deposit Journal (Bank/Cash)</label>
+                                        <select class="form-select form-control" t-model="this.state.paymentForm.journal_id" title="Select where the money is being deposited">
+                                            <t t-foreach="this.state.journals" t-as="j" t-key="j.id">
+                                                <option t-att-value="j.id">
+                                                    <t t-esc="j.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label class="small fw-bold">Payment Notes</label>
+                                        <textarea class="form-control" rows="2" t-model="this.state.paymentForm.notes" placeholder="Optional notes..."></textarea>
+                                    </div>
+
+                                    <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-2">
+                                        <button class="btn btn-light fw-bold border px-4" t-on-click="closePaymentModal" t-att-disabled="this.state.isPaying">Cancel</button>
+                                        <button t-if="this.canMutate" class="btn btn-success fw-bold text-white px-4 shadow-sm" t-on-click="processPayment" t-att-disabled="this.state.isPaying">
+                                            <span t-if="this.state.isPaying" class="spinner-border spinner-border-sm me-2"/>
+                                            <t t-if="this.state.isPaying">Validating...</t>
+                                            <t t-else="">Validate &amp; Pay</t>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </t>
+                </t>
+
+                <!-- iv) Customer Payments Tab -->
+                <t t-if="this.state.invoiceSubTab === 'payments'">
+                    <t t-if="!this.state.selectedPayment">
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-3 bg-light border-bottom">
+                            <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                                <span class="input-group-text bg-white border-end-0">
+                                    <i class="fa fa-search text-muted"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0 ps-0" placeholder="Search payments or shops..." 
+                                       t-att-value="this.state.filters.payments.search"
+                                       t-on-input="(ev) => this.onSearchInput(ev, 'payments')"/>
+                            </div>
+                            <ShopFilter shopId="this.state.filters.payments.shop"
+                                        shopName="this.state.filters.payments.shopName"
+                                        onSelect="(shopId, shopName) => this.onShopFilterSelect('payments', shopId, shopName)"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.payments.dateFrom"
+                                   t-on-change="() => this.onFilterChange('payments')"
+                                   title="From date"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.payments.dateTo"
+                                   t-on-change="() => this.onFilterChange('payments')"
+                                   title="To date"/>
+                            <div class="ms-auto d-flex gap-2">
+                                <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="printCustomerPayments" t-att-disabled="this.state.isPrintingList or this.state.isLoadingList" title="Print the rows that match the current filters">
+                                    <i class="fa fa-print me-1"/> Print
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('payments')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                    <i class="fa fa-times me-1"/> Clear filters
+                                </button>
+                                <button t-if="this.canMutate" class="btn btn-sm btn-dark fw-bold text-white shadow-sm"
+                                        t-on-click="openCollectModal"
+                                        t-att-disabled="this.state.collectModal.loading">
+                                    Collect Payment
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="position-relative">
+                            <t t-if="this.state.isLoadingList">
+                                <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                            </t>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                        <tr>
+                                            <th class="ps-4 py-3">Receipt #</th>
+                                            <th>Paid By Shop</th>
+                                            <th>Journal / Bank</th>
+                                            <th>Ref / Memo</th>
+                                            <th class="text-end pe-4">Received Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <t t-if="this.state.payments.length === 0 and !this.state.isLoadingList">
+                                            <tr>
+                                                <td colspan="5" class="text-center py-5 text-muted">
+                                                    <i class="fa fa-credit-card fs-1 mb-3 opacity-50"></i>
+                                                    <p class="mb-1 fw-bold fs-5 text-dark">No payments match your search.</p>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                        <t t-foreach="this.state.payments" t-as="pay" t-key="pay.id">
+                                            <tr style="cursor:pointer;" class="transition-all" t-on-click="() => this.viewPayment(pay)">
+                                                <td class="ps-4 fw-bold text-success"><t t-esc="pay.display_name"/></td>
+                                                <td class="fw-bold"><t t-esc="pay.shop"/></td>
+                                                <td>
+                                                    <span class="badge bg-light text-dark border shadow-sm">
+                                                        <i class="fa fa-bank me-1"></i> <t t-esc="pay.method"/>
+                                                    </span>
+                                                </td>
+                                                <td class="text-muted"><t t-esc="pay.ref"/></td>
+                                                <td class="text-end fw-bold pe-4">Rs. <t t-esc="pay.amount"/></td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                                <small class="text-muted fw-bold">
+                                    Showing <t t-esc="this.state.pagination.payments.total === 0 ? 0 : ((this.state.pagination.payments.page - 1) * this.state.pagination.payments.limit) + 1"/>
+                                    to 
+                                    <t t-esc="Math.min(this.state.pagination.payments.page * this.state.pagination.payments.limit, this.state.pagination.payments.total)"/>
+                                    of <t t-esc="this.state.pagination.payments.total"/>
+                                </small>
+                                <div class="btn-group shadow-sm">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('payments', -1)" t-att-disabled="this.state.pagination.payments.page === 1">Prev</button>
+                                    <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                        <t t-esc="this.state.pagination.payments.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.payments.total / this.state.pagination.payments.limit))"/>
+                                    </button>
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('payments', 1)" t-att-disabled="this.state.pagination.payments.page &gt;= Math.ceil(this.state.pagination.payments.total / this.state.pagination.payments.limit)">Next</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <div class="p-4 bg-light">
+                            <button class="btn btn-sm btn-light bg-white border fw-bold px-3 shadow-sm mb-4" t-on-click="() => this.closePaymentDetail()">
+                                <i class="fa fa-arrow-left me-1"></i> Back to Payment Log
+                            </button>
+                            <div class="card p-4 shadow-sm border-0 border-start border-4 border-success">
+                                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-3">
+                                    <h4 class="text-dark fw-bold mb-0">Payment Receipt: <t t-esc="this.state.selectedPayment.display_name"/>
+                                    </h4>
+                                    <span class="badge bg-success text-white px-3 py-2 shadow-sm fs-6">
+                                        <t t-esc="this.state.selectedPayment.status"/>
+                                    </span>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <span class="text-muted fw-bold">Customer Shop:</span>
+                                        <span class="fw-bold ms-2 text-dark fs-5">
+                                            <t t-esc="this.state.selectedPayment.shop"/>
+                                        </span>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <span class="text-muted fw-bold">Date Received:</span>
+                                        <span class="fw-bold ms-2">
+                                            <t t-esc="this.state.selectedPayment.date"/>
+                                        </span>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <span class="text-muted fw-bold">Deposited Into:</span>
+                                        <span class="fw-bold ms-2">
+                                            <t t-esc="this.state.selectedPayment.method"/>
+                                        </span>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <span class="text-muted fw-bold">Payment Channel:</span>
+                                        <span class="fw-bold ms-2 text-capitalize">
+                                            <t t-esc="this.state.selectedPayment.channel"/>
+                                        </span>
+                                    </div>
+
+                                    <!-- Cheque Detailed Data -->
+                                    <t t-if="this.state.selectedPayment.channel === 'cheque'">
+                                        <div class="col-md-6 mb-3">
+                                            <span class="text-muted fw-bold">Bank Name:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedPayment.bank"/>
+                                            </span>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <span class="text-muted fw-bold">Account Number:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedPayment.account"/>
+                                            </span>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <span class="text-muted fw-bold">Cheque Ref:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedPayment.reference"/>
+                                            </span>
+                                        </div>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="col-md-6 mb-3">
+                                            <span class="text-muted fw-bold">Invoice Ref:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedPayment.ref"/>
+                                            </span>
+                                        </div>
+                                    </t>
+
+                                    <!-- Payment Notes -->
+                                    <div class="col-md-12 mb-3" t-if="this.state.selectedPayment.notes and this.state.selectedPayment.notes !== 'N/A' and this.state.selectedPayment.notes !== 'false'">
+                                        <span class="text-muted fw-bold">Payment Notes:</span>
+                                        <p class="mb-0 bg-light p-3 border rounded-3 mt-2 text-dark">
+                                            <t t-esc="this.state.selectedPayment.notes"/>
+                                        </p>
+                                    </div>
+
+                                    <div class="col-md-12 mt-4 pt-3 border-top">
+                                        <h2 class="text-success fw-bold mb-0">Total Received: Rs. <t t-esc="this.state.selectedPayment.amount"/>
+                                        </h2>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- v) Credit Notes Tab -->
+                <t t-if="this.state.invoiceSubTab === 'credit_notes'">
+                    <t t-if="!this.state.selectedInvoice">
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-3 bg-light border-bottom">
+                            <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                                <span class="input-group-text bg-white border-end-0">
+                                    <i class="fa fa-search text-muted"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0 ps-0" placeholder="Search refunds..." 
+                                       t-att-value="this.state.filters.creditNotes.search"
+                                       t-on-input="(ev) => this.onSearchInput(ev, 'creditNotes')"/>
+                            </div>
+                            <ShopFilter shopId="this.state.filters.creditNotes.shop"
+                                        shopName="this.state.filters.creditNotes.shopName"
+                                        onSelect="(shopId, shopName) => this.onShopFilterSelect('creditNotes', shopId, shopName)"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.creditNotes.dateFrom"
+                                   t-on-change="() => this.onFilterChange('creditNotes')"
+                                   title="From date"/>
+                            <input type="date" class="form-control form-control-sm shadow-sm" style="width: 150px;"
+                                   t-model="this.state.filters.creditNotes.dateTo"
+                                   t-on-change="() => this.onFilterChange('creditNotes')"
+                                   title="To date"/>
+                            <select class="form-select form-select-sm w-auto shadow-sm" 
+                                    t-model="this.state.filters.creditNotes.status"
+                                    t-on-change="() => this.onFilterChange('creditNotes')">
+                                <option value="all">All Statuses</option>
+                                <option value="Posted">Posted</option>
+                                <option value="Paid/Reconciled">Paid/Reconciled</option>
+                                <option value="Draft">Draft</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold ms-auto" t-on-click="printCreditNotes" t-att-disabled="this.state.isPrintingList or this.state.isLoadingList" title="Print the rows that match the current filters">
+                                <i class="fa fa-print me-1"/> Print
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('creditNotes')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                <i class="fa fa-times me-1"/> Clear filters
+                            </button>
+                        </div>
+                        
+                        <div class="position-relative">
+                            <t t-if="this.state.isLoadingList">
+                                <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                            </t>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                    <tr>
+                                        <th class="ps-4 py-3">Refund Ref #</th>
+                                        <th>Customer Shop</th>
+                                        <th>Date</th>
+                                        <th class="text-end">Refund Amount</th>
+                                        <th class="text-center pe-4">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                        <t t-if="this.state.creditNotes.length === 0 and !this.state.isLoadingList">
+                                        <tr>
+                                            <td colspan="5" class="text-center py-5 text-muted">
+                                                <i class="fa fa-reply fs-1 mb-3 opacity-50"></i>
+                                                <p class="mb-1 fw-bold fs-5 text-dark">No Credit Notes found.</p>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                        <t t-foreach="this.state.creditNotes" t-as="cn" t-key="cn.id">
+                                            <tr style="cursor:pointer;" class="transition-all" t-on-click="() => this.viewInvoice(cn)">
+                                                <td class="ps-4 fw-bold text-danger"><t t-esc="cn.display_name"/></td>
+                                                <td class="fw-bold"><t t-esc="cn.shop"/></td>
+                                                <td><t t-esc="cn.date"/></td>
+                                                <td class="text-end fw-bold">Rs. <t t-esc="cn.amount"/></td>
+                                            <td class="text-center pe-4">
+                                                    <span t-attf-class="badge #{cn.status === 'Paid/Reconciled' ? 'bg-success text-white' : cn.status === 'Posted' ? 'bg-info text-white' : cn.status === 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary text-dark'} px-2 py-1 shadow-sm">
+                                                    <t t-esc="cn.status"/>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                            </div>
+
+                            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                                <small class="text-muted fw-bold">
+                                    Showing <t t-esc="this.state.pagination.creditNotes.total === 0 ? 0 : ((this.state.pagination.creditNotes.page - 1) * this.state.pagination.creditNotes.limit) + 1"/>
+                                    to 
+                                    <t t-esc="Math.min(this.state.pagination.creditNotes.page * this.state.pagination.creditNotes.limit, this.state.pagination.creditNotes.total)"/>
+                                    of <t t-esc="this.state.pagination.creditNotes.total"/>
+                                </small>
+                                <div class="btn-group shadow-sm">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('creditNotes', -1)" t-att-disabled="this.state.pagination.creditNotes.page === 1">Prev</button>
+                                    <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                        <t t-esc="this.state.pagination.creditNotes.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.creditNotes.total / this.state.pagination.creditNotes.limit))"/>
+                                    </button>
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold" t-on-click="() => this.changePage('creditNotes', 1)" t-att-disabled="this.state.pagination.creditNotes.page &gt;= Math.ceil(this.state.pagination.creditNotes.total / this.state.pagination.creditNotes.limit)">Next</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+
+                    <t t-else="">
+                        <div class="p-4 bg-light">
+                            <div class="d-flex justify-content-between mb-4">
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-light bg-white border fw-bold px-3 shadow-sm" t-on-click="() => this.closeInvoiceDetail('creditNotes')">
+                                        <i class="fa fa-arrow-left me-1"></i> Back
+                                    </button>
+                                    <t t-if="this.state.isEditingInvoice">
+                                        <button t-if="this.canMutate" class="btn btn-sm btn-success fw-bold text-white px-3 shadow-sm" t-on-click="saveInvoiceEdits" t-att-disabled="this.state.isSavingInvoice">
+                                            <span t-if="this.state.isSavingInvoice" class="spinner-border spinner-border-sm me-2"/>
+                                            <t t-if="this.state.isSavingInvoice">Saving...</t>
+                                            <t t-else="">
+                                                <i class="fa fa-save me-1"></i> Save Changes</t>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary fw-bold bg-white px-3 shadow-sm" t-on-click="cancelEditInvoice" t-att-disabled="this.state.isSavingInvoice">
+                                        Discard
+                                        </button>
+                                    </t>
+                                </div>
+
+                                <t t-if="!this.state.isEditingInvoice">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button t-if="this.state.selectedInvoice.status !== 'Draft'" class="btn btn-outline-dark fw-bold bg-white px-3 " t-on-click="() => this.actionPrintInvoice(this.state.selectedInvoice.id)">
+                                            <i class="fa fa-print me-1"></i> Print PDF
+                                        </button>
+
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-outline-primary fw-bold bg-white px-3" t-on-click="toggleEditInvoice" title="Modify quantities and prices">
+                                            <i class="fa fa-pencil me-1"></i> Edit Lines
+                                        </button>
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-outline-danger fw-bold bg-white px-3" t-on-click="() => this.actionCancelInvoice(this.state.selectedInvoice)" t-att-disabled="this.state.isCancelling" title="Cancel this draft refund">
+                                            <span t-if="this.state.isCancelling" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-times me-1"></i>
+                                            <t t-if="this.state.isCancelling">Cancelling...</t>
+                                            <t t-else="">Cancel</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and (this.state.selectedInvoice.status === 'Posted' or this.state.selectedInvoice.status === 'Cancelled')" class="btn btn-warning fw-bold text-dark px-3" t-on-click="() => this.actionResetToDraft(this.state.selectedInvoice)" t-att-disabled="this.state.isResetting" title="Revert back to draft">
+                                            <span t-if="this.state.isResetting" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-undo me-1"></i>
+                                            <t t-if="this.state.isResetting">Resetting...</t>
+                                            <t t-else="">Reset to Draft</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and this.state.selectedInvoice.status === 'Draft'" class="btn btn-success fw-bold text-white px-3 shadow-sm" t-on-click="() => this.actionConfirmInvoice(this.state.selectedInvoice)" t-att-disabled="this.state.isConfirming" title="Finalize this refund">
+                                            <span t-if="this.state.isConfirming" class="spinner-border spinner-border-sm me-2"/>
+                                            <i t-else="" class="fa fa-check me-1"></i>
+                                            <t t-if="this.state.isConfirming">Confirming...</t>
+                                            <t t-else="">Confirm Refund</t>
+                                        </button>
+
+                                        <button t-if="this.canMutate and (this.state.selectedInvoice.status === 'Posted' or this.state.selectedInvoice.status === 'Partial')" class="btn btn-success fw-bold text-white px-4 shadow-sm" t-on-click="openPaymentModal" title="Record outgoing payment for this refund">
+                                            <i class="fa fa-money me-1"></i> Register Payment
+                                        </button>
+                                    </div>
+                                </t>
+                            </div>
+
+                            <div t-attf-class="card p-0 shadow-sm border-0 border-start border-4 #{this.state.selectedInvoice.status === 'Paid' ? 'border-success' : this.state.selectedInvoice.status === 'Posted' ? 'border-info' : this.state.selectedInvoice.status === 'Partial' ? 'border-warning text-dark' : this.state.selectedInvoice.status === 'Cancelled' ? 'border-danger' : 'border-secondary '}">
+                                <div class="p-4 bg-white border-bottom">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h4 class="text-dark fw-bold mb-0">Credit Note: <t t-esc="this.state.selectedInvoice.display_name"/>
+                                        </h4>
+                                        <span t-attf-class="badge fs-6 #{this.state.selectedInvoice.status === 'Paid/Reconciled' ? 'bg-success text-white' : this.state.selectedInvoice.status === 'Posted' ? 'bg-info' : this.state.selectedInvoice.status === 'Partial' ? 'bg-warning text-dark' : this.state.selectedInvoice.status === 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary text-dark'} px-3 py-2  shadow-sm">
+                                            <t t-esc="this.state.selectedInvoice.status"/>
+                                        </span>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-2">
+                                            <span class="text-muted fw-bold">Customer Shop:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedInvoice.shop"/>
+                                            </span>
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <span class="text-muted fw-bold">Date:</span>
+                                            <span class="fw-bold ms-2">
+                                                <t t-esc="this.state.selectedInvoice.date"/>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive bg-white">
+                                    <table class="table table-borderless table-striped align-middle mb-0">
+    <thead class="bg-light text-muted small text-uppercase fw-bold border-bottom">
+        <tr>
+            <th class="ps-4">Product Description</th>
+            <th class="text-center" style="width: 120px;">Quantity</th>
+            <th class="text-end" style="width: 150px;">Unit Price (Rs)</th>
+            <th class="text-center">Taxes</th>
+            <th class="text-end pe-4" style="width: 150px;">
+                <t t-if="this.state.isEditingInvoice">Action</t>
+                <t t-else="">Subtotal (Rs)</t>
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        <!-- 1. EXPLICIT LOADING CHECK -->
+        <t t-if="this.state.isLoadingLines">
+            <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                    <i class="fa fa-circle-o-notch fa-spin me-2"></i> Loading lines...
+                </td>
+            </tr>
+        </t>
+        
+        <!-- 2. EXPLICIT EMPTY STATE CHECK -->
+        <t t-elif="this.state.selectedInvoiceLines.length === 0">
+            <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                    <i class="fa fa-exclamation-circle me-2"></i> No products found on this document.
+                </td>
+            </tr>
+        </t>
+        
+        <!-- 3. RENDER LINES IF LOADED AND NOT EMPTY -->
+        <t t-else="">
+            <t t-foreach="this.state.selectedInvoiceLines" t-as="line" t-key="line.id">
+                <tr>
+                    <td class="ps-4 fw-bold text-dark">
+                        <t t-if="this.state.isEditingInvoice">
+                            <select class="form-select form-select-sm shadow-sm" t-model="line.product_id">
+                                <option value="">Select Product...</option>
+                                <t t-foreach="this.state.products" t-as="p" t-key="p.id">
+                                    <option t-att-value="p.id">
+                                        <t t-esc="p.name"/>
+                                    </option>
+                                </t>
+                            </select>
+                        </t>
+                        <t t-else="">
+                            <t t-esc="line.product"/>
+                        </t>
+                    </td>
+                    <td class="text-center">
+                        <t t-if="this.state.isEditingInvoice">
+                            <input type="number" class="form-control form-control-sm text-center mx-auto shadow-sm" style="width: 100px;" t-model="line.qty"/>
+                        </t>
+                        <t t-else="">
+                            <t t-esc="line.qty"/>
+                        </t>
+                    </td>
+                    <td class="text-end">
+                        <t t-if="this.state.isEditingInvoice">
+                            <input type="number" step="any" class="form-control form-control-sm text-end ms-auto shadow-sm" style="width: 120px;" t-model="line.price"/>
+                        </t>
+                        <t t-else="">
+                            <t t-esc="line.price"/>
+                        </t>
+                    </td>
+                    <td class="text-center">
+                        <t t-if="this.state.isEditingInvoice">
+                            <select class="form-select form-select-sm" t-model="line.tax_id">
+                                <option value="">None</option>
+                                <t t-foreach="this.state.availableTaxes" t-as="tax" t-key="tax.id">
+                                    <option t-att-value="tax.id">
+                                        <t t-esc="tax.name"/>
+                                    </option>
+                                </t>
+                            </select>
+                        </t>
+                        <t t-else="">
+                            <span class="badge bg-light border text-dark">
+                                <t t-esc="line.taxes"/>
+                            </span>
+                        </t>
+                    </td>
+                    <td class="text-end pe-4 fw-bold text-dark">
+                        <t t-if="this.state.isEditingInvoice">
+                            <button class="btn btn-sm btn-outline-danger" t-on-click="() => this.removeLine(line.id)" title="Remove Product">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </t>
+                        <t t-else="">
+                            <t t-esc="line.subtotal"/>
+                        </t>
+                    </td>
+                </tr>
+            </t>
+        </t>
+        
+        <!-- 4. RENDER ADD ROW BUTTON DURING EDIT MODE -->
+        <tr t-if="this.state.isEditingInvoice">
+            <td colspan="5" class="ps-4 py-3">
+                <button class="btn btn-sm btn-outline-primary fw-bold" t-on-click="addLine">
+                    <i class="fa fa-plus me-1"></i> Add Product
+                </button>
+            </td>
+        </tr>
+    </tbody>
+</table>
+                                </div>
+
+                                <div class="p-4 bg-light text-end border-top">
+                                    <div class="d-flex flex-column align-items-end justify-content-end">
+                                        <div style="min-width: 350px;">
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span class="text-muted fw-bold fs-6">Untaxed Amount:</span>
+                                                <span class="fw-bold text-dark fs-6">Rs. <t t-esc="this.state.selectedInvoice.amount_untaxed ? this.state.selectedInvoice.amount_untaxed.toLocaleString(undefined, {minimumFractionDigits: 2}) : '0.00'"/>
+                                                </span>
+                                            </div>
+                                            <div class="d-flex justify-content-between mb-3 border-bottom pb-3">
+                                                <span class="text-muted fw-bold fs-6">Taxes:</span>
+                                                <span class="fw-bold text-dark fs-6">Rs. <t t-esc="this.state.selectedInvoice.amount_tax ? this.state.selectedInvoice.amount_tax.toLocaleString(undefined, {minimumFractionDigits: 2}) : '0.00'"/>
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <h4 class="text-dark fw-bold mb-1">Total Refund: Rs. <t t-esc="this.state.selectedInvoice.amount"/>
+                                        </h4>
+                                        <t t-if="this.state.selectedInvoice.status === 'Partial' or this.state.selectedInvoice.status === 'Posted'">
+                                            <h4 class="text-danger fw-bold mt-2">Amount to Pay Out: Rs. <t t-esc="this.state.selectedInvoice.residual"/>
+                                            </h4>
+                                        </t>
+                                        <small class="text-muted mt-2" t-if="this.state.isEditingInvoice">Totals will update automatically after you Save Changes.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Refund Payment Modal (for Credit Notes) -->
+                        <t t-if="this.state.showPaymentModal">
+                            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1050; padding: 1rem;">
+                                <!-- ADDED: max-height: 90vh and overflow-y: auto -->
+                                <div class="bg-white p-4 rounded-3 shadow-lg" style="width: 500px; max-height: 90vh; overflow-y: auto;">
+                                    
+                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+                                        <div>
+                                            <h5 class="fw-bold text-dark mb-0">
+                                                <i class="fa fa-money text-success me-2"></i> Register Payment</h5>
+                                            <small class="text-muted">Record cash or bank deposits received from the shop.</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold text-muted">Linking to Document</label>
+                                        <input type="text" class="form-control bg-light fw-bold text-primary" t-att-value="this.state.paymentForm.invoice_name" disabled="1"/>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-6 mb-3">
+                                            <label class="small fw-bold">Payment Amount (Rs.)</label>
+                                            <input type="number" class="form-control fw-bold text-success" t-model="this.state.paymentForm.amount"/>
+                                            <small class="text-muted">Enter a lesser amount for a partial payment.</small>
+                                        </div>
+                                        <div class="col-6 mb-3">
+                                            <label class="small fw-bold">Payment Date</label>
+                                            <input type="date" class="form-control" t-model="this.state.paymentForm.date"/>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3 mt-2">
+                                        <label class="small fw-bold">Payment Method</label>
+                                        <select class="form-select form-control" t-model="this.state.paymentForm.method">
+                                            <option value="cash">Cash</option>
+                                            <option value="cheque">Cheque</option>
+                                            <option value="online">Online Bank Transfer</option>
+                                            <option value="card">Card / POS</option>
+                                            <option value="other">Other Bank Payment</option>
+                                        </select>
+                                    </div>
+
+                                    <t t-if="this.state.paymentForm.method !== 'cash'">
+                                        <div class="row bg-light border rounded-3 p-3 mb-3 mx-0">
+                                            <div class="col-12 mb-2">
+                                                <label class="small fw-bold text-muted">Customer Bank</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.bank_name" placeholder="e.g. HBL, Meezan"/>
+                                            </div>
+                                            <div class="col-6 mb-2">
+                                                <label class="small fw-bold text-muted">Customer Acc No</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.account_number"/>
+                                            </div>
+                                            <div class="col-6 mb-0">
+                                                <label class="small fw-bold text-muted">Cheque/Trans Ref</label>
+                                                <input type="text" class="form-control form-control-sm" t-model="this.state.paymentForm.reference"/>
+                                            </div>
+                                        </div>
+                                    </t>
+
+                                    <div class="mb-3">
+                                        <label class="small fw-bold">Deposit Journal (Bank/Cash)</label>
+                                        <select class="form-select form-control" t-model="this.state.paymentForm.journal_id" title="Select where the money is being deposited">
+                                            <t t-foreach="this.state.journals" t-as="j" t-key="j.id">
+                                                <option t-att-value="j.id">
+                                                    <t t-esc="j.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label class="small fw-bold">Payment Notes</label>
+                                        <textarea class="form-control" rows="2" t-model="this.state.paymentForm.notes" placeholder="Optional notes..."></textarea>
+                                    </div>
+
+                                    <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-2">
+                                        <button class="btn btn-light fw-bold border px-4" t-on-click="closePaymentModal" t-att-disabled="this.state.isPaying">Cancel</button>
+                                        <button t-if="this.canMutate" class="btn btn-success fw-bold text-white px-4 shadow-sm" t-on-click="processPayment" t-att-disabled="this.state.isPaying">
+                                            <span t-if="this.state.isPaying" class="spinner-border spinner-border-sm me-2"/>
+                                            <t t-if="this.state.isPaying">Validating...</t>
+                                            <t t-else="">Validate &amp; Pay</t>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                        </t>
+                    </t>
+                </t>
+            <t t-if="this.state.collectModal.open">
+                <div class="modal d-block" style="background: rgba(15,23,42,0.45);" tabindex="-1">
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title fw-bold">Collect Shop Payment</h5>
+                                <button type="button" class="btn-close" t-on-click="closeCollectModal"/>
+                            </div>
+                            <div class="modal-body">
+                                <label class="small fw-bold">Delivery Man</label>
+                                <select class="form-select mb-3" t-model="this.state.collectModal.deliveryManId" t-on-change="onCollectFieldChange">
+                                    <option value="">Select a delivery man</option>
+                                    <t t-foreach="this.state.collectModal.deliveryMen" t-as="dm" t-key="dm.id">
+                                        <option t-att-value="dm.id"><t t-esc="dm.name"/></option>
+                                    </t>
+                                </select>
+                                <label class="small fw-bold">Shop</label>
+                                <input type="text" class="form-control mb-2" placeholder="Search shop..." t-on-input="onCollectShopSearch"/>
+                                <select class="form-select mb-3" t-model="this.state.collectModal.shopId" t-on-change="onCollectFieldChange">
+                                    <option value="">Select a shop</option>
+                                    <t t-foreach="this.state.collectModal.shops" t-as="shop" t-key="shop.id">
+                                        <option t-att-value="shop.id"><t t-esc="shop.name"/></option>
+                                    </t>
+                                </select>
+                                <div class="d-flex justify-content-between small text-muted mb-2">
+                                    <span>Wallet: Rs. <t t-esc="this.formatMoney(this.state.collectModal.walletBalance)"/></span>
+                                    <span>Outstanding: Rs. <t t-esc="this.formatMoney(this.state.collectModal.shopOutstanding)"/></span>
+                                </div>
+                                <t t-if="this.state.collectModal.lines.length">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead><tr><th>Invoice</th><th class="text-end">Remaining</th><th class="text-end">Collect</th></tr></thead>
+                                            <tbody>
+                                                <t t-foreach="this.state.collectModal.lines" t-as="line" t-key="line.id">
+                                                    <tr>
+                                                        <td><t t-esc="line.move"/></td>
+                                                        <td class="text-end"><t t-esc="line.residual"/></td>
+                                                        <td class="text-end" style="max-width: 120px;">
+                                                            <input type="number" class="form-control form-control-sm text-end" t-model.number="line.amount" min="0" t-att-max="line.residual"/>
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-secondary mb-2" t-on-click="fillCollectResiduals">Fill remaining</button>
+                                </t>
+                                <label class="small fw-bold">Notes</label>
+                                <textarea class="form-control" rows="2" t-model="this.state.collectModal.notes"/>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-outline-secondary" t-on-click="closeCollectModal">Cancel</button>
+                                <button t-if="this.canMutate" class="btn btn-dark text-white" t-on-click="confirmCollect" t-att-disabled="this.state.collectModal.loading or !this.state.collectModal.wizardId">Confirm</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+            <t t-if="this.state.confirmModal.isOpen">
+                <ConfirmModal title="this.state.confirmModal.title" message="this.state.confirmModal.message" onConfirm="this.state.confirmModal.onConfirm" onCancel="() => this.closeConfirm()" />
+            </t>
+    </t>
+</templates>

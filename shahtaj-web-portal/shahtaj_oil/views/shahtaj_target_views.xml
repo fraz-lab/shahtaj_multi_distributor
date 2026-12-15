@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_visit_target_list" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.list</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="order_booker_id"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="period_status" string="Period" widget="badge"
+                       decoration-info="period_status == 'upcoming'"
+                       decoration-success="period_status == 'current'"
+                       decoration-muted="period_status == 'ended'"/>
+                <field name="target_type"/>
+                <field name="target_value"/>
+                <field name="target_weight_uom" optional="hide"/>
+                <field name="achieved_value"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="sales_value" string="Sales Value" optional="show"/>
+                <field name="remaining_value" optional="hide"/>
+                <field name="progress_percent" widget="progressbar"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_visit_target_form" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.form</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="arch" type="xml">
+            <form string="Order Booker Target">
+                <header>
+                    <button string="Save" special="save" class="oe_highlight" data-hotkey="s"/>
+                    <button string="Discard" special="cancel" data-hotkey="j"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="order_booker_id" required="1"/>
+                            <field name="date_start" required="1"/>
+                            <field name="date_end" required="1"/>
+                            <field name="period_status" widget="badge" readonly="1"
+                                   decoration-info="period_status == 'upcoming'"
+                                   decoration-success="period_status == 'current'"
+                                   decoration-muted="period_status == 'ended'"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="target_type" required="1"/>
+                            <field name="target_value"
+                                   invisible="target_type == 'product_bundle'"
+                                   required="target_type != 'product_bundle'"/>
+                            <field name="target_weight_uom"
+                                   invisible="target_type != 'collective_weight'"
+                                   required="target_type == 'collective_weight'"/>
+                        </group>
+                    </group>
+                    <group string="Products">
+                        <field name="line_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="product_id" required="1"/>
+                                <field name="measure_type"
+                                       column_invisible="parent.target_type != 'product_bundle'"
+                                       required="parent.target_type == 'product_bundle'"/>
+                                <field name="target_value"
+                                       column_invisible="parent.target_type != 'product_bundle'"
+                                       required="parent.target_type == 'product_bundle'"/>
+                                <field name="target_weight_uom"
+                                       column_invisible="parent.target_type != 'product_bundle'"
+                                       invisible="measure_type != 'weight'"/>
+                                <field name="achieved_value" optional="show" readonly="1"/>
+                                <field name="currency_id" column_invisible="1"/>
+                                <field name="sales_value" string="Sales Value" optional="show" readonly="1"/>
+                                <field name="progress_percent" widget="progressbar" optional="show" readonly="1"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Progress (headline)">
+                        <group>
+                            <field name="achieved_value" readonly="1"/>
+                            <field name="remaining_value" readonly="1"/>
+                            <field name="sales_value" string="Sales Value (booked)" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="progress_percent" widget="progressbar" readonly="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="alert">
+                        <b>Collective Quantity / Weight:</b> pick products; one shared goal; any of those products add to progress.<br/>
+                        <b>Combined Product Targets:</b> each product has its own qty/weight goal; headline % is the average of line percentages (0–100, 100 = complete).<br/>
+                        <b>Sales Value:</b> untaxed amount from confirmed sale orders for the target products in the period (booked, not delivered).
+                    </div>
+                </sheet>
+                <footer>
+                    <button string="Save" special="save" class="btn-primary" data-hotkey="s"/>
+                    <button string="Discard" special="cancel" class="btn-secondary" data-hotkey="j"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_visit_target_search" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.search</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_booker_id"/>
+                <field name="target_type"/>
+                <filter string="Current" name="period_current"
+                        domain="[('period_status', '=', 'current')]"/>
+                <filter string="Upcoming" name="period_upcoming"
+                        domain="[('period_status', '=', 'upcoming')]"/>
+                <filter string="Ended" name="period_ended"
+                        domain="[('period_status', '=', 'ended')]"/>
+                <separator/>
+                <filter string="Archived" name="inactive"
+                        domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_visit_target" model="ir.actions.act_window">
+        <field name="name">Order Booker Targets</field>
+        <field name="res_model">shahtaj.visit.target</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_shahtaj_visit_target_search"/>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Set a target for an order booker
+            </p>
+            <p>
+                Use Collective Quantity, Collective Weight, or Combined Product Targets.
+                Progress uses confirmed orders (booked qty), not delivery.
+                Period badge: Current / Upcoming / Ended (does not auto-archive).
+                Use search filters to narrow by period.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_visit_target_my" model="ir.actions.act_window">
+        <field name="name">My Targets</field>
+        <field name="res_model">shahtaj.visit.target</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('order_booker_id', '=', uid), ('active', '=', True)]</field>
+        <field name="context">{'create': False, 'edit': False}</field>
+        <field name="search_view_id" ref="view_shahtaj_visit_target_search"/>
+    </record>
+
+</odoo>

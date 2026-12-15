@@ -1,0 +1,986 @@
+# -*- coding: utf-8 -*-
+"""Company-level Shahtaj GPS / field-ops settings."""
+import json
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+from .shahtaj_gps import DEFAULT_MAX_SHOP_DISTANCE_M, DEFAULT_MIN_SHOP_DISTANCE_M
+
+
+class ResCompany(models.Model):
+    _inherit = 'res.company'
+
+    shahtaj_is_distributor_company = fields.Boolean(
+        string='Is Distributor Company',
+        default=False,
+        index=True,
+        help='When set, this company is a Shahtaj distributor tenant. '
+             'Operational data (zones, shops, OB/DM, invoices) is scoped here. '
+             'Never set on the database main / HQ company.',
+    )
+    shahtaj_distributor_code = fields.Char(
+        string='Distributor Code',
+        index=True,
+        copy=False,
+        help='Optional short code for the distributor (e.g. ISB-01).',
+    )
+
+    @api.model
+    def _shahtaj_main_company(self):
+        """Database HQ company (never a removable distributor tenant)."""
+        return (
+            self.env.ref('base.main_company', raise_if_not_found=False)
+            or self.sudo().search([], limit=1, order='id')
+        )
+
+    @api.model
+    def _shahtaj_removable_distributor_domain(self):
+        """Domain: Dist tenants only — excludes HQ / main company."""
+        main = self._shahtaj_main_company()
+        domain = [('shahtaj_is_distributor_company', '=', True)]
+        if main:
+            domain.append(('id', '!=', main.id))
+        return domain
+
+    @api.model
+    def action_shahtaj_open_distributor_companies(self):
+        """Manufacturer home: list Dist companies (incl. archived) — never HQ."""
+        list_view = self.env.ref(
+            'shahtaj_oil.view_shahtaj_distributor_company_list',
+            raise_if_not_found=False,
+        )
+        form_view = self.env.ref(
+            'shahtaj_oil.view_shahtaj_distributor_company_form',
+            raise_if_not_found=False,
+        )
+        views = []
+        if list_view:
+            views.append((list_view.id, 'list'))
+        if form_view:
+            views.append((form_view.id, 'form'))
+        action = {
+            'type': 'ir.actions.act_window',
+            'name': _('Distributor Companies'),
+            'res_model': 'res.company',
+            'view_mode': 'list,form',
+            'domain': self._shahtaj_removable_distributor_domain(),
+            'target': 'current',
+            # Show archived Dist so Manufacturer can permanently delete after archive.
+            'context': {
+                'default_shahtaj_is_distributor_company': True,
+                'active_test': False,
+            },
+        }
+        if views:
+            action['views'] = views
+        return action
+    shahtaj_min_shop_distance_m = fields.Float(
+        string='Min Shop GPS Distance (m)',
+        default=DEFAULT_MIN_SHOP_DISTANCE_M,
+        help='Booker must be at least this many metres from the shop GPS. '
+             'Use 0 to disable the minimum (recommended).',
+    )
+    shahtaj_max_shop_distance_m = fields.Float(
+        string='Max Shop GPS Distance (m)',
+        default=DEFAULT_MAX_SHOP_DISTANCE_M,
+        help='Booker must be within this many metres of the shop GPS for '
+             'check-in and place-order. Takes effect immediately on save.',
+    )
+    shahtaj_dm_overwrite_buttons = fields.Boolean(
+        string='DM Overwrite Buttons',
+        default=False,
+        help='When enabled, show Mark Delivery, Pick Stock, and Return WH '
+             'override actions in the portal DM Operations screens.',
+    )
+    shahtaj_legacy_invoice_auto = fields.Boolean(
+        string='Auto Legacy Balance Invoices',
+        default=False,
+        help='When enabled, approving a shop can create a legacy-balance '
+             'invoice (after user confirmation). Also unlocks the Settings '
+             'batch generator for approved shops that still need an invoice. '
+             'Keep OFF during migration imports.',
+    )
+    shahtaj_legacy_invoice_batch_size = fields.Integer(
+        string='Legacy Invoice Batch Size',
+        default=100,
+        help='How many pending legacy invoices to create per Start click '
+             '(recommended 50–200 on small servers).',
+    )
+
+    @api.constrains('shahtaj_min_shop_distance_m', 'shahtaj_max_shop_distance_m')
+    def _check_shahtaj_shop_distance_limits(self):
+        for company in self:
+            min_m = company.shahtaj_min_shop_distance_m or 0.0
+            max_m = company.shahtaj_max_shop_distance_m or 0.0
+            if min_m < 0:
+                raise ValidationError(_('Minimum shop GPS distance cannot be negative.'))
+            if max_m < 10:
+                raise ValidationError(_(
+                    'Maximum shop GPS distance must be at least 10 metres.'
+                ))
+            if min_m > max_m:
+                raise ValidationError(_(
+                    'Minimum shop GPS distance cannot be greater than the maximum.'
+                ))
+
+    @api.model
+    def _shahtaj_can_edit_company_settings(self):
+        user = self.env.user
+        return (
+            user.has_group('base.group_system')
+            or user.has_group('shahtaj_oil.group_shahtaj_office_ops')
+        )
+
+    @api.model
+    def shahtaj_get_shop_distance_limits(self):
+        """Return current company min/max metres (read live — no cache)."""
+        company = self.env.company
+        return {
+            'min_m': company.shahtaj_min_shop_distance_m or 0.0,
+            'max_m': (
+                company.shahtaj_max_shop_distance_m
+                or DEFAULT_MAX_SHOP_DISTANCE_M
+            ),
+        }
+
+    @api.model
+    def shahtaj_set_shop_distance_limits(self, min_m=None, max_m=None):
+        """Portal/admin save — distributors and settings admins only."""
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can change GPS distance settings.'
+            ))
+        company = self.env.company.sudo()
+        vals = {}
+        if min_m is not None:
+            vals['shahtaj_min_shop_distance_m'] = float(min_m)
+        if max_m is not None:
+            vals['shahtaj_max_shop_distance_m'] = float(max_m)
+        if vals:
+            company.write(vals)
+            self.env['shahtaj.activity.log'].log_business(
+                operation='settings.gps_distance',
+                name='GPS distance settings updated',
+                related_record=company,
+                message=_('min=%(min)s m, max=%(max)s m',
+                          min=company.shahtaj_min_shop_distance_m,
+                          max=company.shahtaj_max_shop_distance_m),
+            )
+        return self.shahtaj_get_shop_distance_limits()
+
+    @api.model
+    def shahtaj_get_dm_overwrite_buttons(self):
+        """Return whether DM overwrite buttons are enabled for this company."""
+        return {
+            'enabled': bool(self.env.company.shahtaj_dm_overwrite_buttons),
+        }
+
+    @api.model
+    def shahtaj_set_dm_overwrite_buttons(self, enabled=False):
+        """Portal/admin save — distributors and settings admins only."""
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can change DM overwrite settings.'
+            ))
+        company = self.env.company.sudo()
+        value = bool(enabled)
+        if company.shahtaj_dm_overwrite_buttons != value:
+            company.write({'shahtaj_dm_overwrite_buttons': value})
+            self.env['shahtaj.activity.log'].log_business(
+                operation='settings.dm_overwrite_buttons',
+                name='DM overwrite buttons updated',
+                related_record=company,
+                message=_('enabled=%s', value),
+            )
+        return self.shahtaj_get_dm_overwrite_buttons()
+
+    @api.model
+    def _shahtaj_legacy_invoice_pending_domain(self):
+        """Approved shops that still need a legacy invoice.
+
+        Use ``> 0`` (not ``!= 0``): Odoo ``!=`` on monetary fields also matches
+        empty/NULL balances, which inflated Pending and made Start Batch create 0.
+        """
+        return [
+            ('is_shahtaj_shop', '=', True),
+            ('active', '=', True),
+            ('shop_approval_state', '=', 'approved'),
+            ('legacy_balance', '>', 0),
+            ('legacy_balance_move_id', '=', False),
+        ]
+
+    @api.model
+    def _shahtaj_legacy_invoice_created_domain(self):
+        """Shops that already have a legacy balance invoice linked."""
+        return [
+            ('is_shahtaj_shop', '=', True),
+            ('legacy_balance_move_id', '!=', False),
+        ]
+
+    @api.model
+    def shahtaj_get_legacy_invoice_settings(self):
+        """Portal/settings payload: toggle, batch size, and live counts."""
+        company = self.env.company
+        Partner = self.env['res.partner'].sudo()
+        pending = Partner.search_count(self._shahtaj_legacy_invoice_pending_domain())
+        created = Partner.search_count(self._shahtaj_legacy_invoice_created_domain())
+        batch = company.shahtaj_legacy_invoice_batch_size or 100
+        if batch < 1:
+            batch = 1
+        if batch > 500:
+            batch = 500
+        return {
+            'enabled': bool(company.shahtaj_legacy_invoice_auto),
+            'batch_size': batch,
+            'pending_count': pending,
+            'created_count': created,
+        }
+
+    @api.model
+    def shahtaj_set_legacy_invoice_auto(self, enabled=False):
+        """Enable/disable automatic legacy invoice flows for this company.
+
+        Persists on ``res.company`` (current company). Portal Settings reloads
+        this value on every visit — it is not browser/local state.
+        """
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can change legacy invoice settings.'
+            ))
+        company = self.env.company.sudo()
+        value = bool(enabled)
+        if company.shahtaj_legacy_invoice_auto != value:
+            company.write({'shahtaj_legacy_invoice_auto': value})
+            self.env['shahtaj.activity.log'].log_business(
+                operation='settings.legacy_invoice_auto',
+                name='Legacy invoice auto setting updated',
+                related_record=company,
+                message=_('enabled=%s', value),
+            )
+        # Fresh read for the portal (toggle must survive leave/re-enter Settings).
+        company.invalidate_recordset(['shahtaj_legacy_invoice_auto'])
+        return self.shahtaj_get_legacy_invoice_settings()
+
+    @api.model
+    def shahtaj_set_legacy_invoice_batch_size(self, batch_size=100):
+        """Save batch size used by the Settings Start button."""
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can change legacy invoice settings.'
+            ))
+        try:
+            size = int(batch_size)
+        except (TypeError, ValueError) as err:
+            raise UserError(_('Batch size must be a whole number.')) from err
+        if size < 1 or size > 500:
+            raise UserError(_('Batch size must be between 1 and 500.'))
+        company = self.env.company.sudo()
+        if company.shahtaj_legacy_invoice_batch_size != size:
+            company.write({'shahtaj_legacy_invoice_batch_size': size})
+            self.env['shahtaj.activity.log'].log_business(
+                operation='settings.legacy_invoice_batch_size',
+                name='Legacy invoice batch size updated',
+                related_record=company,
+                message=_('batch_size=%s', size),
+            )
+        return self.shahtaj_get_legacy_invoice_settings()
+
+    @api.model
+    def shahtaj_run_legacy_invoice_batch(self, limit=None):
+        """Create up to ``limit`` pending legacy invoices (Settings Start)."""
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can generate legacy invoices.'
+            ))
+        company = self.env.company
+        if not company.shahtaj_legacy_invoice_auto:
+            raise UserError(_(
+                'Turn on Auto Legacy Balance Invoices before generating invoices.'
+            ))
+        if limit is None:
+            limit = company.shahtaj_legacy_invoice_batch_size or 100
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError) as err:
+            raise UserError(_('Batch size must be a whole number.')) from err
+        if limit < 1:
+            raise UserError(_('Batch size must be at least 1.'))
+        if limit > 500:
+            limit = 500
+
+        # Same sudo scope as the Settings counters (avoids empty batches when
+        # record rules / company visibility hide shops from the UI user).
+        Partner = self.env['res.partner'].sudo()
+        pending = Partner.search(
+            self._shahtaj_legacy_invoice_pending_domain(),
+            limit=limit,
+            order='id',
+        )
+        # Extra safety: only post shops that still qualify in Python terms.
+        pending = pending._shahtaj_filter_legacy_invoice_candidates().filtered(
+            lambda p: p.shop_approval_state == 'approved'
+        )
+        created_before = len(pending)
+        if pending:
+            pending.with_context(
+                shahtaj_force_legacy_invoice=True,
+            )._post_legacy_balance_entry()
+        stats = self.shahtaj_get_legacy_invoice_settings()
+        posted = created_before - Partner.search_count([
+            ('id', 'in', pending.ids),
+            ('legacy_balance_move_id', '=', False),
+        ]) if pending else 0
+        stats['batch_attempted'] = created_before
+        stats['batch_posted'] = posted
+        self.env['shahtaj.activity.log'].log_business(
+            operation='settings.legacy_invoice_batch',
+            name='Legacy invoice batch run',
+            related_record=company,
+            message=_('attempted=%(a)s posted=%(p)s pending_left=%(l)s',
+                      a=created_before, p=posted, l=stats['pending_count']),
+        )
+        return stats
+
+    def _shahtaj_get_default_expense_account(self):
+        """Pick any active Expense account for operating expense posts."""
+        self.ensure_one()
+        Account = self.env['account.account'].with_company(self).sudo()
+        account = Account.search([
+            ('account_type', '=', 'expense'),
+            ('company_ids', 'in', [self.id]),
+        ], limit=1)
+        if not account:
+            account = Account.search([
+                ('account_type', '=', 'expense'),
+            ], limit=1)
+        if not account:
+            raise UserError(_(
+                'No expense account found for %(company)s. '
+                'Create an account with type Expense, or set an expense account '
+                'on the expense category.',
+                company=self.display_name,
+            ))
+        return account
+
+    def _shahtaj_ensure_dm_accounting(self):
+        """Ensure DM Wallet (101410), Van Stock (110200), and DMCASH journal exist and are configured."""
+        self.ensure_one()
+        from ..setup import accounting_setup
+        return accounting_setup.ensure_dm_accounting(self).get(self.id, {})
+
+    def _shahtaj_ensure_basic_journals(self):
+        """Create minimal sale/purchase/general/cash journals for a new distributor company."""
+        self.ensure_one()
+        Journal = self.env['account.journal'].sudo().with_company(self)
+        Account = self.env['account.account'].sudo()
+
+        def _ensure_account(code, name, account_type, reconcile=False):
+            account = Account.search([
+                ('company_ids', 'in', [self.id]),
+                ('code', '=', code),
+            ], limit=1)
+            if account:
+                return account
+            return Account.create({
+                'name': name,
+                'code': code,
+                'account_type': account_type,
+                'reconcile': reconcile,
+                'company_ids': [(4, self.id)],
+            })
+
+        _ensure_account('400000', 'Product Sales', 'income')
+        _ensure_account('600000', 'Cost of Goods', 'expense')
+        _ensure_account('101200', 'Bank', 'asset_cash')
+        _ensure_account('101100', 'Cash', 'asset_cash')
+        receivable = _ensure_account('121000', 'Account Receivable', 'asset_receivable', reconcile=True)
+        payable = _ensure_account('211000', 'Account Payable', 'liability_payable', reconcile=True)
+
+        journal_specs = [
+            ('INV', 'Customer Invoices', 'sale'),
+            ('BILL', 'Vendor Bills', 'purchase'),
+            ('MISC', 'Miscellaneous Operations', 'general'),
+            ('CASH', 'Cash', 'cash'),
+            ('BANK', 'Bank', 'bank'),
+        ]
+        for code, name, jtype in journal_specs:
+            existing = Journal.search([
+                ('company_id', '=', self.id),
+                ('code', '=', code),
+            ], limit=1)
+            if existing:
+                continue
+            Journal.create({
+                'name': name,
+                'code': code,
+                'type': jtype,
+                'company_id': self.id,
+            })
+
+        # Point company partner at receivable/payable when empty.
+        partner = self.partner_id.with_company(self).sudo()
+        if receivable and not partner.property_account_receivable_id:
+            partner.property_account_receivable_id = receivable
+        if payable and not partner.property_account_payable_id:
+            partner.property_account_payable_id = payable
+        return True
+
+    def _shahtaj_bootstrap_distributor_tenant(self):
+        """Post-create setup for a new distributor company (warehouse already from stock)."""
+        self.ensure_one()
+        self._shahtaj_ensure_basic_journals()
+        self._shahtaj_ensure_dm_accounting()
+        if not self.account_use_credit_limit:
+            self.sudo().write({'account_use_credit_limit': True})
+        return True
+
+    def _shahtaj_assert_distributor_tenant(self):
+        """Guard: only Shahtaj distributor companies (never the DB main company)."""
+        self.ensure_one()
+        main = self._shahtaj_main_company()
+        if main and self.id == main.id:
+            raise UserError(_(
+                'The main / HQ company cannot be archived or deleted as a distributor. '
+                'Only extra distributor companies created via Create Distributor can be removed.'
+            ))
+        if not self.shahtaj_is_distributor_company:
+            raise UserError(_(
+                '"%(name)s" is not marked as a Shahtaj distributor company. '
+                'Open the company, enable "Is Distributor Company", then retry — '
+                'or pick a company from Distributor Companies.',
+                name=self.display_name,
+            ))
+        # Count ALL companies including archived. Archive sets active=False, so a
+        # plain search_count([]) would wrongly treat archived Dist as "gone" and
+        # block permanent delete with "only company in the database".
+        other = self.env['res.company'].sudo().with_context(active_test=False).search_count([
+            ('id', '!=', self.id),
+        ])
+        if other < 1:
+            raise UserError(_(
+                'Cannot remove the only company in the database. '
+                'Keep HQ (main company) and create distributors as extra companies.'
+            ))
+
+    def write(self, vals):
+        """Manufacturer may edit Dist identity fields without currency/accounting ACL.
+
+        Internal teardown uses ``sudo()`` (``env.su``) and must not be filtered.
+        """
+        if self.env.su:
+            return super().write(vals)
+        user = self.env.user
+        is_mfg = user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        is_admin = user.has_group('base.group_system')
+        if is_mfg and not is_admin:
+            allowed = {
+                'name', 'phone', 'email', 'website',
+                'shahtaj_is_distributor_company', 'shahtaj_distributor_code',
+                'shahtaj_min_shop_distance_m', 'shahtaj_max_shop_distance_m',
+                'shahtaj_dm_overwrite_buttons', 'shahtaj_legacy_invoice_auto',
+                'shahtaj_legacy_invoice_batch_size', 'active',
+            }
+            # Drop accounting/currency noise from the native company form.
+            vals = {k: v for k, v in vals.items() if k in allowed}
+            if not vals:
+                return True
+            # Elevate safe Dist fields so Manufacturer never needs
+            # Accounting Administrator / res.currency write rights.
+            return super(ResCompany, self.sudo()).write(vals)
+        return super().write(vals)
+
+    def _shahtaj_distributor_users(self):
+        """Users whose home company is this distributor (staff + Dist admin)."""
+        self.ensure_one()
+        return self.env['res.users'].sudo().with_context(active_test=False).search([
+            ('company_id', '=', self.id),
+            ('id', 'not in', [self.env.ref('base.user_root').id, self.env.ref('base.user_admin').id]),
+        ])
+
+    def _shahtaj_detach_company_from_all_users(self):
+        """Remove this company from allowed companies; fix home company if needed."""
+        self.ensure_one()
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        fallback = (
+            self.env.ref('base.main_company', raise_if_not_found=False)
+            or Users.env.company
+        )
+        if fallback.id == self.id:
+            fallback = self.env['res.company'].sudo().search(
+                [('id', '!=', self.id)], limit=1, order='id',
+            )
+        linked = Users.search([('company_ids', 'in', self.id)])
+        for user in linked:
+            remaining = user.company_ids.filtered(lambda c: c.id != self.id)
+            vals = {'company_ids': [(3, self.id)]}
+            if user.company_id.id == self.id:
+                vals['company_id'] = (remaining[:1] or fallback).id
+            user.write(vals)
+
+    def _shahtaj_archive_distributor(self):
+        """Soft-remove (recommended): deactivate Dist staff + archive company.
+
+        Dist admin / OB / DM / office users with this home company cannot log in
+        (active=False). Company is inactive so it drops out of normal Dist ops.
+        Data is kept for audit; use permanent delete later if needed.
+        """
+        self.ensure_one()
+        self._shahtaj_assert_distributor_tenant()
+        users = self._shahtaj_distributor_users()
+        if users:
+            users.write({'active': False})
+        self._shahtaj_detach_company_from_all_users()
+        self.sudo().write({'active': False})
+        self.env['shahtaj.activity.log'].sudo().log_business(
+            operation='distributor.archive',
+            name='Distributor company archived',
+            related_record=self,
+            message=_(
+                'Archived distributor %(company)s (%(n)s users deactivated)',
+                company=self.name,
+                n=len(users),
+            ),
+        )
+        return True
+
+    def _shahtaj_clear_partner_account_properties(self):
+        """Clear receivable/payable (and similar) props that block account unlink.
+
+        Create bootstrap sets company partner AR/AP → those accounts cannot be
+        deleted until the partner properties are cleared for this company.
+        """
+        self.ensure_one()
+        Partner = self.env['res.partner'].sudo().with_context(active_test=False)
+        partners = Partner.search([
+            '|',
+            ('id', '=', self.partner_id.id),
+            ('company_id', '=', self.id),
+        ])
+        # Always include company commercial partner.
+        partners |= self.partner_id.sudo()
+        clear_vals = {}
+        for fname in (
+            'property_account_receivable_id',
+            'property_account_payable_id',
+            'property_stock_customer',
+            'property_stock_supplier',
+        ):
+            if fname in Partner._fields:
+                clear_vals[fname] = False
+        if not clear_vals:
+            return
+        for partner in partners:
+            partner.with_company(self).write(clear_vals)
+
+    def _shahtaj_delete_distributor_ops_data(self):
+        """Remove Shahtaj operational rows owned by this company."""
+        self.ensure_one()
+        # Visits / tasks / schedules / targets / DM jobs first (depend on territory).
+        for model_name in (
+            'shahtaj.dm.delivery',
+            'shahtaj.visit',
+            'shahtaj.visit.task',
+            'shahtaj.visit.target',
+            'shahtaj.weekly.schedule',
+            'shahtaj.zone',
+        ):
+            if model_name not in self.env:
+                continue
+            Model = self.env[model_name].sudo().with_context(
+                active_test=False,
+                shahtaj_territory_cascade=True,
+            )
+            if 'company_id' in Model._fields:
+                recs = Model.search([('company_id', '=', self.id)])
+                if recs:
+                    recs.unlink()
+
+        # Shops / walk-ins for this company only (not the company partner).
+        Partner = self.env['res.partner'].sudo().with_context(active_test=False)
+        shops = Partner.search([
+            ('company_id', '=', self.id),
+            ('id', '!=', self.partner_id.id),
+            '|',
+            ('is_shahtaj_shop', '=', True),
+            ('shahtaj_is_walk_in', '=', True),
+        ])
+        if shops:
+            shops.unlink()
+
+    def _shahtaj_clear_stock_defaults_for_company(self):
+        """Drop ir.default rows that pin Production/Inventory locations to this company.
+
+        Without this, unlinking stock.location fails with:
+        "used as the default value of product.template.property_stock_production".
+        """
+        self.ensure_one()
+        IrDefault = self.env['ir.default'].sudo()
+        # All company-scoped defaults for this Dist tenant.
+        IrDefault.search([('company_id', '=', self.id)]).unlink()
+
+        # Also clear any default whose JSON value is one of this company's location ids
+        # (covers odd cases where company_id on ir.default is empty).
+        Location = self.env['stock.location'].sudo().with_context(active_test=False)
+        locations = Location.search([('company_id', '=', self.id)])
+        if not locations:
+            return
+        loc_json_values = {json.dumps(loc_id) for loc_id in locations.ids}
+        loc_json_values |= {str(loc_id) for loc_id in locations.ids}
+        field_names = (
+            'property_stock_production',
+            'property_stock_inventory',
+        )
+        field_ids = self.env['ir.model.fields'].sudo().search([
+            ('model', '=', 'product.template'),
+            ('name', 'in', field_names),
+        ]).ids
+        if field_ids:
+            defaults = IrDefault.search([
+                ('field_id', 'in', field_ids),
+                ('json_value', 'in', list(loc_json_values)),
+            ])
+            defaults.unlink()
+
+        # Clear company pointer to transit location before location unlink.
+        if 'internal_transit_location_id' in self._fields and self.internal_transit_location_id:
+            self.sudo().write({'internal_transit_location_id': False})
+
+    def _shahtaj_delete_distributor_stock_accounting(self):
+        """Remove stock + draft accounting artefacts for this company."""
+        self.ensure_one()
+        Move = self.env['account.move'].sudo().with_context(force_delete=True)
+        posted = Move.search_count([
+            ('company_id', '=', self.id),
+            ('state', '=', 'posted'),
+        ])
+        if posted:
+            raise UserError(_(
+                'Cannot permanently delete "%(name)s": it has %(count)s posted '
+                'journal entries. Archive it instead, or cancel/reverse those '
+                'entries first.',
+                name=self.display_name,
+                count=posted,
+            ))
+
+        drafts = Move.search([
+            ('company_id', '=', self.id),
+            ('state', '!=', 'posted'),
+        ])
+        if drafts:
+            drafts.button_cancel()
+            drafts.unlink()
+
+        # Sale orders / pickings for this company.
+        if 'sale.order' in self.env:
+            orders = self.env['sale.order'].sudo().search([('company_id', '=', self.id)])
+            if orders:
+                orders.unlink()
+        if 'stock.picking' in self.env:
+            pickings = self.env['stock.picking'].sudo().search([('company_id', '=', self.id)])
+            if pickings:
+                pickings.unlink()
+        if 'stock.move' in self.env:
+            moves = self.env['stock.move'].sudo().search([('company_id', '=', self.id)])
+            if moves:
+                moves._action_cancel()
+                moves.unlink()
+        if 'stock.quant' in self.env:
+            quants = self.env['stock.quant'].sudo().search([('company_id', '=', self.id)])
+            if quants:
+                quants.with_context(force_unlink=True).unlink()
+
+        # Must clear location defaults BEFORE warehouse/location unlink.
+        self._shahtaj_clear_stock_defaults_for_company()
+
+        if 'stock.warehouse' in self.env:
+            warehouses = self.env['stock.warehouse'].sudo().with_context(
+                active_test=False,
+            ).search([('company_id', '=', self.id)])
+            if warehouses:
+                warehouses.unlink()
+        if 'stock.location' in self.env:
+            locations = self.env['stock.location'].sudo().with_context(
+                active_test=False,
+            ).search([('company_id', '=', self.id)])
+            if locations:
+                # Children first (deeper locations), then parents.
+                locations.sorted(key=lambda loc: loc.parent_path or '', reverse=True).unlink()
+
+        if 'ir.sequence' in self.env:
+            seqs = self.env['ir.sequence'].sudo().search([('company_id', '=', self.id)])
+            if seqs:
+                seqs.unlink()
+
+        # Clear partner AR/AP (set at create bootstrap) BEFORE journal/account unlink.
+        self._shahtaj_clear_partner_account_properties()
+        self._shahtaj_clear_company_accounting_pointers()
+
+        Journal = self.env['account.journal'].sudo().with_context(active_test=False)
+        journals = Journal.search([('company_id', '=', self.id)])
+        if journals:
+            # Payment method lines reference journals and block unlink.
+            if 'account.payment.method.line' in self.env:
+                lines = self.env['account.payment.method.line'].sudo().search([
+                    ('journal_id', 'in', journals.ids),
+                ])
+                if lines:
+                    lines.unlink()
+            for journal in journals:
+                vals = {}
+                for fname in (
+                    'default_account_id',
+                    'suspense_account_id',
+                    'profit_account_id',
+                    'loss_account_id',
+                    'bank_account_id',
+                ):
+                    if fname in journal._fields and journal[fname]:
+                        vals[fname] = False
+                if vals:
+                    journal.write(vals)
+            for journal in journals:
+                try:
+                    journal.unlink()
+                except Exception as err:
+                    raise UserError(_(
+                        'Cannot permanently delete "%(name)s": journal "%(journal)s" '
+                        'is still linked (%(err)s). Prefer Archive, or clear that '
+                        'journal as Administrator first.',
+                        name=self.display_name,
+                        journal=journal.display_name,
+                        err=err,
+                    )) from err
+
+        # Drop this company from multi-company accounts (Odoo 19 company_ids M2M).
+        Account = self.env['account.account'].sudo().with_context(active_test=False)
+        accounts = Account.search([('company_ids', 'in', self.id)])
+        for account in accounts:
+            remaining = account.company_ids.filtered(lambda c: c.id != self.id)
+            if remaining:
+                account.write({'company_ids': [(3, self.id)]})
+            else:
+                try:
+                    account.unlink()
+                except Exception:
+                    # Last resort: leave orphan account inactive rather than block Dist delete.
+                    if 'active' in account._fields:
+                        account.write({'active': False})
+                    account.write({'company_ids': [(3, self.id)]})
+
+    def _shahtaj_clear_company_accounting_pointers(self):
+        """Null company M2O fields that point at journals/accounts for this Dist.
+
+        Otherwise journal/account unlink (or company unlink) fails with RESTRICT FKs.
+        """
+        self.ensure_one()
+        vals = {}
+        for fname in (
+            'currency_exchange_journal_id',
+            'automatic_entry_default_journal_id',
+            'tax_cash_basis_journal_id',
+            'account_opening_move_id',
+            'account_journal_suspense_account_id',
+            'account_journal_early_pay_discount_gain_account_id',
+            'account_journal_early_pay_discount_loss_account_id',
+            'account_default_pos_receivable_account_id',
+            'account_cash_basis_base_account_id',
+            'account_discount_income_allocation_id',
+            'account_discount_expense_allocation_id',
+            'income_account_id',
+            'expense_account_id',
+            'default_cash_difference_income_account_id',
+            'default_cash_difference_expense_account_id',
+            'transfer_account_id',
+            'internal_transit_location_id',
+        ):
+            if fname in self._fields and self[fname]:
+                vals[fname] = False
+        if vals:
+            self.sudo().write(vals)
+
+    def _shahtaj_delete_distributor(self):
+        """Permanently remove a distributor tenant and its company partner."""
+        self.ensure_one()
+        self._shahtaj_assert_distributor_tenant()
+        company = self.sudo()
+        partner = company.partner_id.sudo()
+        company_name = company.name
+
+        # 1) Deactivate then unlink Dist-home users (partners follow via user unlink rules).
+        users = company._shahtaj_distributor_users()
+        if users:
+            # Move them off this company first so unlink does not block.
+            fallback = self.env.ref('base.main_company', raise_if_not_found=False)
+            other = self.env['res.company'].sudo().search(
+                [('id', '!=', company.id)], limit=1, order='id',
+            )
+            home = fallback or other
+            for user in users:
+                user.write({
+                    'active': False,
+                    'company_id': home.id,
+                    'company_ids': [(6, 0, [home.id])],
+                })
+            users.unlink()
+
+        company._shahtaj_detach_company_from_all_users()
+        company._shahtaj_delete_distributor_ops_data()
+        company._shahtaj_delete_distributor_stock_accounting()
+
+        self.env['shahtaj.activity.log'].sudo().log_business(
+            operation='distributor.delete',
+            name='Distributor company deleted',
+            related_record=None,
+            message=_('Deleted distributor %(company)s', company=company_name),
+        )
+
+        # Unlink company first (partner is RESTRICT from res_company.partner_id).
+        company.unlink()
+        # Company partner may remain; remove if unused.
+        if partner.exists():
+            other_companies = self.env['res.company'].sudo().search_count([
+                ('partner_id', '=', partner.id),
+            ])
+            if not other_companies:
+                try:
+                    partner.unlink()
+                except Exception:
+                    partner.write({'active': False})
+        return True
+
+    def action_shahtaj_open_delete_distributor_wizard(self):
+        """Open archive/delete wizard for Manufacturer on a distributor company."""
+        self.ensure_one()
+        if not (
+            self.env.user.has_group('base.group_system')
+            or self.env.user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        ):
+            raise AccessError(_(
+                'Only Manufacturer or Administrators can archive/delete distributors.'
+            ))
+        main = self._shahtaj_main_company()
+        if main and self.id == main.id:
+            raise UserError(_(
+                'The main / HQ company cannot be archived or deleted as a distributor. '
+                'Create a separate distributor company first, then remove that one.'
+            ))
+        if not self.shahtaj_is_distributor_company:
+            # Broken Dist created mid-error: allow marking as Dist tenant (never HQ).
+            self.sudo().write({'shahtaj_is_distributor_company': True})
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Archive / Delete Distributor'),
+            'res_model': 'shahtaj.delete.distributor.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_company_id': self.id,
+                'active_model': 'res.company',
+                'active_id': self.id,
+            },
+        }
+
+    @api.model
+    def _shahtaj_fix_hq_distributor_flag(self):
+        """HQ / main company must never be a removable distributor tenant."""
+        main = self._shahtaj_main_company()
+        if main and main.shahtaj_is_distributor_company:
+            main.sudo().write({
+                'shahtaj_is_distributor_company': False,
+                'shahtaj_distributor_code': False,
+            })
+
+    @api.model
+    def _shahtaj_backfill_company_ids(self):
+        """Assign main company on Shahtaj ops rows / shops that still lack company_id.
+
+        Does NOT mark the main company as a distributor tenant (HQ stays HQ).
+        """
+        main = self._shahtaj_main_company()
+        if not main:
+            return
+        self._shahtaj_fix_hq_distributor_flag()
+
+        Zone = self.env['shahtaj.zone'].sudo()
+        zones = Zone.search([('company_id', '=', False)])
+        if zones:
+            zones.write({'company_id': main.id})
+
+        Target = self.env['shahtaj.visit.target'].sudo()
+        targets = Target.search([('company_id', '=', False)])
+        if targets:
+            targets.write({'company_id': main.id})
+
+        Partner = self.env['res.partner'].sudo()
+        shops = Partner.search([
+            ('is_shahtaj_shop', '=', True),
+            ('company_id', '=', False),
+        ])
+        if shops:
+            shops.write({'company_id': main.id})
+        walk_ins = Partner.search([
+            ('shahtaj_is_walk_in', '=', True),
+            ('company_id', '=', False),
+        ])
+        if walk_ins:
+            walk_ins.write({'company_id': main.id})
+
+    @api.model
+    def _shahtaj_run_setup_checks(self):
+        """Called from data/shahtaj_user_access_sync.xml on every module upgrade."""
+        from ..setup import run_all_setup_checks
+        run_all_setup_checks(self.env)
+
+    @api.model
+    def shahtaj_get_app_info(self):
+        """Installed Shahtaj Oil module version for the portal settings tab."""
+        Module = self.env['ir.module.module']
+        info = Module.get_module_info('shahtaj_oil') or {}
+        module = Module.sudo().search([('name', '=', 'shahtaj_oil')], limit=1)
+        version = (
+            info.get('version')
+            or module.installed_version
+            or module.latest_version
+            or ''
+        )
+        return {
+            'name': info.get('name') or module.shortdesc or 'Shahtaj Oil',
+            'version': version,
+        }
+
+    @api.model
+    def shahtaj_get_company_profile(self):
+        """Portal: company name, phone, and logo preview."""
+        company = self.env.company
+        logo = company.logo or False
+        if logo and isinstance(logo, bytes):
+            logo = logo.decode()
+        return {
+            'id': company.id,
+            'name': company.name or '',
+            'phone': company.phone or '',
+            'logo': logo,
+        }
+
+    @api.model
+    def shahtaj_set_company_profile(self, name=None, phone=None, logo=None):
+        """Portal save for company profile / logo (distributors + admins)."""
+        if not self._shahtaj_can_edit_company_settings():
+            raise AccessError(_(
+                'Only distributors or administrators can change company settings.'
+            ))
+        company = self.env.company.sudo()
+        vals = {}
+        if name is not None:
+            clean_name = (name or '').strip()
+            if not clean_name:
+                raise ValidationError(_('Company name is required.'))
+            vals['name'] = clean_name
+        if phone is not None:
+            vals['phone'] = (phone or '').strip() or False
+        if logo is not None:
+            vals['logo'] = logo or False
+        if vals:
+            company.write(vals)
+        return self.shahtaj_get_company_profile()

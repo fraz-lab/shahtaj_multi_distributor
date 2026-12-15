@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_dm_day_session_list" model="ir.ui.view">
+        <field name="name">shahtaj.dm.day.session.list</field>
+        <field name="model">shahtaj.dm.day.session</field>
+        <field name="arch" type="xml">
+            <list string="DM Day Sessions" create="false" delete="false"
+                  default_order="session_date desc, id desc">
+                <field name="session_date"/>
+                <field name="delivery_man_id"/>
+                <field name="state" string="Day Status" widget="badge"
+                       decoration-info="state == 'office'"
+                       decoration-success="state == 'on_the_way'"
+                       decoration-muted="state == 'ended'"/>
+                <field name="departed_at" string="Left Office At"/>
+                <field name="ended_at"/>
+                <field name="end_source" string="Ended By" widget="badge" optional="show"
+                       decoration-warning="end_source == 'system'"
+                       decoration-info="end_source == 'dm'"
+                       decoration-primary="end_source == 'distributor'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_dm_day_session_form" model="ir.ui.view">
+        <field name="name">shahtaj.dm.day.session.form</field>
+        <field name="model">shahtaj.dm.day.session</field>
+        <field name="arch" type="xml">
+            <form string="DM Day Session" create="false" delete="false">
+                <header>
+                    <button name="action_depart" type="object"
+                            string="Leave Office" class="oe_highlight"
+                            invisible="state != 'office'"
+                            confirm="Mark yourself as Left Office / Out on Route? Open loaded shop stops will show as Heading to Shop."/>
+                    <button name="action_end_day" type="object"
+                            string="End Day"
+                            invisible="state == 'ended'"
+                            confirm="End your day session?"/>
+                    <button name="action_reset_office" type="object"
+                            string="Reset to Office"
+                            invisible="state == 'office'"
+                            groups="shahtaj_oil.group_shahtaj_office_ops,shahtaj_oil.group_shahtaj_native_distributor_ui,shahtaj_oil.group_shahtaj_warehouse"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="office,on_the_way,ended"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert"
+                         invisible="state != 'office'">
+                        <b>Day status</b> (this screen) = whether you left the office — not one shop.<br/>
+                        Load stock first (Today Load / Pick), then press <b>Leave Office</b> when you leave the warehouse.
+                    </div>
+                    <div class="alert alert-success" role="alert"
+                         invisible="state != 'on_the_way'">
+                        You are <b>Left Office / Out on Route</b> for the day.<br/>
+                        Open each shop under <b>My Deliveries</b> to deliver, mark Shop Closed, or Could Not Deliver.
+                        Opening a delivery does not change this day status.
+                    </div>
+                    <div class="alert alert-secondary" role="alert"
+                         invisible="state != 'ended'">
+                        Day ended. Ask a distributor to reset if you need to reopen today's session.
+                    </div>
+                    <group>
+                        <group string="Day (whole DM)">
+                            <field name="delivery_man_id" readonly="1"/>
+                            <field name="session_date" readonly="1"/>
+                            <field name="state" string="Day Status" readonly="1"
+                                   widget="badge"
+                                   decoration-info="state == 'office'"
+                                   decoration-success="state == 'on_the_way'"
+                                   decoration-muted="state == 'ended'"/>
+                        </group>
+                        <group string="Times">
+                            <field name="departed_at" string="Left Office At" readonly="1"/>
+                            <field name="ended_at" readonly="1"/>
+                            <field name="end_source" string="Ended By" readonly="1"
+                                   invisible="state != 'ended'"
+                                   widget="badge"
+                                   decoration-warning="end_source == 'system'"
+                                   decoration-info="end_source == 'dm'"
+                                   decoration-primary="end_source == 'distributor'"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="end_source != 'system'">
+                        This day was <b>closed by the system</b> because the DM did not
+                        press End Day before the next calendar day.
+                    </div>
+                    <group string="GPS criteria (company)">
+                        <group>
+                            <field name="gps_min_distance_m" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="gps_max_distance_m" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="notes" placeholder="Optional day notes…"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_dm_day_session" model="ir.actions.act_window">
+        <field name="name">DM Day Sessions</field>
+        <field name="res_model">shahtaj.dm.day.session</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">['|', ('departed_at', '!=', False), ('state', '=', 'ended')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No real day journeys yet.
+            </p>
+            <p>
+                Sessions appear here after a delivery man presses <b>Leave Office</b>.
+                Login-only / still-loading office rows are hidden.
+                If a DM forgets End Day, the system auto-ends past days and marks
+                <b>Ended By = System</b>.
+            </p>
+        </field>
+    </record>
+
+    <!-- Opens today's session form — does NOT auto-depart -->
+    <record id="action_shahtaj_dm_my_day_session" model="ir.actions.server">
+        <field name="name">My Day Session</field>
+        <field name="model_id" ref="model_shahtaj_dm_day_session"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+session = env['shahtaj.dm.day.session'].get_or_create_today()
+action = {
+    'type': 'ir.actions.act_window',
+    'name': 'My Day Session (Left Office)',
+    'res_model': 'shahtaj.dm.day.session',
+    'res_id': session.id,
+    'view_mode': 'form',
+    'views': [(False, 'form')],
+    'target': 'current',
+}
+]]></field>
+    </record>
+
+    <!-- Keep for explicit use (e.g. button); chains into My Deliveries -->
+    <record id="action_shahtaj_dm_my_session_depart" model="ir.actions.server">
+        <field name="name">Leave Office — Out on Route</field>
+        <field name="model_id" ref="model_shahtaj_dm_day_session"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+session = env['shahtaj.dm.day.session'].get_or_create_today()
+session.action_depart()
+action = {
+    'type': 'ir.actions.client',
+    'tag': 'display_notification',
+    'params': {
+        'title': 'Left Office',
+        'message': 'Day status is Out on Route. Open loaded stops show as Heading to Shop. Open My Deliveries for each shop.',
+        'type': 'success',
+        'sticky': False,
+        'next': {
+            'type': 'ir.actions.act_window',
+            'name': 'My Deliveries',
+            'res_model': 'shahtaj.dm.delivery',
+            'view_mode': 'list,form',
+            'views': [(False, 'list'), (False, 'form')],
+            'target': 'current',
+            'context': {'search_default_today': 1},
+        },
+    },
+}
+]]></field>
+    </record>
+
+    <!-- Menus live in menus_late.xml so their Shahtaj parents exist first. -->
+
+    <!-- Remove old auto-depart menu that broke DM app home -->
+    <delete model="ir.ui.menu" id="menu_shahtaj_dm_start_on_the_way"/>
+
+</odoo>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_visit_checkin_wizard_form" model="ir.ui.view">
+        <field name="name">shahtaj.visit.checkin.wizard.form</field>
+        <field name="model">shahtaj.visit.checkin.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Check in at Shop">
+                <field name="needs_shop_setup" invisible="1"/>
+                <field name="shop_category" invisible="1"/>
+                <field name="show_legacy_balance" invisible="1"/>
+                <field name="cnic_required" invisible="1"/>
+                <field name="shop_category" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <group>
+                    <field name="visit_task_id" invisible="1"/>
+                    <field name="shop_id" readonly="1"/>
+                    <field name="visit_tag" widget="badge" readonly="1"/>
+                    <field name="shop_latitude" readonly="1"
+                           invisible="needs_shop_setup"/>
+                    <field name="shop_longitude" readonly="1"
+                           invisible="needs_shop_setup"/>
+                </group>
+                <div class="alert alert-warning" role="alert"
+                     invisible="not needs_shop_setup">
+                    This shop is <b>Not Visited</b>. Capture GPS with the exterior photo,
+                    then confirm. Owner CNIC is required for <b>credit</b> shops only
+                    (optional for cash). That verifies the shop and starts the visit
+                    (same as Flutter <code>shops/verify-on-site</code>).
+                    License number and legacy / opening balance are optional if empty.
+                </div>
+                <div class="alert alert-info" role="alert"
+                     invisible="needs_shop_setup">
+                    You must be within the company GPS distance of the shop to start
+                    the visit. For desktop testing, copy the shop coordinates above.
+                </div>
+                <group string="Your GPS Location">
+                    <field name="booker_latitude" required="1"
+                           placeholder="e.g. 31.5204"/>
+                    <field name="booker_longitude" required="1"
+                           placeholder="e.g. 74.3587"/>
+                </group>
+                <group string="First-Visit Verification" invisible="not needs_shop_setup">
+                    <group>
+                        <field name="owner_cnic_number" required="cnic_required"
+                               placeholder="Required for credit shops"/>
+                        <field name="shop_license_number"
+                               placeholder="Optional license number"/>
+                        <field name="shop_exterior_photo" widget="image"
+                               required="needs_shop_setup"/>
+                        <field name="legacy_balance"
+                               invisible="not show_legacy_balance"
+                               placeholder="Previous debt / opening (Rs)"/>
+                    </group>
+                    <group>
+                        <field name="owner_photo" widget="image"/>
+                        <field name="owner_cnic_front" widget="image"/>
+                        <field name="owner_cnic_back" widget="image"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_check_in" type="object"
+                            string="Verify &amp; Start Visit"
+                            class="btn-primary"
+                            invisible="not needs_shop_setup"/>
+                    <button name="action_check_in" type="object" string="I'm at Shop"
+                            class="btn-primary"
+                            invisible="needs_shop_setup"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_create_distributor_wizard_form" model="ir.ui.view">
+        <field name="name">shahtaj.create.distributor.wizard.form</field>
+        <field name="model">shahtaj.create.distributor.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create Distributor">
+                <group string="Distributor Company">
+                    <field name="name" placeholder="e.g. Shahtaj Lahore Dist"/>
+                    <field name="code" placeholder="e.g. LHR-01"/>
+                    <field name="phone"/>
+                    <field name="email"/>
+                </group>
+                <group string="Distributor Admin User">
+                    <field name="admin_name" placeholder="e.g. Ali Distributor"/>
+                    <field name="admin_login" placeholder="e.g. dist.lahore"/>
+                    <field name="admin_password" password="True"/>
+                    <field name="use_custom_frontend"/>
+                </group>
+                <div class="alert alert-info" role="alert">
+                    Creates a new company (tenant) and a Distributor admin locked to that company only.
+                    Manufacturer users keep multi-company access to oversee all distributors.
+                </div>
+                <footer>
+                    <button name="action_create_distributor" type="object"
+                            string="Create Distributor" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_create_distributor_wizard" model="ir.actions.act_window">
+        <field name="name">Create Distributor</field>
+        <field name="res_model">shahtaj.create.distributor.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- List only flagged Dist tenants. HQ is never flagged (see _shahtaj_fix_hq_distributor_flag). -->
+    <record id="action_shahtaj_distributor_companies" model="ir.actions.act_window">
+        <field name="name">Distributor Companies</field>
+        <field name="res_model">res.company</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('shahtaj_is_distributor_company', '=', True)]</field>
+        <field name="context" eval="{'active_test': False, 'default_shahtaj_is_distributor_company': True}"/>
+        <field name="target">current</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_shahtaj_distributor_company_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_shahtaj_distributor_company_form')})]"/>
+    </record>
+
+</odoo>

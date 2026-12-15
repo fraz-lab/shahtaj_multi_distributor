@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+      Ensure HQ / main company is never treated as a removable distributor.
+      Runs every upgrade (noupdate=0) via function call.
+    -->
+    <data noupdate="0">
+        <function model="res.company" name="_shahtaj_fix_hq_distributor_flag"/>
+    </data>
+</odoo>

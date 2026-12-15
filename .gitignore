@@ -1,0 +1,105 @@
+# =============================================================================
+# Shahtaj multi-distributor — track addon code only, never local/runtime rubbish
+# =============================================================================
+
+# --- Local runtime / machine (never push) ---
+odoo-19.0/
+odoo_addons/
+.venv/
+venv/
+env/
+.env
+.env.*
+*.pem
+*.key
+odoo.conf
+odoo.conf.*
+*.sql
+*.dump
+*.backup
+db_backup/
+backups/
+filestore/
+sessions/
+tmp/
+temp/
+*.log
+*.pid
+*.lock
+
+# --- Whitelist: root only allows these paths ---
+/*
+!/.gitignore
+!/.vscode/
+!/.vscode/**
+!/shahtaj-web-portal/
+
+# --- Whitelist: only shipping addons under shahtaj-web-portal ---
+shahtaj-web-portal/*
+!/shahtaj-web-portal/shahtaj_oil/
+!/shahtaj-web-portal/fastapi/
+!/shahtaj-web-portal/endpoint_route_handler/
+
+# --- Docs / markdown / OCA readme packs (not needed on server) ---
+**/*.md
+**/*.rst
+**/readme/
+**/docs/
+**/newsfragments/
+
+# --- Translations (English-only deploy; regenerate if needed) ---
+**/i18n/
+**/*.po
+**/*.pot
+
+# --- Python / build artefacts (inside tracked modules) ---
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.egg
+**/*.egg-info/
+**/.eggs/
+**/dist/
+**/build/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.coverage
+**/htmlcov/
+**/.tox/
+**/.cache/
+
+# --- JS / frontend tooling (if present under addons) ---
+**/node_modules/
+**/package-lock.json
+**/.parcel-cache/
+**/.turbo/
+
+# --- IDE / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# --- Editor / agent scratch ---
+*.orig
+*.rej
+*.bak
+*.tmp
+*.temp
+debug_*.py
+check_*.py
+scratch_*.py
+.cursor/
+AGENT_CONTEXT.md
+
+# --- Legacy modules (do not ship) ---
+shahtaj_order_booker/
+shahtaj_distributor/

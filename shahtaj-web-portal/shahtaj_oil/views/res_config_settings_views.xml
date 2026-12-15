@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_shahtaj_gps" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.shahtaj.gps</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Shahtaj Oil" string="Shahtaj Oil" name="shahtaj_oil"
+                     groups="shahtaj_oil.group_shahtaj_office_ops,base.group_system">
+                    <block title="Order Booker GPS" name="shahtaj_gps_distance">
+                        <setting string="Shop proximity range"
+                                 help="Used for visit check-in and place-order. Changes apply on the next GPS check.">
+                            <div class="content-group">
+                                <div class="row mt-2">
+                                    <label for="shahtaj_min_shop_distance_m" class="col-lg-4 o_light_label"/>
+                                    <field name="shahtaj_min_shop_distance_m" class="col-lg-2"/>
+                                    <div class="text-muted col-lg-6">Minimum metres from shop (0 = no minimum)</div>
+                                </div>
+                                <div class="row mt-2">
+                                    <label for="shahtaj_max_shop_distance_m" class="col-lg-4 o_light_label"/>
+                                    <field name="shahtaj_max_shop_distance_m" class="col-lg-2"/>
+                                    <div class="text-muted col-lg-6">Maximum metres from shop (default 100)</div>
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Legacy Balance Invoices" name="shahtaj_legacy_invoices">
+                        <setting string="Auto legacy balance invoices"
+                                 help="Keep OFF during migration imports. When ON, approval can create invoices (after confirm) and Settings batch generation is available.">
+                            <field name="shahtaj_legacy_invoice_auto"/>
+                            <div class="content-group" invisible="not shahtaj_legacy_invoice_auto">
+                                <div class="row mt-2">
+                                    <div class="text-muted col-lg-12">
+                                        Created: <field name="shahtaj_legacy_invoice_created_count" class="oe_inline" readonly="1"/>
+                                        · Pending: <field name="shahtaj_legacy_invoice_pending_count" class="oe_inline" readonly="1"/>
+                                    </div>
+                                </div>
+                                <div class="row mt-2">
+                                    <label for="shahtaj_legacy_invoice_batch_size" class="col-lg-4 o_light_label"/>
+                                    <field name="shahtaj_legacy_invoice_batch_size" class="col-lg-2"/>
+                                    <div class="text-muted col-lg-6">Shops per Start click (1–500, recommend 100)</div>
+                                </div>
+                                <div class="mt-3" invisible="shahtaj_legacy_invoice_pending_count == 0">
+                                    <button name="action_shahtaj_run_legacy_invoice_batch"
+                                            type="object"
+                                            string="Start — Create Legacy Invoices (batch)"
+                                            class="btn-primary"
+                                            confirm="Create legacy balance invoices for the next batch of approved shops? This may take a moment."/>
+                                </div>
+                                <div class="mt-2 text-muted" invisible="shahtaj_legacy_invoice_pending_count &gt; 0">
+                                    No pending legacy invoices. Start is hidden.
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,940 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.WarehouseInventory" owl="1">
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+
+            <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-center rounded-top">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-0">Warehouse &amp; Inventory</h2>
+                    <small class="text-muted">View the shared product catalog and warehouse stock. Order stock with a Purchase Order; HQ owns product definitions.</small>
+                </div>
+                               <div>
+                <!-- NEW REFRESH BUTTON -->
+                    <button class="btn btn-outline-secondary fw-bold shadow-sm d-inline-flex align-items-center " t-on-click="refreshData" t-att-disabled="this.state.isLoading" title="Refresh Inventory Data">
+                        <i class="fa fa-refresh me-2" t-att-class="{'fa-spin': this.state.isLoading}"></i> Refresh
+                    </button>
+                    <button t-if="this.canManageProducts and this.hasFinancialAccess" class="btn btn-outline-danger ms-3 fw-bold shadow-sm d-inline-flex align-items-center" t-on-click="() => this.setSubTab('archive')" title="View Archived Items">
+                        <i class="fa fa-archive me-2"></i> View Archive
+                    </button>
+                </div>
+
+            </div>
+
+<!-- INVENTORY TAB -->
+            <t t-if="this.state.activeSubTab === 'inventory'">
+
+                <div class="p-4 bg-white border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <h2 class="fw-bold mb-0">Product Catalog</h2>
+                        <small class="text-muted">Order from the manufacturer catalog. Stock arrives through purchase orders.</small>
+                    </div>
+
+                    <t t-if="!this.state.showProductAddForm and !this.state.showProductDetails">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="input-group input-group-sm shadow-sm" style="width: 250px;">
+                                <span class="input-group-text bg-white text-muted border-end-0">
+                                    <i class="fa fa-search"></i>
+                                </span>
+                                <input t-att-value="this.state.filters.inventory.search" t-on-input="(ev) => this.onSearchInput(ev, 'inventory')" type="text" class="form-control border-start-0 ps-0" placeholder="Search product name..." />
+                            </div>
+                            <select class="form-select form-select-sm shadow-sm" style="width: 170px;" t-att-value="this.state.filters.inventory.sort" t-on-change="(ev) => this.onFilterField('inventory', 'sort', ev)" title="Reorder the list based on specific values">
+                                <option value="default">Default Sorting</option>
+                                <option t-if="this.showPrices" value="price_asc">Price: Low to High</option>
+                                <option t-if="this.showPrices" value="price_desc">Price: High to Low</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('inventory')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                                <i class="fa fa-times me-1"/> Clear filters
+                            </button>
+                            <button t-if="this.canManageProducts" class="btn btn-sm btn-dark fw-bold d-flex align-items-center text-white ms-2 shadow-sm text-nowrap" t-on-click="() => { this.resetForms(); this.state.showProductAddForm = true; }" title="Add a brand new product to your catalog">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus me-1">
+                                    <path d="M5 12h14"/>
+                                    <path d="M12 5v14"/>
+                                </svg>
+                                New Product
+                            </button>
+                        </div>
+                    </t>
+                </div>
+
+                <t t-if="this.state.showProductAddForm">
+                    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1050; padding: 1rem;">
+                        <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 650px; max-width: 95%; max-height: 90vh; overflow-y: auto;">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                <div>
+                                    <h5 class="fw-bold text-dark mb-0">Register New Product</h5>
+                                    <small class="text-muted">Register product details. Cost and pricing will be set via Purchase Orders and AVCO.</small>
+                                </div>
+                                <button class="btn btn-sm btn-close" t-on-click="() => this.state.showProductAddForm = false"></button>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Product Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control shadow-sm" t-model="this.state.productForm.name" placeholder="e.g. Cooking Oil 5L"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Primary Vendor / Supplier</label>
+                                    <select class="form-select shadow-sm" t-att-value="this.state.productForm.vendor_id" t-on-change="(ev) => this.onProductVendorChange(ev, 'new')">
+                                        <option value="">-- Choose Vendor (Optional) --</option>
+                                        <t t-foreach="this.state.allVendors" t-as="vendor" t-key="vendor.id">
+                                            <option t-att-value="this.filterOptionValue(vendor.id)"><t t-esc="vendor.name"/></option>
+                                        </t>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="small fw-bold">Selling Unit</label>
+                                    <select class="form-select shadow-sm" t-model="this.state.productForm.shahtaj_sale_uom" t-on-change="() => this.onSaleUomChange('new')">
+                                        <option value="piece">Piece</option>
+                                        <option value="litre">Litre</option>
+                                        <option value="kg">Kilogram (kg)</option>
+                                        <option value="ton">Ton</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4" t-if="this.state.productForm.shahtaj_sale_uom === 'litre' or this.state.productForm.shahtaj_sale_uom === 'piece'">
+                                    <label class="small fw-bold">Kg per Unit <span class="text-muted fw-normal">(Weight Goals)</span></label>
+                                    <input type="number" class="form-control shadow-sm" t-model="this.state.productForm.shahtaj_kg_per_unit" min="0.0001" step="0.0001"/>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end pb-2">
+                                    <div class="form-check form-switch" title="Turn this on to actively track inventory in warehouse">
+                                        <input class="form-check-input cursor-pointer" type="checkbox" id="trackInv" t-model="this.state.productForm.track_inventory"/>
+                                        <label class="form-check-label small fw-bold cursor-pointer ms-1" for="trackInv">Track Inventory</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Customer Taxes</label>
+                                    <select class="form-select shadow-sm" t-model="this.state.productForm.tax_id">
+                                        <option value="">-- Select a Tax (Optional) --</option>
+                                        <t t-foreach="this.state.saleTaxes" t-as="tax" t-key="tax.id">
+                                            <option t-att-value="tax.id"><t t-esc="tax.label"/></option>
+                                        </t>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Barcode (Optional)</label>
+                                    <input type="text" class="form-control shadow-sm" t-model="this.state.productForm.barcode" placeholder="e.g. 896400012345"/>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                                <button class="btn btn-outline-secondary me-2 fw-bold" t-on-click="() => this.state.showProductAddForm = false" t-att-disabled="this.state.isLoading">Cancel</button>
+                                <button class="btn btn-success fw-bold text-white px-4 d-flex align-items-center shadow-sm" t-on-click="saveProduct" t-att-disabled="this.state.isLoading">
+                                    <t t-if="this.state.isLoading">
+                                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                        Saving...
+                                    </t>
+                                    <t t-else="">Register Product</t>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+                <t t-if="this.state.createdProductPrompt">
+                    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1060; padding: 1rem;">
+                        <div class="bg-white p-4 rounded-4 shadow-lg text-center" style="width: 480px; max-width: 95%;">
+                            <div class="mb-3">
+                                <div class="d-inline-flex p-3 rounded-circle bg-success bg-opacity-10 text-success mb-2">
+                                    <i class="fa fa-check fa-2x"></i>
+                                </div>
+                                <h4 class="fw-bold text-dark mb-1">Product Registered!</h4>
+                                <p class="text-muted small mb-0">
+                                    <strong><t t-esc="this.state.createdProductPrompt.name"/></strong> is now registered. You can create a Purchase Order to purchase stock and establish initial cost price.
+                                </p>
+                            </div>
+                            <div class="d-flex flex-column gap-2 mt-4">
+                                <button class="btn btn-success fw-bold text-white shadow-sm py-2" t-on-click="createPoForCreatedProduct">
+                                    <i class="fa fa-shopping-basket me-2"></i> Create Purchase Order Now
+                                </button>
+                                <button class="btn btn-outline-secondary fw-bold py-2" t-on-click="() => this.state.createdProductPrompt = null">
+                                    Done / View in Product List
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+                <t t-if="this.state.showProductDetails">
+                    <div class="p-4 m-3 border rounded-3 bg-white shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="fw-bold mb-0">Edit Details: <t t-esc="this.state.currentProduct.name"/>
+                            </h5>
+                            <button class="btn btn-sm btn-close" t-on-click="() => this.state.showProductDetails = false" title="Close editor"></button>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="small fw-bold">Product Name</label>
+                                <input type="text" class="form-control" t-model="this.state.currentProduct.name"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold">Primary Vendor</label>
+                                <select class="form-select" t-att-value="this.state.currentProduct.vendor_id" t-on-change="(ev) => this.onProductVendorChange(ev, 'edit')">
+                                    <option value="">-- None / Select Vendor --</option>
+                                    <t t-foreach="this.state.allVendors" t-as="vendor" t-key="vendor.id">
+                                        <option t-att-value="this.filterOptionValue(vendor.id)"><t t-esc="vendor.name"/></option>
+                                    </t>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold d-block mb-2">Inventory Tracking</label>
+                                <div class="form-check form-switch pt-1" title="Turn this on to actively count physical units in your warehouse">
+                                    <input class="form-check-input cursor-pointer" type="checkbox" id="editTrackInv" t-model="this.state.currentProduct.is_storable"/>
+                                    <label class="form-check-label small fw-bold cursor-pointer ms-1" for="editTrackInv">Track Inventory</label>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="small fw-bold text-muted">Cost Price (Rs.)</label>
+                                <input type="text" class="form-control bg-light text-muted" t-att-value="'Rs. ' + ((this.state.currentProduct.standard_price || 0)).toLocaleString()" disabled="1" title="Weighted average cost auto-calculated from purchase orders"/>
+                                <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Auto-calculated from POs</small>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="small fw-bold text-success">Sales Price (Rs.)</label>
+                                <input type="number" class="form-control border-success" t-model="this.state.currentProduct.list_price" title="Selling price to customers and shops"/>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="small fw-bold">Selling Unit</label>
+                                <select class="form-select" t-model="this.state.currentProduct.shahtaj_sale_uom" t-on-change="() => this.onSaleUomChange('edit')">
+                                    <option value="piece">Piece</option>
+                                    <option value="litre">Litre</option>
+                                    <option value="kg">Kilogram (kg)</option>
+                                    <option value="ton">Ton</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3" t-if="this.state.currentProduct.shahtaj_sale_uom === 'litre' or this.state.currentProduct.shahtaj_sale_uom === 'piece'">
+                                <label class="small fw-bold">Kg per Unit <span class="text-muted fw-normal">(For Weight Goals)</span>
+                                </label>
+                                <input type="number" class="form-control" t-model="this.state.currentProduct.shahtaj_kg_per_unit" min="0.0001" step="0.0001"/>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="small fw-bold">Customer Taxes</label>
+                                <select class="form-select" t-model="this.state.currentProduct.tax_id">
+                                    <option value="">-- Select a Tax (Optional) --</option>
+                                    <t t-foreach="this.state.saleTaxes" t-as="tax" t-key="tax.id">
+                                        <option t-att-value="tax.id">
+                                            <t t-esc="tax.label"/>
+                                        </option>
+                                    </t>
+                                </select>
+                                <t t-if="this.state.saleTaxes.length === 0">
+                                    <small class="text-muted mt-1 d-block">No sale taxes configured.</small>
+                                </t>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold">Barcode (Optional)</label>
+                                <input type="text" class="form-control" t-model="this.state.currentProduct.barcode" placeholder="e.g. 896400012345"/>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 text-end">
+                            <button class="btn btn-primary fw-bold px-4 d-inline-flex align-items-center" t-on-click="updateProduct" t-att-disabled="this.state.isLoading">
+                                <t t-if="this.state.isLoading">
+                                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                    Saving...
+                                </t>
+                                <t t-else="">Save Changes</t>
+                            </button>
+                        </div>
+                    </div>
+                </t>
+
+               <t t-if="!this.state.showProductDetails and !this.state.showProductAddForm">
+                    <div class="position-relative">
+                        <t t-if="this.state.isLoadingList">
+                            <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </t>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 align-middle">
+                                <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                    <tr>
+                                        <th class="border-top-0 ps-4">Product Details</th>
+                                        <th t-if="this.showPrices" class="border-top-0 text-end" title="Cost price / sale price">Price Cost/Sale</th>
+                                        <th class="border-top-0 text-end">On-Hand Qty</th>
+                                        <th t-if="this.canManageProducts or this.canCreatePurchaseOrders" class="border-top-0 text-center pe-4">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-if="this.state.tableInventory.length === 0 and !this.state.isLoadingList">
+                                        <tr>
+                                            <td t-att-colspan="this.productListColspan" class="text-center py-5 text-muted fw-bold">
+                                                <i class="fa fa-cubes fs-1 mb-3 opacity-50"></i>
+                                                <p class="mb-0">No products match your search or catalog is empty.</p>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                    <t t-foreach="this.state.tableInventory" t-as="item" t-key="item.id">
+                                        <tr>
+                                            <td class="ps-4 d-flex align-items-center">
+                                                <div>
+                                                    <div class="text-dark fw-bold"><t t-esc="item.name"/></div>
+                                                    <small class="text-muted">Unit: <t t-esc="item.shahtaj_sale_uom || item.uom_name"/> <t t-if="item.shahtaj_vendor_name"> · Vendor: <span class="fw-bold text-dark"><t t-esc="item.shahtaj_vendor_name"/></span></t> · Tax: <t t-esc="item.tax_label"/></small>
+                                                </div>
+                                            </td>
+                                            <td t-if="this.showPrices" class="text-end" title="Cost / Sale">
+                                                <div class="fw-bold">
+                                                    <span class="text-muted">Rs. <t t-esc="(item.standard_price || 0).toLocaleString()"/></span>
+                                                    <span class="text-muted mx-1">/</span>
+                                                    <span class="text-success">Rs. <t t-esc="(item.list_price || 0).toLocaleString()"/></span>
+                                                </div>
+                                            </td>
+                                            <td class="text-end"><span class="h6 fw-bold text-dark mb-0"><t t-esc="item.qty_available"/></span> <span class="text-muted ms-1 small"><t t-esc="item.uom_name"/></span></td>
+                                            <td t-if="this.canManageProducts or this.canCreatePurchaseOrders" class="text-center pe-4 text-nowrap">
+                                                <button t-if="this.canCreatePurchaseOrders" class="btn btn-sm btn-success fw-bold text-white shadow-sm" t-on-click="() => this.createPoForCatalogProduct(item)" title="Create Purchase Order for this product">
+                                                    <i class="fa fa-cart-plus me-1"></i> Create PO
+                                                </button>
+                                                <button t-if="this.canManageProducts" class="btn btn-sm btn-light border fw-bold text-primary ms-2" t-on-click="() => this.viewProductDetails(item)">Edit</button>
+                                                <button t-if="this.canManageProducts" class="btn btn-sm btn-outline-danger ms-2 fw-bold" t-on-click="() => this.toggleArchive('product.template', item.id, false)">Archive</button>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                            <small class="text-muted fw-bold">
+                                Showing <t t-esc="this.state.pagination.inventory.total === 0 ? 0 : ((this.state.pagination.inventory.page - 1) * this.state.pagination.inventory.limit) + 1"/>
+                                to <t t-esc="Math.min(this.state.pagination.inventory.page * this.state.pagination.inventory.limit, this.state.pagination.inventory.total)"/>
+                                of <t t-esc="this.state.pagination.inventory.total"/>
+                            </small>
+                            <div class="btn-group shadow-sm">
+                                <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('inventory', -1)" t-att-disabled="this.state.pagination.inventory.page === 1">Prev</button>
+                                <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark"><t t-esc="this.state.pagination.inventory.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.inventory.total / this.state.pagination.inventory.limit))"/></button>
+                                <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('inventory', 1)" t-att-disabled="this.state.pagination.inventory.page &gt;= Math.ceil(this.state.pagination.inventory.total / this.state.pagination.inventory.limit)">Next</button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+        </t>
+<!-- Stock Mangement Tab -->
+        <t t-if="this.state.activeSubTab === 'management'">
+            <t t-if="this.state.showStockOccupation">
+                <div class="p-4 bg-white border-bottom">
+                    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                        <div>
+                            <button type="button" class="btn btn-sm btn-light border fw-bold px-3 shadow-sm mb-3" t-on-click="closeStockOccupation">
+                                <i class="fa fa-arrow-left me-1"/> Back to stock list
+                            </button>
+                            <h2 class="fw-bold mb-1 text-dark">
+                                Where is stock?
+                                <t t-if="this.state.occupation">
+                                    — <t t-esc="this.state.occupation.product_name"/>
+                                </t>
+                            </h2>
+                            <small class="text-muted">
+                                See which orders hold quantity, what sits in the warehouse, and what is on delivery vans.
+                            </small>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="input-group input-group-sm shadow-sm" style="width: 240px;">
+                                <span class="input-group-text bg-white text-muted border-end-0">
+                                    <i class="fa fa-search"/>
+                                </span>
+                                <input type="text"
+                                       class="form-control border-start-0 ps-0"
+                                       placeholder="Search order, shop, DM, job…"
+                                       t-att-value="this.state.occupationFilters.search"
+                                       t-on-input="onOccupationSearchInput"/>
+                            </div>
+                            <select class="form-select form-select-sm shadow-sm" style="width: 170px;"
+                                    t-att-value="this.state.occupationFilters.section"
+                                    t-on-change="onOccupationSectionChange">
+                                <option value="all">All sections</option>
+                                <option value="orders">Orders holding</option>
+                                <option value="carts">Open carts</option>
+                                <option value="warehouse">Warehouse</option>
+                                <option value="vans">Delivery vans</option>
+                                <option value="jobs">Delivery jobs</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="clearOccupationFilters">
+                                <i class="fa fa-times me-1"/> Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="position-relative bg-light">
+                    <t t-if="this.state.occupationLoading">
+                        <div class="d-flex justify-content-center align-items-center py-5">
+                            <div class="spinner-border text-primary" role="status"/>
+                        </div>
+                    </t>
+                    <t t-elif="this.state.occupation">
+                        <div class="p-4">
+                            <div class="row g-3 mb-4">
+                                <div class="col-6 col-md-3">
+                                    <div class="bg-white border rounded-3 p-3 h-100 shadow-sm">
+                                        <div class="text-muted text-uppercase small fw-bold">On hand</div>
+                                        <div class="fs-4 fw-bold text-dark">
+                                            <t t-esc="this.formatStockQty(this.state.occupation.summary.on_hand)"/>
+                                            <small class="text-muted ms-1"><t t-esc="this.state.occupation.uom"/></small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="bg-white border rounded-3 p-3 h-100 shadow-sm">
+                                        <div class="text-muted text-uppercase small fw-bold">Available to book</div>
+                                        <div class="fs-4 fw-bold text-primary">
+                                            <t t-esc="this.formatStockQty(this.state.occupation.summary.available_to_book)"/>
+                                            <small class="text-muted ms-1"><t t-esc="this.state.occupation.uom"/></small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="bg-white border rounded-3 p-3 h-100 shadow-sm">
+                                        <div class="text-muted text-uppercase small fw-bold">Held by orders / carts</div>
+                                        <div class="fs-4 fw-bold text-warning">
+                                            <t t-esc="this.formatStockQty(this.state.occupation.summary.soft_held)"/>
+                                            <small class="text-muted ms-1"><t t-esc="this.state.occupation.uom"/></small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="bg-white border rounded-3 p-3 h-100 shadow-sm">
+                                        <div class="text-muted text-uppercase small fw-bold">On vans (physical)</div>
+                                        <div class="fs-4 fw-bold text-info">
+                                            <t t-esc="this.formatStockQty(this.state.occupation.summary.van_on_hand)"/>
+                                            <small class="text-muted ms-1"><t t-esc="this.state.occupation.uom"/></small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-light border small text-muted mb-4">
+                                <strong>How to read this:</strong>
+                                All quantities are in <t t-esc="this.occupationUomLabel"/>.
+                                Available to book = on hand minus orders/carts still waiting delivery.
+                                Warehouse free = not reserved. Van free/extra = on van but not needed for open jobs.
+                                <t t-if="this.canOpenOccupationOrder || this.canOpenOccupationJob">
+                                    Use the Open buttons to jump into the portal section you can access.
+                                </t>
+                                Row clicks do nothing.
+                            </div>
+
+                            <t t-if="this.showOccupationOrders()">
+                                <div class="bg-white border rounded-3 shadow-sm mb-4 overflow-hidden">
+                                    <div class="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                        <h6 class="mb-0 fw-bold text-dark">Orders holding this product</h6>
+                                        <span class="badge bg-secondary"><t t-esc="this.filteredOccupationOrders.length"/></span>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0 align-middle">
+                                            <thead class="small text-muted text-uppercase">
+                                                <tr>
+                                                    <th class="ps-3 border-0">Order</th>
+                                                    <th class="border-0">Shop / Customer</th>
+                                                    <th class="border-0 text-end">Held</th>
+                                                    <th class="border-0 text-end">Ordered</th>
+                                                    <th class="border-0 text-end">Delivered</th>
+                                                    <th t-if="this.canOpenOccupationOrder" class="border-0 text-end pe-3">Open</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-if="this.filteredOccupationOrders.length === 0">
+                                                    <tr>
+                                                        <td t-att-colspan="this.canOpenOccupationOrder ? 6 : 5" class="text-center text-muted py-4">
+                                                            No matching orders holding stock.
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                                <t t-foreach="this.filteredOccupationOrders" t-as="row" t-key="row.order_id">
+                                                    <tr>
+                                                        <td class="ps-3">
+                                                            <div class="fw-bold text-dark"><t t-esc="row.order_name"/></div>
+                                                            <small class="text-muted">
+                                                                <t t-esc="row.date_order || ''"/>
+                                                                <t t-if="row.is_walk_in"> · Walk-in</t>
+                                                            </small>
+                                                        </td>
+                                                        <td><t t-esc="row.shop"/></td>
+                                                        <td class="text-end fw-bold text-warning"><t t-esc="this.formatStockQty(row.qty_held)"/></td>
+                                                        <td class="text-end"><t t-esc="this.formatStockQty(row.qty_ordered)"/></td>
+                                                        <td class="text-end"><t t-esc="this.formatStockQty(row.qty_delivered)"/></td>
+                                                        <td t-if="this.canOpenOccupationOrder" class="text-end pe-3">
+                                                            <button type="button"
+                                                                    class="btn btn-sm btn-outline-primary fw-bold"
+                                                                    t-att-disabled="this.state.occupationOpening"
+                                                                    t-on-click.stop="() => this.openOccupationOrderInPortal(row.order_id)"
+                                                                    title="Open in Live Orders">
+                                                                Open order
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-if="this.showOccupationCarts()">
+                                <div class="bg-white border rounded-3 shadow-sm mb-4 overflow-hidden">
+                                    <div class="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                        <h6 class="mb-0 fw-bold text-dark">Open visit carts (not ordered yet)</h6>
+                                        <span class="badge bg-secondary"><t t-esc="this.filteredOccupationCarts.length"/></span>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0 align-middle">
+                                            <thead class="small text-muted text-uppercase">
+                                                <tr>
+                                                    <th class="ps-3 border-0">Booker</th>
+                                                    <th class="border-0">Shop</th>
+                                                    <th class="border-0 text-end pe-3">Held in cart</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-if="this.filteredOccupationCarts.length === 0">
+                                                    <tr><td colspan="3" class="text-center text-muted py-4">No open carts holding this product.</td></tr>
+                                                </t>
+                                                <t t-foreach="this.filteredOccupationCarts" t-as="row" t-key="row.visit_id">
+                                                    <tr>
+                                                        <td class="ps-3 fw-bold"><t t-esc="row.booker || '—'"/></td>
+                                                        <td><t t-esc="row.shop || '—'"/></td>
+                                                        <td class="text-end pe-3 fw-bold"><t t-esc="this.formatStockQty(row.qty_held)"/></td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-if="this.showOccupationWarehouse()">
+                                <div class="bg-white border rounded-3 shadow-sm mb-4 overflow-hidden">
+                                    <div class="px-3 py-2 border-bottom bg-light">
+                                        <h6 class="mb-0 fw-bold text-dark">Warehouse</h6>
+                                    </div>
+                                    <div class="p-3">
+                                        <div class="row g-3">
+                                            <div class="col-md-4">
+                                                <div class="small text-muted fw-bold text-uppercase">On hand in WH</div>
+                                                <div class="fs-5 fw-bold">
+                                                    <t t-esc="this.formatStockQty(this.state.occupation.warehouse.on_hand)"/>
+                                                    <small class="text-muted ms-1"><t t-esc="this.occupationUom"/></small>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="small text-muted fw-bold text-uppercase">Free in WH</div>
+                                                <div class="fs-5 fw-bold text-success">
+                                                    <t t-esc="this.formatStockQty(this.state.occupation.warehouse.free)"/>
+                                                    <small class="text-muted ms-1"><t t-esc="this.occupationUom"/></small>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="small text-muted fw-bold text-uppercase">Reserved in WH</div>
+                                                <div class="fs-5 fw-bold text-warning">
+                                                    <t t-esc="this.formatStockQty(this.state.occupation.warehouse.reserved)"/>
+                                                    <small class="text-muted ms-1"><t t-esc="this.occupationUom"/></small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted d-block mt-2">
+                                            <t t-esc="this.state.occupation.warehouse.location || this.state.occupation.warehouse.name || 'Warehouse'"/>
+                                        </small>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-if="this.showOccupationVans()">
+                                <div class="bg-white border rounded-3 shadow-sm mb-4 overflow-hidden">
+                                    <div class="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                        <h6 class="mb-0 fw-bold text-dark">Delivery vans</h6>
+                                        <span class="badge bg-secondary"><t t-esc="this.filteredOccupationVans.length"/></span>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0 align-middle">
+                                            <thead class="small text-muted text-uppercase">
+                                                <tr>
+                                                    <th class="ps-3 border-0">Delivery man</th>
+                                                    <th class="border-0 text-end">On van</th>
+                                                    <th class="border-0 text-end">For open jobs</th>
+                                                    <th class="border-0 text-end pe-3">Free / extra</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-if="this.filteredOccupationVans.length === 0">
+                                                    <tr><td colspan="4" class="text-center text-muted py-4">No van stock for this product.</td></tr>
+                                                </t>
+                                                <t t-foreach="this.filteredOccupationVans" t-as="row" t-key="row_index">
+                                                    <tr>
+                                                        <td class="ps-3">
+                                                            <div class="fw-bold"><t t-esc="row.dm_name"/></div>
+                                                            <small class="text-muted"><t t-esc="row.van_location"/></small>
+                                                        </td>
+                                                        <td class="text-end fw-bold"><t t-esc="this.formatStockQty(row.qty_on_van)"/></td>
+                                                        <td class="text-end"><t t-esc="this.formatStockQty(row.qty_for_jobs)"/></td>
+                                                        <td class="text-end pe-3 fw-bold text-success"><t t-esc="this.formatStockQty(row.qty_free_extra)"/></td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-if="this.showOccupationJobs()">
+                                <div class="bg-white border rounded-3 shadow-sm mb-2 overflow-hidden">
+                                    <div class="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                        <h6 class="mb-0 fw-bold text-dark">Open delivery jobs</h6>
+                                        <span class="badge bg-secondary"><t t-esc="this.filteredOccupationJobs.length"/></span>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0 align-middle">
+                                            <thead class="small text-muted text-uppercase">
+                                                <tr>
+                                                    <th class="ps-3 border-0">Job</th>
+                                                    <th class="border-0">Order / Shop</th>
+                                                    <th class="border-0">DM</th>
+                                                    <th class="border-0">Status</th>
+                                                    <th class="border-0 text-end">Picked</th>
+                                                    <th class="border-0 text-end">Still on van</th>
+                                                    <th t-if="this.canOpenOccupationJob" class="border-0 text-end pe-3">Open</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-if="this.filteredOccupationJobs.length === 0">
+                                                    <tr>
+                                                        <td t-att-colspan="this.canOpenOccupationJob ? 7 : 6" class="text-center text-muted py-4">
+                                                            No open delivery jobs for this product.
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                                <t t-foreach="this.filteredOccupationJobs" t-as="row" t-key="row.job_id">
+                                                    <tr>
+                                                        <td class="ps-3">
+                                                            <div class="fw-bold text-dark">
+                                                                <t t-esc="this.occupationJobLabel(row)"/>
+                                                            </div>
+                                                            <small class="text-muted"><t t-esc="row.scheduled_date || ''"/></small>
+                                                        </td>
+                                                        <td>
+                                                            <div class="fw-bold"><t t-esc="row.order_name || '—'"/></div>
+                                                            <small class="text-muted"><t t-esc="row.shop"/></small>
+                                                        </td>
+                                                        <td><t t-esc="row.dm_name || '—'"/></td>
+                                                        <td>
+                                                            <span class="badge bg-light text-dark border">
+                                                                <t t-esc="this.occupationJobStateLabel(row.state)"/>
+                                                            </span>
+                                                        </td>
+                                                        <td class="text-end"><t t-esc="this.formatStockQty(row.qty_picked)"/></td>
+                                                        <td class="text-end fw-bold"><t t-esc="this.formatStockQty(row.qty_on_van_paper)"/></td>
+                                                        <td t-if="this.canOpenOccupationJob" class="text-end pe-3">
+                                                            <button type="button"
+                                                                    class="btn btn-sm btn-outline-primary fw-bold"
+                                                                    t-att-disabled="this.state.occupationOpening"
+                                                                    t-on-click.stop="() => this.openOccupationJobInPortal(row.job_id)"
+                                                                    title="Open in Delivery Jobs">
+                                                                Open job
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </t>
+                </div>
+            </t>
+
+            <t t-else="">
+            <div class="p-4 bg-white border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <h2 class="fw-bold mb-0 text-dark">Stock Management Overview</h2>
+                    <small class="text-muted">Monitor available quantities. Use Occupation to see where stock is held.</small>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <div class="input-group input-group-sm shadow-sm" style="width: 250px;">
+                        <span class="input-group-text bg-white text-muted border-end-0">
+                            <i class="fa fa-search"></i>
+                        </span>
+                        <input t-att-value="this.state.filters.management.search" t-on-input="(ev) => this.onSearchInput(ev, 'management')" type="text" class="form-control border-start-0 ps-0" placeholder="Search product name..." />
+                    </div>
+                    <select class="form-select form-select-sm shadow-sm" style="width: 140px;" t-att-value="this.state.filters.management.status" t-on-change="(ev) => this.onFilterField('management', 'status', ev)" title="Filter to see only available or depleted items">
+                        <option value="all">All Stock Levels</option>
+                        <option value="in_stock">In Stock (&gt; 0)</option>
+                        <option value="out_of_stock">Out of Stock (0)</option>
+                    </select>
+                    <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('management')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                        <i class="fa fa-times me-1"/> Clear filters
+                    </button>
+                </div>
+            </div>
+<div class="position-relative">
+                <t t-if="this.state.isLoadingList">
+                    <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                        <div class="spinner-border text-primary" role="status"></div>
+                    </div>
+                </t>
+            <div class="table-responsive p-0 bg-white">
+                <table class="table align-middle mb-0">
+                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                        <tr>
+                            <th class="border-top-0 ps-4 py-3">Product Name</th>
+                            <th class="border-top-0 py-3 text-end" title="Total physical units located in the warehouse">On-Hand Qty</th>
+                            <th class="border-top-0 py-3 text-end" title="Units bookers can still sell: On-Hand minus open visit carts and undelivered confirmed sales orders">Available to Book</th>
+                            <th t-if="this.showPrices" class="border-top-0 py-3 text-end" title="Cost price / sale price">Price Cost/Sale</th>
+                            <th class="border-top-0 py-3 text-end pe-4">Occupation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-if="this.state.tableStock.length === 0 and !this.state.isLoadingList">
+                                <tr>
+                                    <td t-att-colspan="this.showPrices ? 5 : 4" class="text-center py-5 text-muted fw-bold">No stock matches your search or filter criteria.</td>
+                                </tr>
+                            </t>
+                        <t t-foreach="this.state.tableStock" t-as="item" t-key="item.id">
+                            <tr>
+                                <td class="ps-4 fw-bold text-dark">
+                                    <t t-esc="item.name"/>
+                                    <t t-if="item.qty_available &lt;= 0">
+                                        <span class="badge bg-danger text-white ms-2" style="font-size: 0.65rem;">Out of Stock</span>
+                                    </t>
+                                </td>
+                                <td class="text-end fw-bold">
+                                    <span t-attf-class="#{item.qty_available &lt;= 0 ? 'text-danger' : 'text-dark'}">
+                                        <t t-esc="this.formatStockQty(item.qty_available)"/>
+                                    </span>
+                                    <span class="text-muted small ms-1">
+                                        <t t-esc="item.uom_name"/>
+                                    </span>
+                                </td>
+                                <td class="text-end text-primary fw-bold">
+                                    <t t-esc="this.formatStockQty(item.shahtaj_qty_bookable)"/>
+                                    <span class="text-muted small ms-1">
+                                        <t t-esc="item.uom_name"/>
+                                    </span>
+                                </td>
+                                <td t-if="this.showPrices" class="text-end fw-bold" title="Cost / Sale">
+                                    <span class="text-muted">Rs. <t t-esc="(item.standard_price || 0).toLocaleString()"/></span>
+                                    <span class="text-muted mx-1">/</span>
+                                    <span class="text-success">Rs. <t t-esc="(item.list_price || 0).toLocaleString()"/></span>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary fw-bold"
+                                            t-on-click="() => this.openStockOccupation(item)"
+                                            title="See where this stock is held">
+                                        Occupation
+                                    </button>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                    <small class="text-muted fw-bold">
+                        Showing <t t-esc="this.state.pagination.management.total === 0 ? 0 : ((this.state.pagination.management.page - 1) * this.state.pagination.management.limit) + 1"/>
+                        to <t t-esc="Math.min(this.state.pagination.management.page * this.state.pagination.management.limit, this.state.pagination.management.total)"/>
+                        of <t t-esc="this.state.pagination.management.total"/>
+                    </small>
+                    <div class="btn-group shadow-sm">
+                        <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('management', -1)" t-att-disabled="this.state.pagination.management.page === 1">Prev</button>
+                        <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark"><t t-esc="this.state.pagination.management.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.management.total / this.state.pagination.management.limit))"/></button>
+                        <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('management', 1)" t-att-disabled="this.state.pagination.management.page &gt;= Math.ceil(this.state.pagination.management.total / this.state.pagination.management.limit)">Next</button>
+                    </div>
+                </div>
+            </div>
+            </t>
+        </t>
+<!-- Sales Taxes Tab -->
+        <t t-if="this.state.activeSubTab === 'taxes'">
+            <div class="p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="fw-bold mb-0">Sales Taxes Configuration</h2>
+                    <small class="text-muted">Define taxes to apply to your products on customer invoices.</small>
+                </div>
+                <button t-if="!this.state.showTaxForm" class="btn btn-sm btn-dark fw-bold d-flex align-items-center shadow-sm text-white" t-on-click="() => this.openTaxForm()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus me-1">
+                        <path d="M5 12h14"/>
+                        <path d="M12 5v14"/>
+                    </svg>
+                        New Tax
+                </button>
+            </div>
+
+            <t t-if="this.state.showTaxForm">
+                <div class="p-4 bg-light border-bottom rounded-3 m-3">
+                    <h6 class="fw-bold text-dark mb-3">
+                        <t t-esc="this.state.editingTaxId ? 'Edit Sales Tax' : 'Create New Sales Tax'"/>
+                    </h6>
+
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-5">
+                            <label class="small fw-bold">Tax Name</label>
+                            <input type="text" class="form-control" t-model="this.state.taxForm.name" placeholder="e.g. GST 17%"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold">Tax Rate (%)</label>
+                            <input type="number" step="0.01" class="form-control" t-model="this.state.taxForm.amount" placeholder="17.00"/>
+                        </div>
+                        <div class="col-md-2 pb-2">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input cursor-pointer" type="checkbox" id="taxActive" t-model="this.state.taxForm.active"/>
+                                <label class="form-check-label small fw-bold cursor-pointer" for="taxActive">Active</label>
+                            </div>
+                        </div>
+                        <div class="col-md-2 d-flex pb-1">
+                            <button class="btn btn-outline-secondary w-50 me-2 fw-bold" t-on-click="cancelTaxForm">Cancel</button>
+                            <button class="btn btn-success w-50 fw-bold text-white shadow-sm" t-on-click="saveTax">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </t>
+
+                        <t t-else="">
+                <div class="d-flex justify-content-between align-items-center p-3 bg-light border-bottom border-top">
+                    <div class="input-group input-group-sm shadow-sm" style="width: 250px;">
+                        <span class="input-group-text bg-white text-muted border-end-0">
+                            <i class="fa fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0 ps-0" placeholder="Search tax name..." 
+                               t-att-value="this.state.filters.taxes.search" 
+                               t-on-input="(ev) => this.onSearchInput(ev, 'taxes')"/>
+                    </div>
+                    <button class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.clearFilters('taxes')" t-att-disabled="this.state.isLoadingList" title="Clear all filters on this list">
+                        <i class="fa fa-times me-1"/> Clear filters
+                    </button>
+                </div>
+
+                <div class="position-relative">
+                    <t t-if="this.state.isLoadingList">
+                        <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 10; opacity: 0.7;">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </t>
+
+                    <div class="table-responsive bg-white">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                <tr>
+                                    <th class="border-top-0 ps-4 py-3">Tax Name</th>
+                                    <th class="border-top-0 py-3 text-center">Rate (%)</th>
+                                    <th class="border-top-0 py-3 text-center">Status</th>
+                                    <th class="border-top-0 py-3 text-end pe-4">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-if="this.state.tableTaxes.length === 0 and !this.state.isLoadingList">
+                                    <tr>
+                                        <td colspan="4" class="text-center py-5 text-muted">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-percent mb-2 opacity-50">
+                                                <line x1="19" x2="5" y1="5" y2="19"/>
+                                                <circle cx="6.5" cy="6.5" r="2.5"/>
+                                                <circle cx="17.5" cy="17.5" r="2.5"/>
+                                            </svg>
+                                            <p class="mb-0">No sales taxes found. Click 'New Tax' to create one.</p>
+                                        </td>
+                                    </tr>
+                                </t>
+                                <!-- FIXED: Changed from this.activeTaxes to this.state.tableTaxes -->
+                                <t t-foreach="this.state.tableTaxes" t-as="tax" t-key="tax.id">
+                                    <tr>
+                                        <td class="ps-4 fw-bold text-dark">
+                                            <t t-esc="tax.name"/>
+                                        </td>
+                                        <td class="text-center fw-bold text-primary">
+                                            <t t-esc="tax.amount"/>%
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-success text-white px-2 py-1 shadow-sm">Active</span>
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            <button class="btn btn-sm btn-outline-primary fw-bold me-2" t-on-click="() => this.openTaxForm(tax)" title="Edit this tax">Edit</button>
+                                            <button class="btn btn-sm btn-outline-danger fw-bold" t-on-click="() => this.toggleArchive('account.tax', tax.id, false)">Archive</button>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- UNIVERSAL PAGINATION FOOTER -->
+                    <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                        <small class="text-muted fw-bold">
+                            Showing <t t-esc="this.state.pagination.taxes.total === 0 ? 0 : ((this.state.pagination.taxes.page - 1) * this.state.pagination.taxes.limit) + 1"/>
+                            to <t t-esc="Math.min(this.state.pagination.taxes.page * this.state.pagination.taxes.limit, this.state.pagination.taxes.total)"/>
+                            of <t t-esc="this.state.pagination.taxes.total"/>
+                        </small>
+                        <div class="btn-group shadow-sm">
+                            <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('taxes', -1)" t-att-disabled="this.state.pagination.taxes.page === 1">Prev</button>
+                            <button class="btn btn-sm btn-light border px-3 fw-bold disabled text-dark">
+                                <t t-esc="this.state.pagination.taxes.page"/> / <t t-esc="Math.max(1, Math.ceil(this.state.pagination.taxes.total / this.state.pagination.taxes.limit))"/>
+                            </button>
+                            <button class="btn btn-sm btn-white border fw-bold" t-on-click="() => this.changePage('taxes', 1)" t-att-disabled="this.state.pagination.taxes.page &gt;= Math.ceil(this.state.pagination.taxes.total / this.state.pagination.taxes.limit)">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </t>
+
+        </t>
+                <t t-if="this.state.activeSubTab === 'archive'">
+            <div class="p-4 bg-white border-bottom">
+                               <button class="btn btn-sm btn-light border shadow-sm fw-bold text-dark px-3 mb-4 d-flex align-items-center" t-on-click="() => this.setSubTab(this.state.previousSubTab || 'inventory')" title="Return to Previous Tab">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left me-2">
+                        <path d="m12 19-7-7 7-7"/>
+                        <path d="M19 12H5"/>
+                    </svg>
+                    Back
+                </button>
+
+                <div>
+                    <h2 class="fw-bold text-danger mb-0">Archived Records</h2>
+                    <small class="text-muted">Restore soft-deleted products and tax configurations.</small>
+                </div>
+            </div>
+
+            <div class="p-4 bg-light">
+                <h5 class="fw-bold mb-3">Archived Products</h5>
+                <ul class="list-group mb-4 shadow-sm">
+                    <t t-if="this.archivedProducts.length === 0">
+                        <li class="list-group-item text-muted">No archived products.</li>
+                    </t>
+                    <t t-foreach="this.archivedProducts" t-as="product" t-key="product.id">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span><strong><t t-esc="product.name"/></strong> (Unit: <t t-esc="product.shahtaj_sale_uom || product.uom_name"/>)</span>
+                            <button class="btn btn-sm btn-success fw-bold shadow-sm" t-on-click="() => this.toggleArchive('product.template', product.id, true)">Restore</button>
+                        </li>
+                    </t>
+                </ul>
+
+                <h5 class="fw-bold mb-3">Archived Taxes</h5>
+                <ul class="list-group shadow-sm">
+                    <t t-if="this.archivedTaxes.length === 0">
+                        <li class="list-group-item text-muted">No archived taxes.</li>
+                    </t>
+                    <t t-foreach="this.archivedTaxes" t-as="tax" t-key="tax.id">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span><strong><t t-esc="tax.name"/></strong> (<t t-esc="tax.amount"/>%)</span>
+                            <button class="btn btn-sm btn-success fw-bold shadow-sm" t-on-click="() => this.toggleArchive('account.tax', tax.id, true)">Restore</button>
+                        </li>
+                    </t>
+                </ul>
+            </div>
+        </t>
+
+        <!-- Mount the Custom Confirm Modal -->
+        <t t-if="this.state.confirmModal.isOpen">
+            <ConfirmModal 
+                title="this.state.confirmModal.title" 
+                message="this.state.confirmModal.message" 
+                onConfirm="this.state.confirmModal.onConfirm" 
+                onCancel="() => this.closeConfirm()" 
+            />
+        </t>
+
+
+    </div>
+</t>
+</templates>

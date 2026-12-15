@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_shahtaj_delete_distributor_wizard_form" model="ir.ui.view">
+        <field name="name">shahtaj.delete.distributor.wizard.form</field>
+        <field name="model">shahtaj.delete.distributor.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Archive / Delete Distributor">
+                <group>
+                    <field name="company_id"/>
+                    <field name="company_name" invisible="1"/>
+                    <field name="mode" widget="radio"/>
+                </group>
+                <group string="Impact">
+                    <field name="user_count"/>
+                    <field name="zone_count"/>
+                    <field name="shop_count"/>
+                    <field name="posted_move_count"/>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not warning_message">
+                    <field name="warning_message" nolabel="1"/>
+                </div>
+                <div class="alert alert-info" role="alert" invisible="mode != 'archive'">
+                    <strong>Recommended.</strong> Archive deactivates all Dist staff
+                    (they cannot log in) and marks the company inactive. Data is kept
+                    for audit. You can permanently delete later from this list
+                    (archived companies stay visible here).
+                </div>
+                <div class="alert alert-danger" role="alert" invisible="mode != 'delete'">
+                    <strong>Advanced.</strong> Permanent delete removes the Dist company,
+                    Dist staff users, zones/shops, stock, and draft accounting.
+                    Posted journal entries block delete — use Archive instead.
+                    Prefer Archive for day-to-day offboarding.
+                </div>
+                <footer>
+                    <button name="action_confirm" type="object"
+                            string="Confirm Archive" class="btn-primary"
+                            invisible="mode != 'archive'"/>
+                    <button name="action_confirm" type="object"
+                            string="Permanently Delete"
+                            class="btn-danger"
+                            invisible="mode != 'delete'"
+                            confirm="This permanently deletes the distributor company and related data. Prefer Archive if unsure. Continue?"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_delete_distributor_wizard" model="ir.actions.act_window">
+        <field name="name">Archive / Delete Distributor</field>
+        <field name="res_model">shahtaj.delete.distributor.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context" eval="{'default_mode': 'archive'}"/>
+    </record>
+
+</odoo>
