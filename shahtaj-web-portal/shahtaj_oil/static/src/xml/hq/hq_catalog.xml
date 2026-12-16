@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.HqCatalog" owl="1">
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+            <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-0">Shared Product Catalog</h2>
+                    <small class="text-muted">HQ owns product definitions. Distributors order stock with Purchase Orders.</small>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button class="btn btn-outline-secondary fw-bold shadow-sm" t-on-click="refresh" t-att-disabled="this.state.isLoading">
+                        <i class="fa fa-refresh me-1" t-att-class="{'fa-spin': this.state.isLoading}"/> Refresh
+                    </button>
+                    <button t-if="this.canManage" class="btn btn-outline-danger fw-bold shadow-sm" t-on-click="toggleShowArchived">
+                        <t t-if="this.state.showArchived">Hide Archived</t>
+                        <t t-else="">Show Archived</t>
+                    </button>
+                    <button t-if="this.canManage" class="btn btn-dark fw-bold shadow-sm" t-on-click="openCreate" t-att-disabled="this.state.isLoading">
+                        <i class="fa fa-plus me-1"/> Add Product
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-3 border-bottom d-flex align-items-center gap-2">
+                <div class="input-group input-group-sm shadow-sm" style="max-width: 320px;">
+                    <span class="input-group-text bg-white text-muted border-end-0"><i class="fa fa-search"/></span>
+                    <input type="text" class="form-control border-start-0" placeholder="Search product or vendor…"
+                           t-att-value="this.state.search"
+                           t-on-input="(ev) => this.state.search = ev.target.value"/>
+                </div>
+                <small class="text-muted fw-bold"><t t-esc="this.filteredRows.length"/> products</small>
+            </div>
+
+            <div class="table-responsive position-relative">
+                <t t-if="this.state.isLoading">
+                    <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 5; opacity: 0.7;">
+                        <div class="spinner-border text-primary" role="status"/>
+                    </div>
+                </t>
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                        <tr>
+                            <th class="ps-4">Product</th>
+                            <th>Unit</th>
+                            <th class="text-end">Cost</th>
+                            <th class="text-end">Sale Price</th>
+                            <th>Vendor</th>
+                            <th class="text-end">On Hand*</th>
+                            <th t-if="this.canManage" class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-if="!this.filteredRows.length">
+                            <tr>
+                                <td t-att-colspan="this.canManage ? 7 : 6" class="text-center py-5 text-muted fw-bold">
+                                    Catalog is empty. Add the first shared product.
+                                </td>
+                            </tr>
+                        </t>
+                        <t t-foreach="this.filteredRows" t-as="row" t-key="row.id">
+                            <tr t-att-class="{'table-secondary': !row.active}">
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark"><t t-esc="row.name"/></div>
+                                    <small t-if="!row.active" class="text-danger">Archived</small>
+                                </td>
+                                <td><t t-esc="row.shahtaj_sale_uom || '—'"/></td>
+                                <td class="text-end text-muted">Rs. <t t-esc="(row.standard_price || 0).toLocaleString()"/></td>
+                                <td class="text-end text-success fw-bold">Rs. <t t-esc="(row.list_price || 0).toLocaleString()"/></td>
+                                <td><t t-esc="this.vendorLabel(row)"/></td>
+                                <td class="text-end"><t t-esc="row.qty_available || 0"/></td>
+                                <td t-if="this.canManage" class="text-end pe-4 text-nowrap">
+                                    <button class="btn btn-sm btn-light border fw-bold text-primary me-1"
+                                            t-on-click="() => this.openEdit(row)">Edit</button>
+                                    <button t-if="row.active" class="btn btn-sm btn-outline-danger fw-bold"
+                                            t-on-click="() => this.askArchive(row, false)">Archive</button>
+                                    <button t-else="" class="btn btn-sm btn-outline-success fw-bold"
+                                            t-on-click="() => this.askArchive(row, true)">Restore</button>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-3 border-top small text-muted">
+                * On-hand is for the current company context. Shared catalog products are visible to all Dist.
+            </div>
+        </div>
+
+        <t t-if="this.state.showForm">
+            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center"
+                 style="background-color: rgba(0,0,0,0.55); z-index: 1050; padding: 1rem;">
+                <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 640px; max-width: 96%; max-height: 92vh; overflow-y: auto;">
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-0">
+                                <t t-if="this.state.editingId">Edit Product</t>
+                                <t t-else="">Add Product</t>
+                            </h5>
+                            <small class="text-muted">Shared across every distributor company.</small>
+                        </div>
+                        <button class="btn btn-sm btn-close" t-on-click="closeForm"/>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="small fw-bold">Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.name"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold">Barcode</label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.barcode"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold">Selling Unit</label>
+                            <select class="form-select shadow-sm" t-model="this.state.form.shahtaj_sale_uom" t-on-change="onSaleUomChange">
+                                <option value="piece">Piece</option>
+                                <option value="litre">Litre</option>
+                                <option value="kg">Kilogram (kg)</option>
+                                <option value="ton">Ton</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4" t-if="this.state.form.shahtaj_sale_uom === 'litre' or this.state.form.shahtaj_sale_uom === 'piece'">
+                            <label class="small fw-bold">Kg per Unit</label>
+                            <input type="number" class="form-control shadow-sm" t-model="this.state.form.shahtaj_kg_per_unit" min="0.0001" step="0.0001"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold">Sale Price</label>
+                            <input type="number" class="form-control shadow-sm" t-model="this.state.form.list_price" min="0" step="0.01"/>
+                        </div>
+                        <div class="col-md-4" t-if="!this.state.editingId">
+                            <label class="small fw-bold">Opening Cost</label>
+                            <input type="number" class="form-control shadow-sm" t-model="this.state.form.standard_price" min="0" step="0.01"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Primary Vendor</label>
+                            <input type="text" class="form-control bg-light shadow-sm" readonly="1"
+                                   t-att-value="this.hqVendorLabel"/>
+                            <small class="text-muted">Fixed to HQ company (singular manufacturer).</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Customer Tax</label>
+                            <select class="form-select shadow-sm" t-model="this.state.form.tax_id">
+                                <option value="">No tax</option>
+                                <t t-foreach="this.state.taxes" t-as="tax" t-key="tax.id">
+                                    <option t-att-value="tax.id"><t t-esc="tax.name"/></option>
+                                </t>
+                            </select>
+                        </div>
+                        <div class="col-12" t-if="!this.state.editingId">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="hqTrackInv" t-model="this.state.form.track_inventory"/>
+                                <label class="form-check-label fw-bold" for="hqTrackInv">Track inventory</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <button class="btn btn-light border fw-bold" t-on-click="closeForm">Cancel</button>
+                        <button class="btn btn-dark fw-bold" t-on-click="submitForm" t-att-disabled="this.state.isLoading">
+                            <t t-if="this.state.editingId">Save Changes</t>
+                            <t t-else="">Add Product</t>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </t>
+
+        <t t-if="this.state.confirmModal.isOpen">
+            <ConfirmModal
+                title="this.state.confirmModal.title"
+                message="this.state.confirmModal.message"
+                onConfirm="this.state.confirmModal.onConfirm"
+                onCancel="() => this.closeConfirm()"/>
+        </t>
+    </t>
+</templates>

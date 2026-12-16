@@ -107,7 +107,7 @@
         <field name="sequence">5</field>
         <field name="privilege_id" ref="res_groups_privilege_shahtaj"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('base.group_multi_company')), (4, ref('product.group_product_manager')), (4, ref('stock.group_stock_user')), (4, ref('group_shahtaj_native_manufacturer_ui'))]"/>
-        <field name="comment">Manufacturer / HQ: create distributor companies, own shared product catalog (create/edit/archive). Products menus via manufacturer group; no Shahtaj Inventory / Add Stock UI. stock.user keeps Product List qty working.</field>
+        <field name="comment">Manufacturer / HQ role — NOT Settings Administrator. Create Dist companies, own shared catalog. Does not imply Administration / Settings (base.group_system). stock.user keeps Product List qty working.</field>
     </record>
 
     <record id="group_shahtaj_distributor" model="res.groups">
@@ -225,10 +225,10 @@
         <field name="comment">Technical: Warehouse native menus — Overview, Delivery Men, Dispatch Orders, Delivery Jobs, Overdue, All Deliveries, DM Daily Progress, Day Sessions, Stock Overview, Product List. No wallet/print/shop accounting/finance/OB/staff.</field>
     </record>
 
-    <!-- OWL distributor portal only — assigned when user.shahtaj_custom_frontend is True -->
+    <!-- OWL custom portal — assigned when user.shahtaj_custom_frontend is True -->
     <record id="group_shahtaj_custom_portal_user" model="res.groups">
-        <field name="name">Distributor Custom Portal</field>
-        <field name="comment">Technical: OWL custom web portal shell (Distributor today; Manager/KPO/Warehouse when their portal tabs exist). Assigned when Use Custom Frontend is ON.</field>
+        <field name="name">Shahtaj Custom Portal</field>
+        <field name="comment">Technical: OWL custom web portal shell (Manufacturer HQ, Distributor, Manager, KPO, Warehouse). Assigned when Use Custom Frontend is ON.</field>
     </record>
 
     <record id="group_shahtaj_order_booker" model="res.groups">

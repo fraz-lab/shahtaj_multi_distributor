@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Shahtaj Oil',
-    'version': '19.0.1.1.252',
+    'version': '19.0.1.1.257',
     'post_init_hook': 'post_init_hook',
     'category': 'Sales/Distribution',
     'summary': 'Unified Command Center for Shahtaj Oil distributions, field booking, and SPA frontend',
@@ -150,6 +150,8 @@
     'shahtaj_oil/static/src/js/components/warehouse_inventory.js',
     'shahtaj_oil/static/src/js/components/financials/*.js',
     'shahtaj_oil/static/src/xml/financials/*.xml',
+    'shahtaj_oil/static/src/js/components/hq/*.js',
+    'shahtaj_oil/static/src/xml/hq/*.xml',
     'shahtaj_oil/static/src/js/components/settings.js',
     'shahtaj_oil/static/src/js/components/schedules_targets.js',
     'shahtaj_oil/static/src/js/components/accounting.js',

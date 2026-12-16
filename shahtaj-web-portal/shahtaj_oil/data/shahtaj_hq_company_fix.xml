@@ -6,5 +6,6 @@
     -->
     <data noupdate="0">
         <function model="res.company" name="_shahtaj_fix_hq_distributor_flag"/>
+        <function model="res.company" name="_shahtaj_ensure_hq_vendor_setup"/>
     </data>
 </odoo>

@@ -11,7 +11,7 @@
     -->
 
     <record id="action_shahtaj_dashboard" model="ir.actions.client">
-        <field name="name">Distributor Portal</field>
+        <field name="name">Shahtaj Portal</field>
         <field name="tag">shahtaj_dashboard_tag</field>
     </record>
 
@@ -21,7 +21,7 @@
               web_icon="shahtaj_oil,static/description/icon.png"/>
 
     <menuitem id="menu_shahtaj_dashboard_tab"
-              name="Distributor Portal"
+              name="Shahtaj Portal"
               parent="menu_shahtaj_root"
               action="action_shahtaj_dashboard"
               sequence="1"

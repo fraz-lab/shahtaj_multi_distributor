@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.HqDistributors" owl="1">
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+            <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-0">Distributor Companies</h2>
+                    <small class="text-muted">Create, archive, or remove Dist tenants. HQ owns the network.</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-secondary fw-bold shadow-sm" t-on-click="refresh" t-att-disabled="this.state.isLoading">
+                        <i class="fa fa-refresh me-1" t-att-class="{'fa-spin': this.state.isLoading}"/> Refresh
+                    </button>
+                    <button t-if="this.canMutate" class="btn btn-dark fw-bold shadow-sm" t-on-click="openCreateForm" t-att-disabled="this.state.isLoading">
+                        <i class="fa fa-plus me-1"/> Create Distributor
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-3 border-bottom d-flex align-items-center gap-2">
+                <div class="input-group input-group-sm shadow-sm" style="max-width: 320px;">
+                    <span class="input-group-text bg-white text-muted border-end-0"><i class="fa fa-search"/></span>
+                    <input type="text" class="form-control border-start-0" placeholder="Search name, code, admin…"
+                           t-att-value="this.state.search"
+                           t-on-input="(ev) => this.state.search = ev.target.value"/>
+                </div>
+                <small class="text-muted fw-bold"><t t-esc="this.filteredRows.length"/> shown</small>
+            </div>
+
+            <div class="table-responsive position-relative">
+                <t t-if="this.state.isLoading">
+                    <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 5; opacity: 0.7;">
+                        <div class="spinner-border text-primary" role="status"/>
+                    </div>
+                </t>
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                        <tr>
+                            <th class="ps-4">Distributor</th>
+                            <th>Code</th>
+                            <th>Admin</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th t-if="this.canMutate" class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-if="!this.filteredRows.length">
+                            <tr>
+                                <td t-att-colspan="this.canMutate ? 6 : 5" class="text-center py-5 text-muted fw-bold">
+                                    No distributor companies yet. Create the first Dist to begin.
+                                </td>
+                            </tr>
+                        </t>
+                        <t t-foreach="this.filteredRows" t-as="row" t-key="row.id">
+                            <tr t-att-class="{'table-secondary': !row.active}">
+                                <td class="ps-4 fw-bold text-dark"><t t-esc="row.name"/></td>
+                                <td><t t-esc="row.code || '—'"/></td>
+                                <td>
+                                    <div class="fw-bold"><t t-esc="row.admin_name || '—'"/></div>
+                                    <small class="text-muted"><t t-esc="row.admin_login || ''"/></small>
+                                </td>
+                                <td>
+                                    <div><t t-esc="row.phone || '—'"/></div>
+                                    <small class="text-muted"><t t-esc="row.email || ''"/></small>
+                                </td>
+                                <td>
+                                    <span t-if="row.active" class="badge bg-success">Active</span>
+                                    <span t-else="" class="badge bg-secondary">Archived</span>
+                                </td>
+                                <td t-if="this.canMutate" class="text-end pe-4 text-nowrap">
+                                    <button t-if="row.active" class="btn btn-sm btn-outline-warning fw-bold me-1"
+                                            t-on-click="() => this.askManage(row, 'archive')">Archive</button>
+                                    <button class="btn btn-sm btn-outline-danger fw-bold"
+                                            t-on-click="() => this.askManage(row, 'delete')">Delete</button>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <t t-if="this.state.showForm">
+            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center"
+                 style="background-color: rgba(0,0,0,0.55); z-index: 1050; padding: 1rem;">
+                <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 640px; max-width: 96%; max-height: 92vh; overflow-y: auto;">
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-0">Create Distributor</h5>
+                            <small class="text-muted">Creates a Dist company and Dist admin login.</small>
+                        </div>
+                        <button class="btn btn-sm btn-close" t-on-click="closeForm"/>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="small fw-bold">Company Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.name" placeholder="e.g. Lahore Distributor"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold">Code</label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.code" placeholder="LHR-01"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Phone</label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.phone"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Email</label>
+                            <input type="email" class="form-control shadow-sm" t-model="this.state.form.email"/>
+                        </div>
+                        <div class="col-12"><hr class="my-1"/></div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Admin Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.admin_name"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Admin Login <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control shadow-sm" t-model="this.state.form.admin_login" autocomplete="off"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Admin Password <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control shadow-sm" t-model="this.state.form.admin_password" autocomplete="new-password"/>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end pb-2">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="hqDistCustom" t-model="this.state.form.use_custom_frontend"/>
+                                <label class="form-check-label fw-bold" for="hqDistCustom">Enable Dist custom portal</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <button class="btn btn-light border fw-bold" t-on-click="closeForm">Cancel</button>
+                        <button class="btn btn-dark fw-bold" t-on-click="submitCreate" t-att-disabled="this.state.isLoading">
+                            Create Distributor
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </t>
+
+        <t t-if="this.state.confirmModal.isOpen">
+            <ConfirmModal
+                title="this.state.confirmModal.title"
+                message="this.state.confirmModal.message"
+                confirmLabel="this.state.confirmModal.confirmLabel"
+                confirmClass="this.state.confirmModal.confirmClass"
+                onConfirm="this.state.confirmModal.onConfirm"
+                onCancel="() => this.closeConfirm()"/>
+        </t>
+    </t>
+</templates>

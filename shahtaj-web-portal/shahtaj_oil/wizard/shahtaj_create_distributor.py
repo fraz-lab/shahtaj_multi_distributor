@@ -85,6 +85,7 @@ class ShahtajCreateDistributorWizard(models.TransientModel):
 
         # Read HQ defaults with sudo so Manufacturer never hits company ACL gaps.
         source = self.env.company.sudo()
+        hq = self.env['res.company']._shahtaj_main_company()
         country = source.country_id or self.env.ref('base.pk', raise_if_not_found=False)
         # Do NOT set country_id on create: Odoo then runs install_l10n_modules(),
         # which flush_all() + transaction.reset() and breaks partner image
@@ -98,6 +99,8 @@ class ShahtajCreateDistributorWizard(models.TransientModel):
             'shahtaj_is_distributor_company': True,
             'shahtaj_distributor_code': (self.code or '').strip() or False,
             'account_use_credit_limit': True,
+            # Network brand logo from HQ (Dist name stays local).
+            'logo': hq.logo if hq else False,
         }
 
         Company = self.env['res.company'].with_context(

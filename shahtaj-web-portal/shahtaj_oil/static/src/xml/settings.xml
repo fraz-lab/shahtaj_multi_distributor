@@ -5,11 +5,20 @@
 
             <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-center rounded-top">
                 <div>
-                    <h2 class="h4 fw-bold text-dark mb-0">General Settings</h2>
-                    <small class="text-muted">Company profile, branding, and order booker GPS range.</small>
+                    <h2 class="h4 fw-bold text-dark mb-0">
+                        <t t-if="this.isManufacturer">Network Brand Settings</t>
+                        <t t-else="">Distributor Settings</t>
+                    </h2>
+                    <small class="text-muted">
+                        <t t-if="this.isManufacturer">Headquarters name, contact, and logo applied network-wide.</t>
+                        <t t-else="">GPS, operations, and invoice options for this distributor only.</t>
+                    </small>
                 </div>
                 <div class="text-end">
-                    <span class="badge bg-dark px-3 py-2 fs-6 text-white">Admin</span>
+                    <span class="badge bg-dark px-3 py-2 fs-6 text-white">
+                        <t t-if="this.isManufacturer">HQ</t>
+                        <t t-else="">Dist</t>
+                    </span>
                 </div>
             </div>
 
@@ -20,6 +29,7 @@
             </t>
             <t t-else="">
                 <div class="p-4">
+                    <t t-if="!this.isManufacturer">
                     <div class="row mb-4">
                         <div class="col-12">
                             <div class="card border shadow-sm p-4 rounded-3 bg-white mb-4">
@@ -143,13 +153,19 @@
                             </div>
                         </div>
                     </div>
+                    </t>
 
+                    <t t-if="this.isManufacturer">
                     <div class="row">
                         <div class="col-md-7 border-end pe-4">
                             <h5 class="fw-bold mb-4">Company Profile</h5>
+                            <p class="small text-muted mb-3">
+                                Network brand (e.g. Amna Foods). Distributor company names stay local;
+                                the logo is applied to every Dist for portals and documents.
+                            </p>
 
                             <div class="mb-3">
-                                <label class="small fw-bold text-muted mb-1">Distributor Name (Appears on Invoices)</label>
+                                <label class="small fw-bold text-muted mb-1">Brand Name</label>
                                 <input type="text" class="form-control" t-model="this.state.companyForm.name"
                                        t-att-disabled="this.state.isSavingCompany"/>
                             </div>
@@ -164,12 +180,12 @@
                                     t-on-click="saveCompanySettings"
                                     t-att-disabled="this.state.isSavingCompany">
                                 <span t-if="this.state.isSavingCompany" class="spinner-border spinner-border-sm me-2"/>
-                                Save Company Profile
+                                Save Brand Profile
                             </button>
                         </div>
 
                         <div class="col-md-5 ps-4">
-                            <h5 class="fw-bold mb-4">Company Logo</h5>
+                            <h5 class="fw-bold mb-4">Network Logo</h5>
 
                             <div class="p-4 border rounded-3 bg-light text-center shadow-sm">
                                 <div class="mb-3">
@@ -187,7 +203,7 @@
                                 </div>
 
                                 <h6 class="fw-bold text-dark mb-1">Upload Logo</h6>
-                                <small class="text-muted d-block mb-3">PNG or JPG, max 2 MB. Saved as soon as you choose a file.</small>
+                                <small class="text-muted d-block mb-3">PNG or JPG, max 2 MB. Copied to all distributors on save.</small>
 
                                 <input type="file" id="companyLogoInput" class="d-none"
                                        accept="image/png,image/jpeg"
@@ -210,6 +226,7 @@
                             </div>
                         </div>
                     </div>
+                    </t>
 
                 </div>
             </t>

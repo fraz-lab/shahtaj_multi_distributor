@@ -284,7 +284,7 @@
                             <path d="m6 6 12 12"/>
                         </svg>
                     </button>
-                    <img src="/web/binary/company_logo" alt="Shahtaj Oil Logo" style="max-height: 100px; width: 100%; object-fit: contain;" class="mb-2 mt-2 mt-md-0"/>
+                    <img t-att-src="this.state.companyLogoSrc or '/web/binary/company_logo'" alt="Network Logo" style="max-height: 100px; width: 100%; object-fit: contain;" class="mb-2 mt-2 mt-md-0"/>
                     <h6 class="mb-0 fw-bold text-dark mt-2" t-esc="this.portalTitle"/>
                 </div>
 
@@ -301,6 +301,32 @@
                                 </svg>
                             </span>
                             Dashboard Overview
+                        </button>
+                    </div>
+                    <div class="mb-2" t-if="this.canSeeMenu('distributors')">
+                        <button t-on-click="() => this.switchTab('distributors')" data-shahtaj-nav="distributors" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center transition-all w-100" t-att-style="this.state.activeTab === 'distributors' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <span class="me-3 d-flex align-items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 21h18"/>
+                                    <path d="M5 21V7l8-4v18"/>
+                                    <path d="M19 21V11l-6-4"/>
+                                    <path d="M9 9v0"/><path d="M9 12v0"/><path d="M9 15v0"/><path d="M9 18v0"/>
+                                </svg>
+                            </span>
+                            Distributors
+                        </button>
+                    </div>
+                    <div class="mb-2" t-if="this.canSeeMenu('catalog')">
+                        <button t-on-click="() => this.switchTab('catalog')" data-shahtaj-nav="catalog" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center transition-all w-100" t-att-style="this.state.activeTab === 'catalog' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <span class="me-3 d-flex align-items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m7.5 4.27 9 5.15"/>
+                                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                                    <path d="m3.3 7 8.7 5 8.7-5"/>
+                                    <path d="M12 22V12"/>
+                                </svg>
+                            </span>
+                            Product Catalog
                         </button>
                     </div>
                     <div class="mb-2" t-if="this.canSeeMenu('territory')">
@@ -549,7 +575,7 @@
 
                 <div class="d-md-none bg-white p-3 border-bottom d-flex justify-content-between align-items-center shadow-sm flex-shrink-0" style="z-index: 1020;">
                     <div class="d-flex align-items-center">
-                        <img src="/web/binary/company_logo" alt="Logo" style="height: 32px;" class="me-2 object-fit-contain"/>
+                        <img t-att-src="this.state.companyLogoSrc or '/web/binary/company_logo'" alt="Logo" style="height: 32px;" class="me-2 object-fit-contain"/>
                         <h6 class="mb-0 fw-bold text-dark">Portal</h6>
                     </div>
                     <button class="btn btn-light border shadow-sm px-2 py-1" t-on-click="toggleSidebar">
@@ -580,8 +606,54 @@
                         </div>
                     </t>
 
-                    <!-- MASTER DASHBOARD OVERVIEW -->
-                    <div t-if="this.contentReady and this.state.renderedTab === 'overview'" class="p-2 p-md-3">
+                    <!-- HQ OVERVIEW -->
+                    <div t-if="this.contentReady and this.state.renderedTab === 'overview' and this.isManufacturer" class="p-2 p-md-3">
+                        <div class="so-ov-page">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                                <div>
+                                    <h2 class="fw-bold text-dark mb-0">HQ Command Center</h2>
+                                    <div class="text-muted">Manage distributor companies and the shared product catalog.</div>
+                                </div>
+                                <button class="btn btn-dark fw-bold shadow-sm px-3 py-2 rounded-3" t-on-click="() => this.fetchHqStats({ force: true })" t-att-disabled="this.state.isLoadingKpis">
+                                    <span t-if="this.state.isLoadingKpis" class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <i t-else="" class="fa fa-refresh me-2"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-4" t-if="this.canSeeCard('distributors')">
+                                    <div class="so-ov-card p-4 h-100" style="cursor: pointer;" t-on-click="() => this.switchTab('distributors')">
+                                        <h5 class="fw-bold text-dark mb-1">Distributors</h5>
+                                        <small class="text-muted d-block mb-3">Active and archived Dist tenants</small>
+                                        <div class="d-flex gap-4">
+                                            <div>
+                                                <div class="so-ov-metric-label">Active</div>
+                                                <div class="so-ov-metric-value" t-esc="this.state.hqStats.distributor_active"/>
+                                            </div>
+                                            <div>
+                                                <div class="so-ov-metric-label">Archived</div>
+                                                <div class="so-ov-metric-value" t-esc="this.state.hqStats.distributor_archived"/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4" t-if="this.canSeeCard('catalog')">
+                                    <div class="so-ov-card p-4 h-100" style="cursor: pointer;" t-on-click="() => this.switchTab('catalog')">
+                                        <h5 class="fw-bold text-dark mb-1">Product Catalog</h5>
+                                        <small class="text-muted d-block mb-3">Shared products for every Dist</small>
+                                        <div class="so-ov-metric-label">Sellable products</div>
+                                        <div class="so-ov-metric-value" t-esc="this.state.hqStats.product_count"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="alert alert-light border mt-4 mb-0">
+                                Network reports and “Enter Dist” workspace come next. This phase covers Dist create/archive and catalog only.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MASTER DASHBOARD OVERVIEW (Dist / Manager / KPO / Warehouse) -->
+                    <div t-if="this.contentReady and this.state.renderedTab === 'overview' and !this.isManufacturer" class="p-2 p-md-3">
                         <div class="so-ov-page">
 
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
@@ -1008,6 +1080,13 @@
 
                         </div>
                     </div>
+                    <div t-if="this.contentReady and this.state.renderedTab === 'distributors'">
+                        <HqDistributors />
+                    </div>
+                    <div t-if="this.contentReady and this.state.renderedTab === 'catalog'">
+                        <HqCatalog />
+                    </div>
+
                     <div t-if="this.contentReady and this.state.renderedTab === 'territory'">
                         <TerritoryRoutes requestedSubTab="this.state.renderedSubTab" requestedShopStatus="this.state.shopStatus" requestedShopRegisteredOn="this.state.shopRegisteredOn" requestedShopRegistrar="this.state.shopRegistrar" requestedOpenShopId="this.state.openShopId" requestedOpenShopNonce="this.state.openShopNonce" />
                     </div>

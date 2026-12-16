@@ -13,6 +13,7 @@ import {
     defaultStaffRole,
     firstAllowedSub,
     hasFinancialAccess,
+    isManufacturerPortal,
     loadPortalAccess,
     portalTitle,
     resetPortalBusy,
@@ -31,9 +32,11 @@ import { BankTransactions } from "./bank_transactions";
 import { Accounting } from "./accounting";
 import { FieldReports } from "./field_reports";
 import { ConfirmModal } from "./confirm_modal";
+import { HqDistributors } from "./hq/hq_distributors";
+import { HqCatalog } from "./hq/hq_catalog";
 
 export class ShahtajDashboard extends Component {
-    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal }; 
+    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog }; 
 
     setup() {
         this.orm = useService("orm");
@@ -115,6 +118,11 @@ export class ShahtajDashboard extends Component {
                 stillOwed: 0,
                 cashTrend: { labels: [], cashIn: [], cashOut: [] },
             },
+            hqStats: {
+                distributor_active: 0,
+                distributor_archived: 0,
+                product_count: 0,
+            },
             // Tracks which accordion menus are currently expanded
             expandedMenus: {
                 territory: false,
@@ -182,6 +190,10 @@ export class ShahtajDashboard extends Component {
             this.state.deliveriesSubTab = defaultDeliveriesSub();
         });
         onMounted(() => {
+            if (this.isManufacturer) {
+                this.fetchHqStats();
+                return;
+            }
             if (this.canSeeCard("financials")) {
                 this.ensureChartJs();
             }
@@ -290,7 +302,27 @@ export class ShahtajDashboard extends Component {
         return amount < 0 ? `Rs. -${abs}` : `Rs. ${abs}`;
     }
     
+    async fetchHqStats(options = {}) {
+        this.state.isLoadingKpis = true;
+        try {
+            const stats = await this.orm.call(
+                "res.company",
+                "shahtaj_hq_portal_stats",
+                [],
+            );
+            this.state.hqStats = Object.assign({}, this.state.hqStats, stats || {});
+        } catch (error) {
+            console.error("Failed to fetch HQ stats", error);
+        } finally {
+            this.state.isLoadingKpis = false;
+        }
+    }
+
     async fetchMasterKPIs(options = {}) {
+        if (this.isManufacturer) {
+            await this.fetchHqStats(options);
+            return;
+        }
         const force = Boolean(options && options.force);
         const token = ++this._kpiLoadToken;
         const opsDate = this.state.opsDate;
@@ -506,6 +538,10 @@ export class ShahtajDashboard extends Component {
 
     get portalTitle() {
         return portalTitle();
+    }
+
+    get isManufacturer() {
+        return isManufacturerPortal();
     }
 
     canSee(tab, subTab = "", inner = "") {
@@ -970,7 +1006,11 @@ export class ShahtajDashboard extends Component {
             this.state.renderedTab = tabName;
             this.state.renderedSubTab = subTabName;
             if (tabName === 'overview') {
-                this.fetchMasterKPIs();
+                if (this.isManufacturer) {
+                    this.fetchHqStats();
+                } else {
+                    this.fetchMasterKPIs();
+                }
             }
         } finally {
             if (token === this._navToken) {

@@ -25,24 +25,35 @@ function mapProducts(prodData) {
 
 async function fetchLookups(orm) {
     const productDomain = ["|", ["sale_ok", "=", true], ["purchase_ok", "=", true], ["active", "=", true], ["product_tmpl_id.active", "=", true]];
-    const vendorDomain = [["supplier_rank", ">", 0], ["is_shahtaj_shop", "=", false]];
-    const [taxesData, purchaseTaxesData, prodData, journalsData, vendorData, archivedVendorsTotal] = await Promise.all([
+    // Singular manufacturer: only HQ company is a vendor.
+    const [taxesData, purchaseTaxesData, prodData, journalsData, hqVendor] = await Promise.all([
         orm.searchRead("account.tax", [["type_tax_use", "=", "sale"], ["active", "=", true]], ["id", "name", "amount"]),
         orm.searchRead("account.tax", [["type_tax_use", "=", "purchase"], ["active", "=", true]], ["id", "name", "amount"]),
         orm.searchRead("product.product", productDomain, ["id", "name", "display_name", "uom_id", "standard_price", "supplier_taxes_id", "product_tmpl_id", "shahtaj_vendor_id"]),
         orm.searchRead("account.journal", [["type", "in", ["bank", "cash"]]], ["name", "type"]),
-        orm.searchRead("res.partner", vendorDomain, ["id", "name", "phone", "email", "street", "city", "active"]),
-        orm.searchCount("res.partner", [["supplier_rank", ">", 0], ["is_shahtaj_shop", "=", false], ["active", "=", false]], { context: { active_test: false } }),
+        orm.call("res.company", "shahtaj_get_hq_vendor", []),
     ]);
     const products = mapProducts(prodData);
+    const vendors = hqVendor && hqVendor.id
+        ? [{
+            id: hqVendor.id,
+            name: hqVendor.name,
+            phone: hqVendor.phone || "",
+            email: hqVendor.email || "",
+            street: "",
+            city: "",
+            active: true,
+        }]
+        : [];
     return {
         availableTaxes: taxesData || [],
         availablePurchaseTaxes: purchaseTaxesData || [],
         allProducts: prodData || [],
-        archivedVendorsCount: archivedVendorsTotal || 0,
+        archivedVendorsCount: 0,
         products,
         journals: journalsData || [],
-        vendors: vendorData || [],
+        vendors,
+        hqVendor: hqVendor || false,
     };
 }
 
@@ -106,7 +117,9 @@ export function applyLookupsToState(state, data) {
     state.poLookups = {
         vendors: data.vendors || [],
         products: data.products || [],
+        hqVendor: data.hqVendor || false,
     };
+    state.hqVendor = data.hqVendor || false;
 }
 
 export function invalidateFinancialLookups() {

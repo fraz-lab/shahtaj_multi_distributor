@@ -1647,36 +1647,21 @@ class ResPartner(models.Model):
         }
 
     @api.model
+    def _shahtaj_assert_vendor_mgmt_allowed(self):
+        """Vendor CRUD is disabled — HQ is the only supplier."""
+        raise UserError(_(
+            'Vendor management is disabled. Distributors buy only from Headquarters. '
+            'The HQ company is the single vendor for all purchase orders.'
+        ))
+
+    @api.model
     def action_shahtaj_toggle_archive_vendor(self, vendor_id, active=False):
-        """Archive or restore a vendor contact from the custom portal."""
-        partner = self.sudo().with_context(active_test=False).browse(vendor_id)
-        if not partner.exists() or partner.is_shahtaj_shop:
-            raise UserError(_('Invalid vendor record.'))
-        partner.write({'active': active})
-        return True
+        """Archive/restore vendors is disabled (HQ-only vendor model)."""
+        self._shahtaj_assert_vendor_mgmt_allowed()
 
     @api.model
     def action_shahtaj_delete_vendor(self, vendor_id):
-        """Delete a vendor if no POs or bills exist, otherwise guide to archive."""
-        partner = self.sudo().with_context(active_test=False).browse(vendor_id)
-        if not partner.exists() or partner.is_shahtaj_shop:
-            raise UserError(_('Invalid vendor record.'))
-
-        pos_count = self.env['purchase.order'].sudo().search_count([('partner_id', '=', partner.id)])
-        bills_count = self.env['account.move'].sudo().search_count([('partner_id', '=', partner.id)])
-        if pos_count > 0 or bills_count > 0:
-            raise UserError(_(
-                'Cannot delete vendor "%(name)s" because %(pos)d purchase order(s) and %(bills)d bill(s) are recorded for them. '
-                'Please archive the vendor instead to protect financial and purchasing history.',
-                name=partner.name,
-                pos=pos_count,
-                bills=bills_count,
-            ))
-
-        # Clear supplierinfo links and product references first
-        self.env['product.supplierinfo'].sudo().search([('partner_id', '=', partner.id)]).unlink()
-        self.env['product.template'].sudo().search([('shahtaj_vendor_id', '=', partner.id)]).write({'shahtaj_vendor_id': False})
-        partner.unlink()
-        return True
+        """Delete vendors is disabled (HQ-only vendor model)."""
+        self._shahtaj_assert_vendor_mgmt_allowed()
 
 

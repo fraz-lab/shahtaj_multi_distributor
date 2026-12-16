@@ -244,6 +244,10 @@ export class PoManagement extends Component {
         }
     }
     setPoSubTab(subTabName) {
+        // Vendor directory removed — HQ is the only supplier.
+        if (subTabName === "vendors") {
+            subTabName = "purchase_orders";
+        }
         const preservePoForm = this._preservePoForm;
         this._preservePoForm = false;
         this.state.poSubTab = subTabName;
@@ -646,17 +650,39 @@ export class PoManagement extends Component {
         this.state.isPaying = false;
     }
     openVendorForm(vendor = null) {
-        this.state.vendorForm = vendor
-            ? {
-                id: vendor.id,
-                name: vendor.name || '',
-                phone: vendor.phone === 'N/A' ? '' : (vendor.phone || ''),
-                email: vendor.email === 'N/A' ? '' : (vendor.email || ''),
-                street: vendor.street || '',
-                city: vendor.city || '',
-            }
-            : { id: null, name: '', phone: '', email: '', street: '', city: '' };
-        this.state.showVendorForm = true;
+        this.notification.add(
+            "Vendor management is disabled. Purchase orders always use Headquarters.",
+            { type: "warning" },
+        );
+    }
+
+    get hqVendor() {
+        return this.state.hqVendor
+            || this.state.poLookups?.hqVendor
+            || (this.state.poLookups?.vendors || [])[0]
+            || false;
+    }
+
+    get hqVendorName() {
+        const hq = this.hqVendor;
+        return hq ? (hq.name || "Headquarters") : "Headquarters";
+    }
+
+    _hqVendorId() {
+        const hq = this.hqVendor;
+        return hq && hq.id ? parseInt(hq.id, 10) : null;
+    }
+
+    async _ensureHqVendorOnForm() {
+        try {
+            await this._ensureLookups();
+        } catch (_error) {
+            // Lookups may already be loaded.
+        }
+        const hqId = this._hqVendorId();
+        if (hqId) {
+            this.state.purchaseOrderForm.partner_id = String(hqId);
+        }
     }
 
     setVendorViewMode(mode) {
@@ -717,9 +743,10 @@ export class PoManagement extends Component {
     }
 
     resetPurchaseOrderForm() {
+        const hqId = this._hqVendorId();
         this.state.purchaseOrderForm = {
             id: null,
-            partner_id: '',
+            partner_id: hqId ? String(hqId) : '',
             date_order: this.todayStr,
             date_planned: this.todayStr,
             lines: [this._emptyPurchaseOrderLine()],
@@ -742,24 +769,16 @@ export class PoManagement extends Component {
     }
 
     get poAssociatedProducts() {
-        const vendorId = this.poSelectedVendorId;
-        if (!vendorId) return [];
-        return (this.state.products || []).filter((p) => p.vendor_id === vendorId);
+        // HQ-only vendor: all catalog products are orderable from Headquarters.
+        return this.state.products || [];
     }
 
     get poOtherProducts() {
-        const vendorId = this.poSelectedVendorId;
-        if (!vendorId) return this.state.products || [];
-        return (this.state.products || []).filter((p) => p.vendor_id !== vendorId);
+        return [];
     }
 
     get poAvailableProducts() {
-        const vendorId = this.poSelectedVendorId;
-        if (!vendorId) {
-            return this.state.products || [];
-        }
-        const associated = this.poAssociatedProducts;
-        return associated.length > 0 ? associated : (this.state.products || []);
+        return this.state.products || [];
     }
 
     onPoVendorChange() {
@@ -793,6 +812,7 @@ export class PoManagement extends Component {
             console.error("Failed to load purchase order lookups", error);
         }
         this.resetPurchaseOrderForm();
+        await this._ensureHqVendorOnForm();
         this.state.showPurchaseOrderForm = true;
     }
 
@@ -889,55 +909,21 @@ export class PoManagement extends Component {
     }
 
     async saveVendor() {
-        const form = this.state.vendorForm;
-        if (!(form.name || '').trim()) {
-            this.notification.add("Vendor name is required.", { type: "warning" });
-            return;
-        }
-        try {
-            const vals = {
-                name: form.name.trim(),
-                phone: (form.phone || '').trim() || false,
-                email: (form.email || '').trim() || false,
-                street: (form.street || '').trim() || false,
-                city: (form.city || '').trim() || false,
-                supplier_rank: 1,
-                customer_rank: 0,
-                is_shahtaj_shop: false,
-                company_type: 'company',
-            };
-            let vendorId = form.id;
-            if (vendorId) {
-                await this.orm.write("res.partner", [vendorId], vals);
-            } else {
-                const ids = await this.orm.create("res.partner", [vals], { context: { res_partner_search_mode: 'supplier' } });
-                vendorId = ids[0];
-            }
-            await this.fetchRealData({ includeLookups: true, includePnl: false });
-            await this.fetchActiveList();
-            this.state.showVendorForm = false;
-            if (this.state.selectedVendor && this.state.selectedVendor.id === vendorId) {
-                this.state.selectedVendor = {
-                    ...this.state.selectedVendor,
-                    ...vals,
-                    phone: vals.phone || 'N/A',
-                    email: vals.email || 'N/A',
-                    address: [vals.street, vals.city].filter(Boolean).join(', ') || 'No address provided',
-                };
-            }
-            this.notification.add("Vendor saved successfully.", { type: "success" });
-            if (!form.id) {
-                this.state.purchaseOrderForm.partner_id = vendorId.toString();
-            }
-        } catch (error) {
-            this.notification.add("Failed to save vendor: " + (error.data?.message || error.message), { type: "danger" });
-        }
+        this.notification.add(
+            "Vendor management is disabled. Purchase orders always use Headquarters.",
+            { type: "warning" },
+        );
     }
 
     async savePurchaseOrder() {
+        await this._ensureHqVendorOnForm();
         const form = this.state.purchaseOrderForm;
+        const hqId = this._hqVendorId();
+        if (hqId) {
+            form.partner_id = String(hqId);
+        }
         if (!form.partner_id) {
-            this.notification.add("Please select a vendor.", { type: "warning" });
+            this.notification.add("Headquarters vendor is not available.", { type: "warning" });
             return;
         }
         if (!form.lines.length) {
@@ -1360,9 +1346,12 @@ export class PoManagement extends Component {
             console.error("Failed to load purchase order lookups", error);
         }
         this.resetPurchaseOrderForm();
-        const parsedVendorId = vendorId ? parseInt(vendorId, 10) : null;
+        // Always HQ — ignore any other vendorId from prefill.
+        const hqId = this._hqVendorId();
+        const parsedVendorId = hqId || (vendorId ? parseInt(vendorId, 10) : null);
         if (parsedVendorId) {
-            this._ensurePoVendor(parsedVendorId, vendorName);
+            const hq = this.hqVendor;
+            this._ensurePoVendor(parsedVendorId, (hq && hq.name) || vendorName || "Headquarters");
             this.state.purchaseOrderForm.partner_id = String(parsedVendorId);
         }
         const product = await this._ensurePoProduct(productId, productTmplId);

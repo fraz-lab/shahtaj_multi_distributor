@@ -34,8 +34,24 @@ export function hasFinancialAccess() {
  * showPrices: false hides product and stock price columns.
  */
 const ROLE_ACCESS = {
+    manufacturer: {
+        allow: [
+            ["distributors"],
+            ["catalog"],
+            ["settings"],
+        ],
+        cards: ["distributors", "catalog"],
+        canMutate: true,
+        canManageProducts: true,
+        showPrices: true,
+    },
     distributor: {
         allowAll: true,
+        // HQ-only: Dist tenants / shared product master (Manufacturer portal).
+        deny: [
+            ["distributors"],
+            ["catalog"],
+        ],
         canMutate: true,
         // Shared HQ catalog — Dist orders via Create PO, does not edit products.
         canManageProducts: false,
@@ -45,6 +61,8 @@ const ROLE_ACCESS = {
         deny: [
             ["financials", "money"],
             ["financials", "cash"],
+            ["distributors"],
+            ["catalog"],
         ],
         hideCards: ["financials"],
         canMutate: true,
@@ -111,6 +129,8 @@ const FINANCIAL_TABS = new Set(["financials", "transactions", "accounting"]);
 const FINANCIAL_WAREHOUSE_SUBS = new Set(["inventory", "taxes", "archive"]);
 
 const MENU_SUBS = {
+    distributors: [],
+    catalog: [],
     territory: ["areas", "routes", "shops"],
     warehouse: ["inventory", "management", "taxes"],
     operations: ["orders", "deliveries", "checkins", "performance", "dm_performance"],
@@ -137,6 +157,7 @@ const DEFAULT_CARDS = [
 ];
 
 const PORTAL_TITLES = {
+    manufacturer: "Manufacturer / HQ Portal",
     distributor: "Distributor Portal",
     manager: "Manager Portal",
     kpo: "KPO Portal",
@@ -157,12 +178,16 @@ let loadPromise = null;
 export function loadPortalAccess() {
     if (!loadPromise) {
         loadPromise = (async () => {
-            const [isManager, isKpo, isWarehouse] = await Promise.all([
+            const [isManufacturer, isManager, isKpo, isWarehouse] = await Promise.all([
+                user.hasGroup("shahtaj_oil.group_shahtaj_manufacturer"),
                 user.hasGroup("shahtaj_oil.group_shahtaj_manager"),
                 user.hasGroup("shahtaj_oil.group_shahtaj_kpo"),
                 user.hasGroup("shahtaj_oil.group_shahtaj_warehouse"),
             ]);
-            if (isKpo) {
+            // HQ first — Manufacturer must not fall through to Dist allowAll.
+            if (isManufacturer) {
+                portalAccessState.role = "manufacturer";
+            } else if (isKpo) {
                 portalAccessState.role = "kpo";
             } else if (isWarehouse) {
                 portalAccessState.role = "warehouse";
@@ -176,6 +201,10 @@ export function loadPortalAccess() {
         })();
     }
     return loadPromise;
+}
+
+export function isManufacturerPortal() {
+    return portalAccessState.role === "manufacturer";
 }
 
 function currentConfig() {

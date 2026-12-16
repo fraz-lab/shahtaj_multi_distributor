@@ -216,8 +216,8 @@ class ResUsers(models.Model):
         string='Use Custom Frontend',
         default=False,
         help=(
-            'Web portal roles (Distributor, Manager, …). When enabled, login uses '
-            'the Shahtaj custom portal (when that role’s portal is available). '
+            'Web portal roles (Manufacturer, Distributor, Manager, KPO, Warehouse). '
+            'When enabled, login uses the Shahtaj custom portal for that role. '
             'When disabled, login uses the native Odoo / Shahtaj backend. '
             'Hidden and forced off for Order Booker and Delivery Man.'
         ),
@@ -259,6 +259,13 @@ class ResUsers(models.Model):
         index=True,
         help='Stored flag for user-form UI (custom frontend toggle visibility).',
     )
+    shahtaj_is_manufacturer = fields.Boolean(
+        string='Is Manufacturer',
+        compute='_compute_shahtaj_is_manufacturer',
+        store=True,
+        index=True,
+        help='Stored flag for user-form UI (custom frontend toggle visibility).',
+    )
 
     # Same pattern as sale_stock.property_warehouse_id: res.users form fields must be
     # listed here or the web client can receive arch without field metadata.
@@ -271,6 +278,7 @@ class ResUsers(models.Model):
             'shahtaj_is_manager',
             'shahtaj_is_kpo',
             'shahtaj_is_warehouse',
+            'shahtaj_is_manufacturer',
         ]
 
     @property
@@ -307,6 +315,13 @@ class ResUsers(models.Model):
                 'shahtaj_oil.group_shahtaj_warehouse'
             )
 
+    @api.depends('group_ids')
+    def _compute_shahtaj_is_manufacturer(self):
+        for user in self:
+            user.shahtaj_is_manufacturer = user.has_group(
+                'shahtaj_oil.group_shahtaj_manufacturer'
+            )
+
     def _shahtaj_can_use_custom_frontend(self):
         """True for web portal roles that may use the custom/native UI toggle."""
         self.ensure_one()
@@ -315,7 +330,8 @@ class ResUsers(models.Model):
         if self.has_group('shahtaj_oil.group_shahtaj_delivery_man'):
             return False
         return (
-            self.has_group('shahtaj_oil.group_shahtaj_distributor')
+            self.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+            or self.has_group('shahtaj_oil.group_shahtaj_distributor')
             or self.has_group('shahtaj_oil.group_shahtaj_manager')
             or self.has_group('shahtaj_oil.group_shahtaj_kpo')
             or self.has_group('shahtaj_oil.group_shahtaj_warehouse')
@@ -398,8 +414,8 @@ class ResUsers(models.Model):
             if user.shahtaj_custom_frontend and not user._shahtaj_can_use_custom_frontend():
                 raise ValidationError(_(
                     'Custom frontend can only be enabled for web portal roles '
-                    '(Distributor, Manager, KPO, Warehouse Incharge). Order Booker and '
-                    'Delivery Man stay on native / app access.'
+                    '(Manufacturer, Distributor, Manager, KPO, Warehouse Incharge). '
+                    'Order Booker and Delivery Man stay on native / app access.'
                 ))
             if (
                 user.shahtaj_distributor_financial_access
@@ -435,7 +451,7 @@ class ResUsers(models.Model):
         return group.id in assigned
 
     def _shahtaj_vals_can_use_custom_frontend(self, vals):
-        """Portal-capable role in vals (Dist / Manager / KPO / Warehouse). OB/DM never."""
+        """Portal-capable role in vals (HQ / Dist / Manager / KPO / Warehouse). OB/DM never."""
         if self._shahtaj_vals_include_group(
             vals, 'shahtaj_oil.group_shahtaj_order_booker',
         ) or self._shahtaj_vals_include_group(
@@ -444,6 +460,9 @@ class ResUsers(models.Model):
             return False
         return (
             self._shahtaj_vals_include_group(
+                vals, 'shahtaj_oil.group_shahtaj_manufacturer',
+            )
+            or self._shahtaj_vals_include_group(
                 vals, 'shahtaj_oil.group_shahtaj_distributor',
             )
             or self._shahtaj_vals_include_group(
@@ -594,10 +613,11 @@ class ResUsers(models.Model):
         - custom OFF → native_warehouse_ui (ui_pack_warehouse)
         - Never Dist office_ops / financial / native_apps / kpo_acl; ACL = warehouse_acl
         Manufacturer / HQ (not Dist office):
-        - Keeps native_manufacturer_ui marker; Products menus use manufacturer group
+        - custom ON → custom_portal_user (HQ portal: Dist companies + catalog)
+        - custom OFF → native_manufacturer_ui; Products menus use manufacturer group
         - Strips ui_pack_catalog so Inventory / Add Stock stay Dist-only
         - Keeps stock.group_stock_user (ACL for Product List qty; not Inventory menus)
-        - Does not receive Dist native_*_ui / custom portal / native_apps
+        - Does not receive Dist native_*_ui / native_apps
         """
         custom_group = self.env.ref(
             'shahtaj_oil.group_shahtaj_custom_portal_user',
@@ -833,6 +853,35 @@ class ResUsers(models.Model):
             elif is_kpo or is_warehouse:
                 # Narrow ACL only — never Dist native_apps.
                 commands.append((3, native_apps_group.id))
+            elif is_manufacturer and not is_office_native:
+                # HQ: portal toggle, never Dist native apps / Dist UI packs.
+                commands.append((3, native_apps_group.id))
+                commands.append((3, native_ui_group.id))
+                if native_manager_ui:
+                    commands.append((3, native_manager_ui.id))
+                if native_kpo_ui:
+                    commands.append((3, native_kpo_ui.id))
+                if native_warehouse_ui:
+                    commands.append((3, native_warehouse_ui.id))
+                if user.shahtaj_custom_frontend:
+                    commands.append((4, custom_group.id))
+                    # Portal replaces native HQ menus while custom is ON.
+                    if native_manufacturer_ui:
+                        commands.append((3, native_manufacturer_ui.id))
+                else:
+                    commands.append((3, custom_group.id))
+                    if native_manufacturer_ui:
+                        commands.append((4, native_manufacturer_ui.id))
+                catalog_pack = self.env.ref(
+                    'shahtaj_oil.group_shahtaj_ui_pack_catalog',
+                    raise_if_not_found=False,
+                )
+                if catalog_pack:
+                    commands.append((3, catalog_pack.id))
+                if user.shahtaj_distributor_financial_access:
+                    user.with_context(shahtaj_skip_ui_sync=True).write({
+                        'shahtaj_distributor_financial_access': False,
+                    })
             else:
                 if user.shahtaj_distributor_financial_access:
                     user.with_context(shahtaj_skip_ui_sync=True).write({
@@ -853,17 +902,8 @@ class ResUsers(models.Model):
                     commands.append((3, native_kpo_ui.id))
                 if native_warehouse_ui:
                     commands.append((3, native_warehouse_ui.id))
-                # HQ marker only — strip Dist catalog pack (Inventory / Add Stock UI).
-                if is_manufacturer and native_manufacturer_ui:
-                    commands.append((4, native_manufacturer_ui.id))
-                elif native_manufacturer_ui:
+                if native_manufacturer_ui:
                     commands.append((3, native_manufacturer_ui.id))
-                catalog_pack = self.env.ref(
-                    'shahtaj_oil.group_shahtaj_ui_pack_catalog',
-                    raise_if_not_found=False,
-                )
-                if catalog_pack and is_manufacturer and not is_office_native:
-                    commands.append((3, catalog_pack.id))
 
             group_ids = set(user.group_ids.ids)
             desired = set(group_ids)

@@ -28,11 +28,65 @@ class ResCompany(models.Model):
 
     @api.model
     def _shahtaj_main_company(self):
-        """Database HQ company (never a removable distributor tenant)."""
-        return (
-            self.env.ref('base.main_company', raise_if_not_found=False)
-            or self.sudo().search([], limit=1, order='id')
+        """Database HQ company (never a removable distributor tenant).
+
+        Always sudo. Dist users only have read on their own company; portal/PO
+        still need HQ for network logo and the singular HQ vendor. Elevated
+        read here does not grant Dist write/manage on Headquarters.
+        """
+        main = self.env.ref('base.main_company', raise_if_not_found=False)
+        if main:
+            return main.sudo()
+        return self.sudo().search([], limit=1, order='id')
+
+    @api.model
+    def _shahtaj_hq_vendor_partner(self):
+        """Single network vendor: HQ / main company partner (supplier).
+
+        Shahtaj is a singular manufacturer process — Dist POs always buy from HQ.
+        Ensures supplier_rank so Dist partner rules can see the contact.
+        Safe for every Dist (existing and newly created).
+        """
+        main = self._shahtaj_main_company()
+        if not main or not main.partner_id:
+            return self.env['res.partner']
+        partner = main.partner_id.sudo()
+        if partner.supplier_rank < 1:
+            partner.write({'supplier_rank': 1})
+        if partner.is_shahtaj_shop:
+            partner.write({'is_shahtaj_shop': False})
+        return partner
+
+    @api.model
+    def shahtaj_get_hq_vendor(self):
+        """Portal/API: HQ vendor id/name for Dist PO default (only vendor)."""
+        partner = self._shahtaj_hq_vendor_partner()
+        if not partner:
+            return False
+        return {
+            'id': partner.id,
+            'name': partner.display_name or partner.name or 'Headquarters',
+            'phone': partner.phone or '',
+            'email': partner.email or '',
+        }
+
+    @api.model
+    def _shahtaj_ensure_hq_vendor_setup(self):
+        """Upgrade/init: mark HQ partner as the sole supplier and backfill products."""
+        partner = self._shahtaj_hq_vendor_partner()
+        if not partner:
+            return True
+        Template = self.env['product.template'].sudo().with_context(
+            shahtaj_skip_catalog_guard=True,
+            active_test=False,
         )
+        Template.search([
+            ('default_code', '!=', 'SHAHTAJ-LEGACY'),
+            '|',
+            ('shahtaj_vendor_id', '=', False),
+            ('shahtaj_vendor_id', '!=', partner.id),
+        ]).write({'shahtaj_vendor_id': partner.id})
+        return True
 
     @api.model
     def _shahtaj_removable_distributor_domain(self):
@@ -933,6 +987,135 @@ class ResCompany(models.Model):
         run_all_setup_checks(self.env)
 
     @api.model
+    def _shahtaj_assert_manufacturer_portal(self):
+        user = self.env.user
+        if user.has_group('base.group_system') or user.has_group(
+            'shahtaj_oil.group_shahtaj_manufacturer'
+        ):
+            return
+        raise AccessError(_(
+            'Only Manufacturer or Administrators can manage distributor companies.'
+        ))
+
+    @api.model
+    def shahtaj_hq_portal_stats(self):
+        """HQ portal overview counters (shared catalog + Dist tenants)."""
+        self._shahtaj_assert_manufacturer_portal()
+        Company = self.sudo().with_context(active_test=False)
+        Product = self.env['product.template'].sudo()
+        dist_domain = self._shahtaj_removable_distributor_domain()
+        return {
+            'distributor_active': Company.search_count(
+                dist_domain + [('active', '=', True)]
+            ),
+            'distributor_archived': Company.search_count(
+                dist_domain + [('active', '=', False)]
+            ),
+            'product_count': Product.search_count([
+                ('sale_ok', '=', True),
+                ('default_code', '!=', 'SHAHTAJ-LEGACY'),
+            ]),
+        }
+
+    @api.model
+    def shahtaj_hq_list_distributors(self):
+        """HQ portal: list Dist companies including archived."""
+        self._shahtaj_assert_manufacturer_portal()
+        companies = self.sudo().with_context(active_test=False).search(
+            self._shahtaj_removable_distributor_domain(),
+            order='active desc, name asc',
+        )
+        rows = []
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        for company in companies:
+            admin = Users.search([
+                ('company_id', '=', company.id),
+                ('shahtaj_is_distributor', '=', True),
+            ], limit=1, order='id asc')
+            rows.append({
+                'id': company.id,
+                'name': company.name or '',
+                'code': company.shahtaj_distributor_code or '',
+                'phone': company.phone or '',
+                'email': company.email or '',
+                'active': bool(company.active),
+                'admin_login': admin.login if admin else '',
+                'admin_name': admin.name if admin else '',
+            })
+        return rows
+
+    @api.model
+    def shahtaj_hq_create_distributor(self, vals):
+        """HQ portal: create Dist via existing wizard (same ACL / bootstrap)."""
+        self._shahtaj_assert_manufacturer_portal()
+        vals = vals or {}
+        wizard = self.env['shahtaj.create.distributor.wizard'].create({
+            'name': (vals.get('name') or '').strip(),
+            'code': (vals.get('code') or '').strip() or False,
+            'phone': (vals.get('phone') or '').strip() or False,
+            'email': (vals.get('email') or '').strip() or False,
+            'admin_name': (vals.get('admin_name') or '').strip(),
+            'admin_login': (vals.get('admin_login') or '').strip(),
+            'admin_password': vals.get('admin_password') or '',
+            'use_custom_frontend': bool(vals.get('use_custom_frontend', True)),
+        })
+        wizard.action_create_distributor()
+        company = self.sudo().search([
+            ('shahtaj_is_distributor_company', '=', True),
+            ('name', '=', wizard.name),
+        ], order='id desc', limit=1)
+        return {
+            'ok': True,
+            'company_id': company.id if company else False,
+            'company_name': wizard.name,
+            'admin_login': wizard.admin_login,
+        }
+
+    @api.model
+    def shahtaj_hq_manage_distributor(self, company_id, mode='archive'):
+        """HQ portal: archive or permanently delete a Dist company."""
+        self._shahtaj_assert_manufacturer_portal()
+        if mode not in ('archive', 'delete'):
+            raise UserError(_('Invalid action. Use archive or delete.'))
+        wizard = self.env['shahtaj.delete.distributor.wizard'].with_context(
+            active_model='res.company',
+            active_id=int(company_id),
+        ).create({
+            'company_id': int(company_id),
+            'mode': mode,
+        })
+        name = wizard.company_name or wizard.company_id.name
+        warning = wizard.warning_message or ''
+        wizard.action_confirm()
+        return {
+            'ok': True,
+            'mode': mode,
+            'company_name': name,
+            'warning': warning,
+        }
+
+    @api.model
+    def shahtaj_hq_distributor_impact(self, company_id):
+        """HQ portal: preview archive/delete impact for confirm UI."""
+        self._shahtaj_assert_manufacturer_portal()
+        wizard = self.env['shahtaj.delete.distributor.wizard'].with_context(
+            active_model='res.company',
+            active_id=int(company_id),
+        ).create({
+            'company_id': int(company_id),
+            'mode': 'archive',
+        })
+        return {
+            'company_id': wizard.company_id.id,
+            'company_name': wizard.company_name or '',
+            'posted_move_count': wizard.posted_move_count,
+            'user_count': wizard.user_count,
+            'zone_count': wizard.zone_count,
+            'shop_count': wizard.shop_count,
+            'warning_message': wizard.warning_message or '',
+        }
+
+    @api.model
     def shahtaj_get_app_info(self):
         """Installed Shahtaj Oil module version for the portal settings tab."""
         Module = self.env['ir.module.module']
@@ -950,9 +1133,34 @@ class ResCompany(models.Model):
         }
 
     @api.model
+    def _shahtaj_can_edit_brand_profile(self):
+        """Network brand (Amna Foods) — Manufacturer / HQ or Settings Admin only."""
+        user = self.env.user
+        return (
+            user.has_group('base.group_system')
+            or user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        )
+
+    @api.model
+    def _shahtaj_broadcast_hq_logo(self, logo):
+        """Copy HQ logo onto every Dist company (branding only; names stay Dist-local)."""
+        dists = self.sudo().search([
+            ('shahtaj_is_distributor_company', '=', True),
+        ])
+        if dists:
+            dists.write({'logo': logo or False})
+
+    @api.model
     def shahtaj_get_company_profile(self):
-        """Portal: company name, phone, and logo preview."""
-        company = self.env.company
+        """Portal: HQ brand name, phone, and logo (readable by every Dist via sudo HQ)."""
+        company = self._shahtaj_main_company()
+        if not company:
+            return {
+                'id': False,
+                'name': '',
+                'phone': '',
+                'logo': False,
+            }
         logo = company.logo or False
         if logo and isinstance(logo, bytes):
             logo = logo.decode()
@@ -965,12 +1173,14 @@ class ResCompany(models.Model):
 
     @api.model
     def shahtaj_set_company_profile(self, name=None, phone=None, logo=None):
-        """Portal save for company profile / logo (distributors + admins)."""
-        if not self._shahtaj_can_edit_company_settings():
+        """HQ-only: save network brand on main company; broadcast logo to all Dist."""
+        if not self._shahtaj_can_edit_brand_profile():
             raise AccessError(_(
-                'Only distributors or administrators can change company settings.'
+                'Only Manufacturer / HQ can change the network company profile and logo.'
             ))
-        company = self.env.company.sudo()
+        company = self._shahtaj_main_company()
+        if not company:
+            raise UserError(_('Headquarters company was not found.'))
         vals = {}
         if name is not None:
             clean_name = (name or '').strip()
@@ -983,4 +1193,12 @@ class ResCompany(models.Model):
             vals['logo'] = logo or False
         if vals:
             company.write(vals)
+            if 'logo' in vals:
+                self._shahtaj_broadcast_hq_logo(vals['logo'])
+            self.env['shahtaj.activity.log'].log_business(
+                operation='settings.hq_brand_profile',
+                name='HQ brand profile updated',
+                related_record=company,
+                message=_('Network brand updated on Headquarters.'),
+            )
         return self.shahtaj_get_company_profile()

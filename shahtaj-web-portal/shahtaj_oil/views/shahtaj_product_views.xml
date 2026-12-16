@@ -65,10 +65,11 @@
                     <group>
                         <group string="Pricing &amp; Supplier"
                                groups="shahtaj_oil.group_shahtaj_distributor_financial,shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
-                            <field name="shahtaj_vendor_id" string="Primary Vendor"
-                                   readonly="shahtaj_catalog_readonly"
+                            <field name="shahtaj_vendor_id" string="Primary Vendor (HQ)"
+                                   readonly="1"
+                                   force_save="1"
                                    domain="[('supplier_rank', '>', 0), ('is_shahtaj_shop', '=', False)]"
-                                   context="{'default_supplier_rank': 1, 'res_partner_search_mode': 'supplier'}"/>
+                                   help="Always the Headquarters company. Dist buys only from HQ."/>
                             <field name="standard_price" string="Cost Price"
                                    readonly="shahtaj_catalog_readonly"
                                    help="HQ sets the catalog cost. After Dist receipts, Dist company cost follows AVCO from purchases."/>

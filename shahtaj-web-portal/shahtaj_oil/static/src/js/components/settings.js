@@ -2,7 +2,12 @@
 
 import { Component, useState, onWillStart, onWillUnmount, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { openPortalBusy, releaseOwnerPortalBusy } from "../shahtaj_access";
+import {
+    isManufacturerPortal,
+    loadPortalAccess,
+    openPortalBusy,
+    releaseOwnerPortalBusy,
+} from "../shahtaj_access";
 import { startConnectionProbe } from "./connection_probe";
 import { ConfirmModal } from "./confirm_modal";
 
@@ -52,6 +57,7 @@ export class PortalSettings extends Component {
         });
 
         onWillStart(async () => {
+            await loadPortalAccess();
             await this.loadSettings();
         });
         this._stopConnectionProbe = startConnectionProbe((patch) => {
@@ -314,6 +320,10 @@ export class PortalSettings extends Component {
         return `display:inline-block;width:4px;height:${heights[level]}px;border-radius:2px;background:${color};`;
     }
 
+    get isManufacturer() {
+        return isManufacturerPortal();
+    }
+
     _logoPreviewSrc(logoBase64) {
         if (!logoBase64) {
             return false;
@@ -328,20 +338,27 @@ export class PortalSettings extends Component {
         this.state.isLoading = true;
         const endBusy = openPortalBusy(this);
         try {
-            const [limits, profile, dmOverwrite, legacyInvoice] = await Promise.all([
-                this.orm.call("res.company", "shahtaj_get_shop_distance_limits", []),
-                this.orm.call("res.company", "shahtaj_get_company_profile", []),
-                this.orm.call("res.company", "shahtaj_get_dm_overwrite_buttons", []),
-                this.orm.call("res.company", "shahtaj_get_legacy_invoice_settings", []),
-            ]);
-            this.state.gpsForm.min_m = limits.min_m ?? 0;
-            this.state.gpsForm.max_m = limits.max_m ?? 100;
-            this.state.companyId = profile.id;
-            this.state.companyForm.name = profile.name || "";
-            this.state.companyForm.phone = profile.phone || "";
-            this.state.companyForm.logo_preview = this._logoPreviewSrc(profile.logo);
-            this.state.dmOverwriteButtons = Boolean(dmOverwrite?.enabled);
-            this._applyLegacyInvoiceStats(legacyInvoice);
+            if (this.isManufacturer) {
+                const profile = await this.orm.call(
+                    "res.company",
+                    "shahtaj_get_company_profile",
+                    []
+                );
+                this.state.companyId = profile.id;
+                this.state.companyForm.name = profile.name || "";
+                this.state.companyForm.phone = profile.phone || "";
+                this.state.companyForm.logo_preview = this._logoPreviewSrc(profile.logo);
+            } else {
+                const [limits, dmOverwrite, legacyInvoice] = await Promise.all([
+                    this.orm.call("res.company", "shahtaj_get_shop_distance_limits", []),
+                    this.orm.call("res.company", "shahtaj_get_dm_overwrite_buttons", []),
+                    this.orm.call("res.company", "shahtaj_get_legacy_invoice_settings", []),
+                ]);
+                this.state.gpsForm.min_m = limits.min_m ?? 0;
+                this.state.gpsForm.max_m = limits.max_m ?? 100;
+                this.state.dmOverwriteButtons = Boolean(dmOverwrite?.enabled);
+                this._applyLegacyInvoiceStats(legacyInvoice);
+            }
         } catch (error) {
             this.notification.add(
                 error.data?.message || error.message || "Failed to load settings",
@@ -415,7 +432,7 @@ export class PortalSettings extends Component {
             );
             this.state.companyForm.name = profile.name || "";
             this.state.companyForm.phone = profile.phone || "";
-            this.notification.add("Company profile saved.", { type: "success" });
+            this.notification.add("Network brand profile saved (Headquarters).", { type: "success" });
         } catch (error) {
             this.notification.add(
                 error.data?.message || error.message || "Failed to save company profile",
@@ -457,7 +474,7 @@ export class PortalSettings extends Component {
                 window.dispatchEvent(new CustomEvent("shahtaj-company-logo", {
                     detail: { logo: this.state.companyForm.logo_preview || false },
                 }));
-                this.notification.add("Company logo updated.", { type: "success" });
+                this.notification.add("Network logo updated for all distributors.", { type: "success" });
             } catch (error) {
                 this.notification.add(
                     error.data?.message || error.message || "Failed to upload logo",
@@ -484,7 +501,7 @@ export class PortalSettings extends Component {
             window.dispatchEvent(new CustomEvent("shahtaj-company-logo", {
                 detail: { logo: false },
             }));
-            this.notification.add("Company logo removed.", { type: "success" });
+            this.notification.add("Network logo removed from Headquarters and distributors.", { type: "success" });
         } catch (error) {
             this.notification.add(
                 error.data?.message || error.message || "Failed to remove logo",

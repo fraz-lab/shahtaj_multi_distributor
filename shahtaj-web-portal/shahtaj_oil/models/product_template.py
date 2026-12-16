@@ -88,7 +88,7 @@ class ProductTemplate(models.Model):
         string='Primary Vendor',
         domain=[('supplier_rank', '>', 0), ('is_shahtaj_shop', '=', False)],
         index=True,
-        help='Primary vendor/manufacturer associated with this product.',
+        help='Always the HQ / manufacturer company. Dist buys from HQ only.',
     )
     shahtaj_vendor_name = fields.Char(
         string='Vendor',
@@ -418,6 +418,11 @@ class ProductTemplate(models.Model):
             uom = self._shahtaj_uom_for_sale_uom(vals['shahtaj_sale_uom'])
             if uom:
                 vals['uom_id'] = uom.id
+        # Singular manufacturer: vendor is always HQ company partner.
+        if 'shahtaj_vendor_id' in vals and not self.env.context.get('shahtaj_skip_hq_vendor'):
+            hq = self.env['res.company']._shahtaj_hq_vendor_partner()
+            if hq:
+                vals['shahtaj_vendor_id'] = hq.id
         # DM flow invoices confirmed orders before physical delivery.
         vals['invoice_policy'] = 'order'
 
@@ -476,30 +481,21 @@ class ProductTemplate(models.Model):
         ))
 
     def action_shahtaj_create_po_from_products(self):
-        """Open a draft PO for selected catalog products (Dist order-from-list)."""
+        """Open a draft PO for selected catalog products (Dist order-from-list).
+
+        Vendor is always HQ — singular manufacturer process.
+        """
         templates = self.filtered(
             lambda t: t.purchase_ok and t.default_code != 'SHAHTAJ-LEGACY'
         )
         if not templates:
             raise UserError(_('Select at least one purchasable product.'))
 
-        vendors = templates.mapped('shahtaj_vendor_id').filtered(lambda v: v)
-        if not vendors:
-            # Fall back to first seller_ids partner if Primary Vendor is empty.
-            for tmpl in templates:
-                seller = tmpl.seller_ids[:1]
-                if seller:
-                    vendors |= seller.partner_id
-        vendors = vendors.filtered(lambda v: v)
-        if not vendors:
+        hq = self.env['res.company']._shahtaj_hq_vendor_partner()
+        if not hq:
             raise UserError(_(
-                'Set a Primary Vendor on these products (HQ catalog) before '
-                'creating a purchase order.'
-            ))
-        if len(vendors) > 1:
-            raise UserError(_(
-                'Selected products use different vendors. Select products for '
-                'one vendor only, then create the purchase order.'
+                'Headquarters vendor is not configured. '
+                'Ensure the main company has a contact partner.'
             ))
 
         OrderLine = []
@@ -519,7 +515,7 @@ class ProductTemplate(models.Model):
             raise UserError(_('No product variants found for the selection.'))
 
         po = self.env['purchase.order'].create({
-            'partner_id': vendors.id,
+            'partner_id': hq.id,
             'company_id': self.env.company.id,
             'order_line': OrderLine,
         })
@@ -535,10 +531,17 @@ class ProductTemplate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         self._shahtaj_assert_can_manage_catalog()
+        hq = self.env['res.company']._shahtaj_hq_vendor_partner()
         # HQ catalog: leave company empty so every Dist can see shared products.
+        # Primary vendor is always the HQ company partner.
         if self.env.user.has_group('shahtaj_oil.group_shahtaj_manufacturer'):
             for vals in vals_list:
                 vals.setdefault('company_id', False)
+                if hq:
+                    vals['shahtaj_vendor_id'] = hq.id
+        elif hq:
+            for vals in vals_list:
+                vals['shahtaj_vendor_id'] = hq.id
         if self.env.context.get('shahtaj_simple_product'):
             vals_list = [
                 self._shahtaj_product_vals(vals, apply_tax_default=False)
