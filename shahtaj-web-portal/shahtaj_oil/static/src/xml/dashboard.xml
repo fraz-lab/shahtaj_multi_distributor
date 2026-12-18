@@ -531,7 +531,7 @@
                     </div>
 
                     <div class="mb-2" t-if="this.canSeeMenu('reports')">
-                        <button t-on-click="() => this.toggleMenu('reports', 'field_reports')" data-shahtaj-nav="reports" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'reports' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                        <button t-on-click="() => this.toggleMenu('reports', this.isManufacturer ? 'orders' : 'field_reports')" data-shahtaj-nav="reports" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'reports' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
                             <div class="d-flex align-items-center">
                                 <span class="me-3 d-flex align-items-center">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flag">
@@ -539,7 +539,8 @@
                                         <line x1="4" x2="4" y1="22" y2="15"/>
                                     </svg>
                                 </span>
-                                Reports
+                                <t t-if="this.isManufacturer">Analytical Reports</t>
+                                <t t-else="">Reports</t>
                             </div>
                             <span class="d-flex align-items-center transition-all" t-att-style="this.state.expandedMenus.reports ? 'transform: rotate(180deg);' : ''">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down">
@@ -551,6 +552,11 @@
                             <div class="smooth-accordion-inner">
                                 <div class="d-flex flex-column ps-4 mt-1 pe-2 gap-1 border-start ms-3 border-2 border-light mb-1">
                                     <button t-if="this.canSee('reports', 'field_reports')" t-on-click="() => this.switchTab('reports', 'field_reports')" data-shahtaj-nav="reports" data-shahtaj-sub="field_reports" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'field_reports' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Field Reports</button>
+                                    <button t-if="this.canSee('reports', 'orders')" t-on-click="() => this.switchTab('reports', 'orders')" data-shahtaj-nav="reports" data-shahtaj-sub="orders" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'orders' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Orders</button>
+                                    <button t-if="this.canSee('reports', 'shops')" t-on-click="() => this.switchTab('reports', 'shops')" data-shahtaj-nav="reports" data-shahtaj-sub="shops" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'shops' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Shops</button>
+                                    <button t-if="this.canSee('reports', 'deliveries')" t-on-click="() => this.switchTab('reports', 'deliveries')" data-shahtaj-nav="reports" data-shahtaj-sub="deliveries" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'deliveries' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Deliveries</button>
+                                    <button t-if="this.canSee('reports', 'visits')" t-on-click="() => this.switchTab('reports', 'visits')" data-shahtaj-nav="reports" data-shahtaj-sub="visits" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'visits' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Visits</button>
+                                    <button t-if="this.canSee('reports', 'products')" t-on-click="() => this.switchTab('reports', 'products')" data-shahtaj-nav="reports" data-shahtaj-sub="products" class="list-group-item list-group-item-action border-0 rounded text-start py-2 px-3 small transition-all" t-att-style="this.state.activeTab === 'reports' and this.state.activeSubTab === 'products' ? 'color: #0f172a; background-color: #e2e8f0; font-weight: 700;' : 'color: #6b7280; background-color: transparent;'">Products</button>
                                 </div>
                             </div>
                         </div>
@@ -612,13 +618,21 @@
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
                                 <div>
                                     <h2 class="fw-bold text-dark mb-0">HQ Command Center</h2>
-                                    <div class="text-muted">Manage distributor companies and the shared product catalog.</div>
+                                    <div class="text-muted">Network stats across distributors — shops and shop sale orders.</div>
                                 </div>
-                                <button class="btn btn-dark fw-bold shadow-sm px-3 py-2 rounded-3" t-on-click="() => this.fetchHqStats({ force: true })" t-att-disabled="this.state.isLoadingKpis">
-                                    <span t-if="this.state.isLoadingKpis" class="spinner-border spinner-border-sm me-2" role="status"></span>
-                                    <i t-else="" class="fa fa-refresh me-2"></i>
-                                    Refresh
-                                </button>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <label class="small fw-bold text-muted mb-0" for="hqOpsDate">Orders date</label>
+                                    <input id="hqOpsDate" type="date" class="form-control form-control-sm"
+                                           style="width: auto; min-width: 10rem;"
+                                           t-att-value="this.state.opsDate"
+                                           t-on-change="onOpsDateChange"
+                                           t-att-disabled="this.state.isLoadingKpis"/>
+                                    <button class="btn btn-dark fw-bold shadow-sm px-3 py-2 rounded-3" t-on-click="() => this.fetchHqStats({ force: true })" t-att-disabled="this.state.isLoadingKpis">
+                                        <span t-if="this.state.isLoadingKpis" class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                        <i t-else="" class="fa fa-refresh me-2"></i>
+                                        Refresh
+                                    </button>
+                                </div>
                             </div>
                             <div class="row g-3">
                                 <div class="col-md-4" t-if="this.canSeeCard('distributors')">
@@ -637,6 +651,22 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="col-md-4">
+                                    <div class="so-ov-card p-4 h-100">
+                                        <h5 class="fw-bold text-dark mb-1">Shop Sale Orders</h5>
+                                        <small class="text-muted d-block mb-3">Field-booked orders for <t t-esc="this.opsDateLabel"/></small>
+                                        <div class="so-ov-metric-label">Network total</div>
+                                        <div class="so-ov-metric-value" t-esc="this.state.hqStats.orders_total"/>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="so-ov-card p-4 h-100">
+                                        <h5 class="fw-bold text-dark mb-1">Shops</h5>
+                                        <small class="text-muted d-block mb-3">Active shops across all Dist</small>
+                                        <div class="so-ov-metric-label">Network total</div>
+                                        <div class="so-ov-metric-value" t-esc="this.state.hqStats.shops_total"/>
+                                    </div>
+                                </div>
                                 <div class="col-md-4" t-if="this.canSeeCard('catalog')">
                                     <div class="so-ov-card p-4 h-100" style="cursor: pointer;" t-on-click="() => this.switchTab('catalog')">
                                         <h5 class="fw-bold text-dark mb-1">Product Catalog</h5>
@@ -646,8 +676,68 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="alert alert-light border mt-4 mb-0">
-                                Network reports and “Enter Dist” workspace come next. This phase covers Dist create/archive and catalog only.
+
+                            <div class="row g-3 mt-1">
+                                <div class="col-lg-6">
+                                    <div class="so-ov-card p-4 h-100">
+                                        <h5 class="fw-bold text-dark mb-1">Orders by distributor</h5>
+                                        <small class="text-muted d-block mb-3">Shop sale orders on selected date</small>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle mb-0">
+                                                <thead>
+                                                    <tr class="text-muted small text-uppercase">
+                                                        <th>Distributor</th>
+                                                        <th class="text-end">Orders</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <t t-if="!(this.state.hqStats.orders_by_distributor or []).length">
+                                                        <tr>
+                                                            <td colspan="2" class="text-muted small py-3">No active distributors yet.</td>
+                                                        </tr>
+                                                    </t>
+                                                    <tr t-foreach="this.state.hqStats.orders_by_distributor or []" t-as="row" t-key="row.company_id">
+                                                        <td>
+                                                            <span class="fw-semibold" t-esc="row.name"/>
+                                                            <span t-if="row.code" class="text-muted small ms-1">(<t t-esc="row.code"/>)</span>
+                                                        </td>
+                                                        <td class="text-end fw-bold" t-esc="row.order_count"/>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
+                                    <div class="so-ov-card p-4 h-100">
+                                        <h5 class="fw-bold text-dark mb-1">Shops per distributor</h5>
+                                        <small class="text-muted d-block mb-3">Active shops in each Dist company</small>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle mb-0">
+                                                <thead>
+                                                    <tr class="text-muted small text-uppercase">
+                                                        <th>Distributor</th>
+                                                        <th class="text-end">Shops</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <t t-if="!(this.state.hqStats.shops_by_distributor or []).length">
+                                                        <tr>
+                                                            <td colspan="2" class="text-muted small py-3">No active distributors yet.</td>
+                                                        </tr>
+                                                    </t>
+                                                    <tr t-foreach="this.state.hqStats.shops_by_distributor or []" t-as="row" t-key="row.company_id">
+                                                        <td>
+                                                            <span class="fw-semibold" t-esc="row.name"/>
+                                                            <span t-if="row.code" class="text-muted small ms-1">(<t t-esc="row.code"/>)</span>
+                                                        </td>
+                                                        <td class="text-end fw-bold" t-esc="row.shop_count"/>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1111,7 +1201,10 @@
                         <StaffManagement requestedStaffRole="this.state.staffRole" requestedStaffStatus="this.state.staffStatus" />
                     </div>
 
-                    <div t-if="this.contentReady and this.state.renderedTab === 'reports'">
+                    <div t-if="this.contentReady and this.state.renderedTab === 'reports' and this.isManufacturer">
+                        <HqReports requestedSubTab="this.state.renderedSubTab" />
+                    </div>
+                    <div t-if="this.contentReady and this.state.renderedTab === 'reports' and !this.isManufacturer">
                         <FieldReports requestedSubTab="this.state.renderedSubTab" />
                     </div>
 

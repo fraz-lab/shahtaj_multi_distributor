@@ -38,6 +38,11 @@ const ROLE_ACCESS = {
         allow: [
             ["distributors"],
             ["catalog"],
+            ["reports", "orders"],
+            ["reports", "shops"],
+            ["reports", "deliveries"],
+            ["reports", "visits"],
+            ["reports", "products"],
             ["settings"],
         ],
         cards: ["distributors", "catalog"],
@@ -47,10 +52,15 @@ const ROLE_ACCESS = {
     },
     distributor: {
         allowAll: true,
-        // HQ-only: Dist tenants / shared product master (Manufacturer portal).
+        // HQ-only: Dist tenants / shared product master / network analytics.
         deny: [
             ["distributors"],
             ["catalog"],
+            ["reports", "orders"],
+            ["reports", "shops"],
+            ["reports", "deliveries"],
+            ["reports", "visits"],
+            ["reports", "products"],
         ],
         canMutate: true,
         // Shared HQ catalog — Dist orders via Create PO, does not edit products.
@@ -63,6 +73,11 @@ const ROLE_ACCESS = {
             ["financials", "cash"],
             ["distributors"],
             ["catalog"],
+            ["reports", "orders"],
+            ["reports", "shops"],
+            ["reports", "deliveries"],
+            ["reports", "visits"],
+            ["reports", "products"],
         ],
         hideCards: ["financials"],
         canMutate: true,
@@ -137,7 +152,7 @@ const MENU_SUBS = {
     financials: ["invoices", "po_management", "credit", "money", "cash", "tax_ledger", "expenses", "pnl"],
     schedules: ["schedules", "targets"],
     accounting: ["journals", "accounts", "audit"],
-    reports: ["field_reports"],
+    reports: ["field_reports", "orders", "shops", "deliveries", "visits", "products"],
 };
 
 const DELIVERY_INNERS = ["dispatch", "jobs", "sessions", "recovery", "settlements"];

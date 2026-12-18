@@ -8,7 +8,6 @@ import { canManageProducts, canMutate, openPortalBusy, releaseOwnerPortalBusy } 
 const PRODUCT_FIELDS = [
     "id",
     "name",
-    "list_price",
     "standard_price",
     "shahtaj_sale_uom",
     "shahtaj_kg_per_unit",
@@ -73,8 +72,8 @@ export class HqCatalog extends Component {
     _emptyForm() {
         return {
             name: "",
-            list_price: 0,
-            standard_price: 0,
+            // Single network price → Odoo Cost / Dist PO unit price.
+            price: 0,
             shahtaj_sale_uom: "piece",
             shahtaj_kg_per_unit: 1,
             shahtaj_vendor_id: "",
@@ -180,8 +179,7 @@ export class HqCatalog extends Component {
         this.state.editingId = row.id;
         this.state.form = {
             name: row.name || "",
-            list_price: row.list_price || 0,
-            standard_price: row.standard_price || 0,
+            price: row.standard_price || 0,
             shahtaj_sale_uom: row.shahtaj_sale_uom || "piece",
             shahtaj_kg_per_unit: row.shahtaj_kg_per_unit || 1,
             shahtaj_vendor_id: hqId,
@@ -205,9 +203,13 @@ export class HqCatalog extends Component {
 
     _formVals() {
         const f = this.state.form;
+        const price = parseFloat(f.price || 0);
         const vals = {
             name: (f.name || "").trim(),
-            list_price: parseFloat(f.list_price || 0),
+            // One HQ price: Dist PO / vendor pricelist (Cost). Mirror to Sales
+            // Price so Odoo is not left with a stale second number from HQ UI.
+            standard_price: price,
+            list_price: price,
             shahtaj_sale_uom: f.shahtaj_sale_uom || "piece",
             shahtaj_kg_per_unit: parseFloat(f.shahtaj_kg_per_unit || 1),
             barcode: (f.barcode || "").trim() || false,
@@ -225,10 +227,6 @@ export class HqCatalog extends Component {
         } else {
             vals.taxes_id = [[5, 0, 0]];
         }
-        // Cost only on create — AVCO owns it afterward.
-        if (!this.state.editingId) {
-            vals.standard_price = parseFloat(f.standard_price || 0);
-        }
         return vals;
     }
 
@@ -239,6 +237,10 @@ export class HqCatalog extends Component {
         const vals = this._formVals();
         if (!vals.name) {
             this.notification.add("Product name is required.", { type: "warning" });
+            return;
+        }
+        if (Number.isNaN(vals.standard_price) || vals.standard_price < 0) {
+            this.notification.add("Enter a valid price (0 or greater).", { type: "warning" });
             return;
         }
         this.state.isLoading = true;

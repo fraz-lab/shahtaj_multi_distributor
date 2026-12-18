@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """Company-level Shahtaj GPS / field-ops settings."""
 import json
+from collections import defaultdict
+from datetime import datetime, timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import float_round
 
 from .shahtaj_gps import DEFAULT_MAX_SHOP_DISTANCE_M, DEFAULT_MIN_SHOP_DISTANCE_M
 
@@ -998,12 +1001,64 @@ class ResCompany(models.Model):
         ))
 
     @api.model
-    def shahtaj_hq_portal_stats(self):
-        """HQ portal overview counters (shared catalog + Dist tenants)."""
+    def shahtaj_hq_portal_stats(self, ops_date=None):
+        """HQ portal network stats (Manufacturer only).
+
+        Dist counts + shared catalog, shops per Dist, and shop sale orders
+        (field visits) for ops_date across all active Dist companies.
+        """
         self._shahtaj_assert_manufacturer_portal()
         Company = self.sudo().with_context(active_test=False)
         Product = self.env['product.template'].sudo()
+        Partner = self.env['res.partner'].sudo()
+        SaleOrder = self.env['sale.order'].sudo()
+        Portal = self.env['shahtaj.portal.read']
+
         dist_domain = self._shahtaj_removable_distributor_domain()
+        active_dists = Company.search(
+            dist_domain + [('active', '=', True)],
+            order='name asc',
+        )
+
+        ops_date = (ops_date or '').strip() or Portal._pkt_today().isoformat()
+        try:
+            ops_start, ops_end = Portal._pkt_bounds(ops_date)
+        except (TypeError, ValueError):
+            ops_date = Portal._pkt_today().isoformat()
+            ops_start, ops_end = Portal._pkt_bounds(ops_date)
+
+        shops_by_distributor = []
+        orders_by_distributor = []
+        shops_total = 0
+        orders_total = 0
+        for company in active_dists:
+            shop_count = Partner.search_count([
+                ('is_shahtaj_shop', '=', True),
+                ('active', '=', True),
+                ('company_id', '=', company.id),
+            ])
+            shops_total += shop_count
+            shops_by_distributor.append({
+                'company_id': company.id,
+                'name': company.name or '',
+                'code': company.shahtaj_distributor_code or '',
+                'shop_count': shop_count,
+            })
+            # Same definition as Dist overview: field-booked shop sale orders.
+            order_count = SaleOrder.search_count([
+                ('company_id', '=', company.id),
+                ('shahtaj_visit_id', '!=', False),
+                ('date_order', '>=', ops_start),
+                ('date_order', '<=', ops_end),
+            ])
+            orders_total += order_count
+            orders_by_distributor.append({
+                'company_id': company.id,
+                'name': company.name or '',
+                'code': company.shahtaj_distributor_code or '',
+                'order_count': order_count,
+            })
+
         return {
             'distributor_active': Company.search_count(
                 dist_domain + [('active', '=', True)]
@@ -1015,6 +1070,424 @@ class ResCompany(models.Model):
                 ('sale_ok', '=', True),
                 ('default_code', '!=', 'SHAHTAJ-LEGACY'),
             ]),
+            'ops_date': ops_date,
+            'shops_total': shops_total,
+            'shops_by_distributor': shops_by_distributor,
+            'orders_total': orders_total,
+            'orders_by_distributor': orders_by_distributor,
+        }
+
+    @api.model
+    def _shahtaj_hq_active_dist_companies(self, company_id=None):
+        """Active Dist companies for HQ analytics (optional single Dist filter)."""
+        Company = self.sudo().with_context(active_test=False)
+        domain = self._shahtaj_removable_distributor_domain() + [('active', '=', True)]
+        if company_id:
+            domain.append(('id', '=', int(company_id)))
+        return Company.search(domain, order='name asc')
+
+    @api.model
+    def _shahtaj_hq_report_parse_range(self, date_from=None, date_to=None):
+        """Default last 6 calendar months (PKT today). Returns date + UTC datetime bounds."""
+        Portal = self.env['shahtaj.portal.read']
+        today = Portal._pkt_today()
+        try:
+            end = datetime.strptime((date_to or '').strip(), '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            end = today
+        try:
+            start = datetime.strptime((date_from or '').strip(), '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            start = (end.replace(day=1) - timedelta(days=150)).replace(day=1)
+        if start > end:
+            start, end = end, start
+        # Cap to 24 months to keep charts readable.
+        if (end - start).days > 750:
+            start = end - timedelta(days=750)
+        span_days = (end - start).days + 1
+        bucket = 'day' if span_days <= 62 else 'month'
+        start_dt, _ = Portal._pkt_bounds(start.isoformat())
+        _, end_dt = Portal._pkt_bounds(end.isoformat())
+        return start, end, start_dt, end_dt, bucket
+
+    @api.model
+    def _shahtaj_hq_bucket_keys(self, start, end, bucket):
+        keys = []
+        if bucket == 'day':
+            cur = start
+            while cur <= end:
+                keys.append(cur.isoformat())
+                cur += timedelta(days=1)
+            return keys
+        cur = start.replace(day=1)
+        end_month = end.replace(day=1)
+        while cur <= end_month:
+            keys.append(cur.strftime('%Y-%m'))
+            if cur.month == 12:
+                cur = cur.replace(year=cur.year + 1, month=1)
+            else:
+                cur = cur.replace(month=cur.month + 1)
+        return keys
+
+    @api.model
+    def _shahtaj_hq_pkt_bucket(self, dt_value, bucket):
+        """Map stored UTC datetime to PKT day/month bucket key."""
+        if not dt_value:
+            return False
+        if isinstance(dt_value, str):
+            dt_value = fields.Datetime.from_string(dt_value)
+        pkt = dt_value + timedelta(hours=5)
+        if bucket == 'day':
+            return pkt.date().isoformat()
+        return pkt.strftime('%Y-%m')
+
+    @api.model
+    def _shahtaj_hq_label_for_key(self, key, bucket):
+        if bucket == 'day':
+            try:
+                day = datetime.strptime(key, '%Y-%m-%d')
+                return day.strftime('%d %b')
+            except ValueError:
+                return key
+        try:
+            month = datetime.strptime(key + '-01', '%Y-%m-%d')
+            return month.strftime('%b %Y')
+        except ValueError:
+            return key
+
+    @api.model
+    def shahtaj_hq_report_meta(self):
+        """Filter options for HQ network reports (Manufacturer only)."""
+        self._shahtaj_assert_manufacturer_portal()
+        dists = self._shahtaj_hq_active_dist_companies()
+        products = self.env['product.product'].sudo().search([
+            ('sale_ok', '=', True),
+            ('default_code', '!=', 'SHAHTAJ-LEGACY'),
+            ('active', '=', True),
+        ], order='name asc', limit=500)
+        Portal = self.env['shahtaj.portal.read']
+        today = Portal._pkt_today()
+        default_from = (today.replace(day=1) - timedelta(days=150)).replace(day=1)
+        return {
+            'distributors': [
+                {
+                    'id': c.id,
+                    'name': c.name or '',
+                    'code': c.shahtaj_distributor_code or '',
+                }
+                for c in dists
+            ],
+            'products': [
+                {
+                    'id': p.id,
+                    'name': p.display_name or p.name or '',
+                }
+                for p in products
+            ],
+            'default_date_from': default_from.isoformat(),
+            'default_date_to': today.isoformat(),
+        }
+
+    @api.model
+    def shahtaj_hq_report_series(
+        self,
+        report_type='orders',
+        date_from=None,
+        date_to=None,
+        company_id=None,
+        product_id=None,
+        shop_mode='registered',
+    ):
+        """HQ network time-series for Reports charts (Manufacturer only).
+
+        report_type: orders | shops | deliveries | visits | products
+        shop_mode: registered (new in bucket) | total (cumulative)
+        Counts use the same business definitions as Dist overview where possible.
+        """
+        self._shahtaj_assert_manufacturer_portal()
+        report_type = (report_type or 'orders').strip()
+        if report_type not in ('orders', 'shops', 'deliveries', 'visits', 'products'):
+            raise UserError(_('Unknown HQ report type.'))
+
+        dists = self._shahtaj_hq_active_dist_companies(company_id)
+        company_ids = dists.ids
+        start, end, start_dt, end_dt, bucket = self._shahtaj_hq_report_parse_range(
+            date_from, date_to,
+        )
+        keys = self._shahtaj_hq_bucket_keys(start, end, bucket)
+        labels = [self._shahtaj_hq_label_for_key(k, bucket) for k in keys]
+        empty = {
+            'report_type': report_type,
+            'bucket': bucket,
+            'date_from': start.isoformat(),
+            'date_to': end.isoformat(),
+            'labels': labels,
+            'datasets': [],
+            'total': 0,
+            'unit': 'count',
+        }
+        if not company_ids and report_type != 'products':
+            return empty
+        # Products can still run with Dist filter empty → no demand lines.
+        if not company_ids and report_type == 'products':
+            return empty
+
+        range_meta = {
+            'date_from': start.isoformat(),
+            'date_to': end.isoformat(),
+        }
+        if report_type == 'orders':
+            payload = self._shahtaj_hq_series_orders(
+                company_ids, start_dt, end_dt, keys, labels, bucket, dists,
+            )
+        elif report_type == 'shops':
+            payload = self._shahtaj_hq_series_shops(
+                company_ids, start_dt, end_dt, keys, labels, bucket,
+                shop_mode or 'registered',
+            )
+        elif report_type == 'deliveries':
+            payload = self._shahtaj_hq_series_deliveries(
+                company_ids, start, end, keys, labels, bucket,
+            )
+        elif report_type == 'visits':
+            payload = self._shahtaj_hq_series_visits(
+                company_ids, start_dt, end_dt, keys, labels, bucket,
+            )
+        else:
+            payload = self._shahtaj_hq_series_products(
+                company_ids, start_dt, end_dt, keys, labels, bucket, product_id,
+            )
+        payload.update(range_meta)
+        return payload
+
+    @api.model
+    def _shahtaj_hq_fill_series(self, keys, counts_by_key):
+        return [int(counts_by_key.get(k, 0) or 0) for k in keys]
+
+    @api.model
+    def _shahtaj_hq_series_orders(self, company_ids, start_dt, end_dt, keys, labels, bucket, dists):
+        SaleOrder = self.env['sale.order'].sudo()
+        domain = [
+            ('company_id', 'in', company_ids),
+            ('shahtaj_visit_id', '!=', False),
+            ('date_order', '>=', start_dt),
+            ('date_order', '<=', end_dt),
+        ]
+        # Collective: one series. Single Dist filter already applied via company_ids.
+        rows = SaleOrder.search_read(domain, ['date_order', 'company_id'], order='date_order asc')
+        key_set = set(keys)
+        counts = defaultdict(int)
+        for row in rows:
+            key = self._shahtaj_hq_pkt_bucket(row.get('date_order'), bucket)
+            if key and key in key_set:
+                counts[key] += 1
+        data = self._shahtaj_hq_fill_series(keys, counts)
+        label = 'All distributors'
+        if len(company_ids) == 1 and dists:
+            label = dists[0].name or 'Distributor'
+        return {
+            'report_type': 'orders',
+            'bucket': bucket,
+            'labels': labels,
+            'datasets': [{'id': 'orders', 'label': label, 'data': data}],
+            'total': sum(data),
+            'unit': 'orders',
+        }
+
+    @api.model
+    def _shahtaj_hq_series_shops(self, company_ids, start_dt, end_dt, keys, labels, bucket, shop_mode):
+        Partner = self.env['res.partner'].sudo()
+        domain = [
+            ('is_shahtaj_shop', '=', True),
+            ('company_id', 'in', company_ids),
+            ('create_date', '>=', start_dt),
+            ('create_date', '<=', end_dt),
+        ]
+        rows = Partner.with_context(active_test=False).search_read(
+            domain, ['create_date'], order='create_date asc',
+        )
+        key_set = set(keys)
+        counts = defaultdict(int)
+        for row in rows:
+            key = self._shahtaj_hq_pkt_bucket(row.get('create_date'), bucket)
+            if key and key in key_set:
+                counts[key] += 1
+        registered = self._shahtaj_hq_fill_series(keys, counts)
+        if (shop_mode or 'registered') == 'total':
+            # Shops already existing before range start.
+            prior = Partner.with_context(active_test=False).search_count([
+                ('is_shahtaj_shop', '=', True),
+                ('company_id', 'in', company_ids),
+                ('create_date', '<', start_dt),
+            ])
+            running = prior
+            data = []
+            for n in registered:
+                running += n
+                data.append(running)
+            series_label = 'Total shops'
+            total = data[-1] if data else prior
+        else:
+            data = registered
+            series_label = 'Shops registered'
+            total = sum(data)
+        return {
+            'report_type': 'shops',
+            'bucket': bucket,
+            'date_from': '',
+            'date_to': '',
+            'labels': labels,
+            'datasets': [{'id': 'shops', 'label': series_label, 'data': data}],
+            'total': total,
+            'unit': 'shops',
+            'shop_mode': shop_mode or 'registered',
+        }
+
+    @api.model
+    def _shahtaj_hq_series_deliveries(self, company_ids, start, end, keys, labels, bucket):
+        # Dist overview uses scheduled_date (date field) for DM jobs.
+        Delivery = self.env['shahtaj.dm.delivery'].sudo()
+        domain = [
+            ('company_id', 'in', company_ids),
+            ('scheduled_date', '>=', start.isoformat()),
+            ('scheduled_date', '<=', end.isoformat()),
+            ('state', '!=', 'not_ready'),
+        ]
+        rows = Delivery.search_read(domain, ['scheduled_date'], order='scheduled_date asc')
+        counts = defaultdict(int)
+        for row in rows:
+            sched = row.get('scheduled_date')
+            if not sched:
+                continue
+            if bucket == 'day':
+                key = str(sched)
+            else:
+                key = str(sched)[:7]
+            counts[key] += 1
+        data = self._shahtaj_hq_fill_series(keys, counts)
+        return {
+            'report_type': 'deliveries',
+            'bucket': bucket,
+            'date_from': '',
+            'date_to': '',
+            'labels': labels,
+            'datasets': [{'id': 'deliveries', 'label': 'Delivery jobs', 'data': data}],
+            'total': sum(data),
+            'unit': 'jobs',
+        }
+
+    @api.model
+    def _shahtaj_hq_series_visits(self, company_ids, start_dt, end_dt, keys, labels, bucket):
+        Visit = self.env['shahtaj.visit'].sudo()
+        domain = [
+            ('company_id', 'in', company_ids),
+            ('started_at', '>=', start_dt),
+            ('started_at', '<=', end_dt),
+        ]
+        rows = Visit.search_read(domain, ['started_at'], order='started_at asc')
+        key_set = set(keys)
+        counts = defaultdict(int)
+        for row in rows:
+            key = self._shahtaj_hq_pkt_bucket(row.get('started_at'), bucket)
+            if key and key in key_set:
+                counts[key] += 1
+        data = self._shahtaj_hq_fill_series(keys, counts)
+        return {
+            'report_type': 'visits',
+            'bucket': bucket,
+            'date_from': '',
+            'date_to': '',
+            'labels': labels,
+            'datasets': [{'id': 'visits', 'label': 'Shop visits', 'data': data}],
+            'total': sum(data),
+            'unit': 'visits',
+        }
+
+    @api.model
+    def _shahtaj_hq_series_products(self, company_ids, start_dt, end_dt, keys, labels, bucket, product_id):
+        Line = self.env['sale.order.line'].sudo()
+        domain = [
+            ('order_id.company_id', 'in', company_ids),
+            ('order_id.shahtaj_visit_id', '!=', False),
+            ('order_id.date_order', '>=', start_dt),
+            ('order_id.date_order', '<=', end_dt),
+            ('product_id', '!=', False),
+        ]
+        if product_id:
+            domain.append(('product_id', '=', int(product_id)))
+        rows = Line.search_read(
+            domain,
+            ['product_id', 'product_uom_qty', 'order_id'],
+        )
+        if not rows:
+            return {
+                'report_type': 'products',
+                'bucket': bucket,
+                'date_from': '',
+                'date_to': '',
+                'labels': labels,
+                'datasets': [],
+                'total': 0,
+                'unit': 'qty',
+            }
+        order_ids = list({r['order_id'][0] for r in rows if r.get('order_id')})
+        orders = {
+            o.id: o.date_order
+            for o in self.env['sale.order'].sudo().browse(order_ids)
+        }
+        # product_id -> bucket -> qty
+        by_product = defaultdict(lambda: defaultdict(float))
+        totals = defaultdict(float)
+        for row in rows:
+            pid = row['product_id'][0] if row.get('product_id') else False
+            if not pid:
+                continue
+            oid = row['order_id'][0] if row.get('order_id') else False
+            key = self._shahtaj_hq_pkt_bucket(orders.get(oid), bucket)
+            if not key:
+                continue
+            qty = float(row.get('product_uom_qty') or 0.0)
+            by_product[pid][key] += qty
+            totals[pid] += qty
+
+        if product_id:
+            selected = [int(product_id)]
+        else:
+            # Top products by demand — keeps multi-line charts readable.
+            selected = [
+                pid for pid, _qty in sorted(
+                    totals.items(), key=lambda item: item[1], reverse=True,
+                )[:8]
+            ]
+
+        Product = self.env['product.product'].sudo()
+        names = {
+            p.id: (p.display_name or p.name or str(p.id))
+            for p in Product.browse(selected)
+        }
+        datasets = []
+        grand = 0.0
+        for pid in selected:
+            data = [
+                float_round(by_product[pid].get(k, 0.0), precision_digits=2)
+                for k in keys
+            ]
+            grand += sum(data)
+            datasets.append({
+                'id': f'product_{pid}',
+                'label': names.get(pid, str(pid)),
+                'data': data,
+            })
+        # Fix date_from/date_to in orders series - I'll fix orders return dates properly below
+        return {
+            'report_type': 'products',
+            'bucket': bucket,
+            'date_from': '',
+            'date_to': '',
+            'labels': labels,
+            'datasets': datasets,
+            'total': float_round(grand, precision_digits=2),
+            'unit': 'qty',
         }
 
     @api.model

@@ -123,18 +123,24 @@ class ProductTemplate(models.Model):
             template.shahtaj_catalog_readonly = not can_manage
 
     def _sync_shahtaj_supplierinfo(self):
+        """Keep HQ vendor pricelist aligned with network Dist purchase price (Cost)."""
         SupplierInfo = self.env['product.supplierinfo'].sudo()
         for template in self:
             vendor = template.shahtaj_vendor_id
             if vendor:
+                price = template.standard_price or 0.0
                 existing = template.sudo().seller_ids.filtered(lambda s: s.partner_id == vendor)
-                if not existing:
+                if existing:
+                    # Drop duplicate vendor rows; keep one HQ price.
+                    (existing - existing[:1]).unlink()
+                    existing[:1].write({'price': price, 'min_qty': 1.0})
+                else:
                     template.sudo().seller_ids.unlink()
                     SupplierInfo.create({
                         'product_tmpl_id': template.id,
                         'partner_id': vendor.id,
                         'min_qty': 1.0,
-                        'price': template.standard_price or 0.0,
+                        'price': price,
                     })
             else:
                 template.sudo().seller_ids.unlink()
@@ -457,7 +463,7 @@ class ProductTemplate(models.Model):
             ).filtered(lambda variant: not variant.active)
             if inactive_variants:
                 inactive_variants.write({'active': True})
-        if 'shahtaj_vendor_id' in vals:
+        if 'shahtaj_vendor_id' in vals or 'standard_price' in vals:
             self._sync_shahtaj_supplierinfo()
         return res
     def _shahtaj_assert_can_manage_catalog(self):

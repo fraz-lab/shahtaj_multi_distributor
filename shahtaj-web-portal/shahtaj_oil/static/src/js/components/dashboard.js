@@ -34,9 +34,10 @@ import { FieldReports } from "./field_reports";
 import { ConfirmModal } from "./confirm_modal";
 import { HqDistributors } from "./hq/hq_distributors";
 import { HqCatalog } from "./hq/hq_catalog";
+import { HqReports } from "./hq/hq_reports";
 
 export class ShahtajDashboard extends Component {
-    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog }; 
+    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog, HqReports }; 
 
     setup() {
         this.orm = useService("orm");
@@ -122,6 +123,11 @@ export class ShahtajDashboard extends Component {
                 distributor_active: 0,
                 distributor_archived: 0,
                 product_count: 0,
+                ops_date: this.todayStr,
+                shops_total: 0,
+                shops_by_distributor: [],
+                orders_total: 0,
+                orders_by_distributor: [],
             },
             // Tracks which accordion menus are currently expanded
             expandedMenus: {
@@ -309,8 +315,21 @@ export class ShahtajDashboard extends Component {
                 "res.company",
                 "shahtaj_hq_portal_stats",
                 [],
+                { ops_date: this.state.opsDate || this.todayStr },
             );
-            this.state.hqStats = Object.assign({}, this.state.hqStats, stats || {});
+            this.state.hqStats = Object.assign({}, this.state.hqStats, {
+                distributor_active: 0,
+                distributor_archived: 0,
+                product_count: 0,
+                ops_date: this.state.opsDate || this.todayStr,
+                shops_total: 0,
+                shops_by_distributor: [],
+                orders_total: 0,
+                orders_by_distributor: [],
+            }, stats || {});
+            if (stats?.ops_date && stats.ops_date !== this.state.opsDate) {
+                this.state.opsDate = stats.ops_date;
+            }
         } catch (error) {
             console.error("Failed to fetch HQ stats", error);
         } finally {

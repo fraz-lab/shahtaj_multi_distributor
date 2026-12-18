@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.HqReports" owl="1">
+        <style>
+            .hq-report-shell { min-width: 0; }
+            .hq-report-pill {
+                border: 1px solid #e2e8f0;
+                background: #fff;
+                color: #475569;
+                font-weight: 700;
+                font-size: 0.82rem;
+                border-radius: 999px;
+                padding: 0.4rem 0.95rem;
+                transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+            }
+            .hq-report-pill:hover { border-color: #94a3b8; color: #0f172a; }
+            .hq-report-pill.is-active {
+                background: #0f172a;
+                border-color: #0f172a;
+                color: #fff;
+            }
+            .hq-report-card {
+                background: #fff;
+                border: 1px solid #e2e8f0;
+                border-radius: 1rem;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+            }
+            .hq-report-chart-wrap {
+                position: relative;
+                height: min(52vh, 420px);
+                min-height: 260px;
+                opacity: 0.35;
+                transform: translateY(4px);
+                transition: opacity 0.28s ease, transform 0.28s ease;
+            }
+            .hq-report-chart-wrap.is-ready {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            .hq-report-chart-wrap.is-loading {
+                opacity: 0.45;
+            }
+            .hq-report-metric {
+                font-size: clamp(1.6rem, 3vw, 2.1rem);
+                font-weight: 800;
+                color: #0f172a;
+                letter-spacing: -0.02em;
+                line-height: 1.1;
+            }
+            .hq-report-filters .form-select,
+            .hq-report-filters .form-control {
+                border-radius: 0.65rem;
+                border-color: #e2e8f0;
+                font-weight: 600;
+                color: #0f172a;
+            }
+            @media (max-width: 767.98px) {
+                .hq-report-chart-wrap { height: 280px; min-height: 220px; }
+            }
+        </style>
+
+        <div class="hq-report-shell">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-1">Analytical Reports</h2>
+                    <div class="text-muted small">
+                        <t t-esc="this.reportTitle"/> trends across distributors —
+                        <t t-esc="this.bucketLabel"/> buckets from exact field data.
+                    </div>
+                </div>
+                <button class="btn btn-dark fw-bold px-3 py-2 rounded-3"
+                        t-on-click="onRefresh"
+                        t-att-disabled="this.state.isLoadingSeries or this.state.isLoadingMeta">
+                    <span t-if="this.state.isLoadingSeries" class="spinner-border spinner-border-sm me-2" role="status"/>
+                    <i t-else="" class="fa fa-refresh me-2"/>
+                    Refresh
+                </button>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <t t-foreach="this.reportTabs" t-as="tab" t-key="tab.id">
+                    <button type="button"
+                            class="hq-report-pill"
+                            t-att-class="{'is-active': this.state.reportType === tab.id}"
+                            t-on-click="() => this.onReportTab(tab.id)">
+                        <t t-esc="tab.label"/>
+                    </button>
+                </t>
+            </div>
+
+            <div class="hq-report-card p-3 p-md-4 mb-3 hq-report-filters">
+                <div class="row g-3 align-items-end">
+                    <div class="col-6 col-md-3">
+                        <label class="small fw-bold text-muted mb-1 d-block">From</label>
+                        <input type="date" class="form-control"
+                               t-model="this.state.dateFrom"
+                               t-on-change="onFilterChange"
+                               t-att-disabled="this.state.isLoadingSeries"/>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="small fw-bold text-muted mb-1 d-block">To</label>
+                        <input type="date" class="form-control"
+                               t-model="this.state.dateTo"
+                               t-on-change="onFilterChange"
+                               t-att-disabled="this.state.isLoadingSeries"/>
+                    </div>
+                    <div class="col-12 col-md-3" t-if="this.showDistFilter">
+                        <label class="small fw-bold text-muted mb-1 d-block">Distributor</label>
+                        <select class="form-select"
+                                t-model="this.state.companyId"
+                                t-on-change="onFilterChange"
+                                t-att-disabled="this.state.isLoadingSeries or this.state.isLoadingMeta">
+                            <option value="all">All distributors</option>
+                            <t t-foreach="this.state.distributors" t-as="dist" t-key="dist.id">
+                                <option t-att-value="dist.id">
+                                    <t t-esc="dist.name"/>
+                                    <t t-if="dist.code"> (<t t-esc="dist.code"/>)</t>
+                                </option>
+                            </t>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3" t-if="this.showShopMode">
+                        <label class="small fw-bold text-muted mb-1 d-block">Shop metric</label>
+                        <select class="form-select"
+                                t-model="this.state.shopMode"
+                                t-on-change="onFilterChange"
+                                t-att-disabled="this.state.isLoadingSeries">
+                            <option value="registered">Registered in period</option>
+                            <option value="total">Total shops (cumulative)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3" t-if="this.showProductFilter">
+                        <label class="small fw-bold text-muted mb-1 d-block">Product</label>
+                        <select class="form-select"
+                                t-model="this.state.productId"
+                                t-on-change="onFilterChange"
+                                t-att-disabled="this.state.isLoadingSeries or this.state.isLoadingMeta">
+                            <option value="all">Top products (collective)</option>
+                            <t t-foreach="this.state.products" t-as="prod" t-key="prod.id">
+                                <option t-att-value="prod.id" t-esc="prod.name"/>
+                            </t>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-3">
+                    <div class="hq-report-card p-3 h-100">
+                        <div class="small text-muted fw-bold text-uppercase mb-1" t-esc="this.totalLabel"/>
+                        <div class="hq-report-metric" t-esc="this.state.series.total"/>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hq-report-card p-3 h-100">
+                        <div class="small text-muted fw-bold text-uppercase mb-1">Bucket</div>
+                        <div class="hq-report-metric" style="font-size: 1.35rem;" t-esc="this.bucketLabel"/>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hq-report-card p-3 h-100">
+                        <div class="small text-muted fw-bold text-uppercase mb-1">Range start</div>
+                        <div class="fw-bold text-dark" t-esc="this.state.series.date_from or this.state.dateFrom or '—'"/>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hq-report-card p-3 h-100">
+                        <div class="small text-muted fw-bold text-uppercase mb-1">Range end</div>
+                        <div class="fw-bold text-dark" t-esc="this.state.series.date_to or this.state.dateTo or '—'"/>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hq-report-card p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark" t-esc="this.reportTitle"/>
+                        <small class="text-muted">Gradient area-line · updates when filters change</small>
+                    </div>
+                    <span t-if="this.state.isLoadingSeries" class="small text-muted">
+                        <i class="fa fa-circle-o-notch fa-spin me-1"/> Updating…
+                    </span>
+                </div>
+                <div t-att-class="{
+                    'hq-report-chart-wrap': true,
+                    'is-ready': this.state.fadeIn and !this.state.isLoadingSeries,
+                    'is-loading': this.state.isLoadingSeries,
+                }">
+                    <canvas t-ref="hqReportChart"/>
+                </div>
+                <div t-if="!(this.state.series.datasets or []).length and !this.state.isLoadingSeries"
+                     class="text-center text-muted small py-3">
+                    No data in this range yet. Create Dist activity (shops, visits, orders) to populate the chart.
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
