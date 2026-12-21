@@ -1,19 +1,21 @@
 /** @odoo-module **/
 
+import { shahtajCompanyDomain, shahtajShopDomain } from "../../shahtaj_access";
+
 let dashboard = null;
 let dashboardPromise = null;
 
 async function fetchDashboard(orm) {
-    const includeArchivedDomain = ['|', ['active', '=', true], ['active', '=', false]];
+    const includeArchivedDomain = shahtajCompanyDomain(['|', ['active', '=', true], ['active', '=', false]]);
     const [areas, routes, archivedShops, bookerGroups] = await Promise.all([
         orm.searchRead("shahtaj.zone", includeArchivedDomain, ["id", "name", "active", "route_count"]),
         orm.searchRead("shahtaj.route", includeArchivedDomain, ["id", "name", "zone_id", "shop_count", "active"]),
-        orm.searchRead("res.partner", [["is_shahtaj_shop", "=", true], ["active", "=", false]], ["id", "name", "owner_name", "shahtaj_routes_display", "shahtaj_route_tag", "active"]),
+        orm.searchRead("res.partner", shahtajShopDomain([["active", "=", false]]), ["id", "name", "owner_name", "shahtaj_routes_display", "shahtaj_route_tag", "active"]),
         orm.call(
             "res.partner",
             "read_group",
             [
-                [["is_shahtaj_shop", "=", true], ["registered_by_id", "!=", false]],
+                shahtajShopDomain([["registered_by_id", "!=", false]]),
                 ["registered_by_id"],
                 ["registered_by_id"],
             ],

@@ -3,7 +3,7 @@
 import { Component, useState, onWillStart, onMounted, onWillUnmount, useEffect, useRef, onWillUpdateProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { ConfirmModal } from "../confirm_modal";
-import { hasFinancialAccess } from "../../shahtaj_access";
+import { hasFinancialAccess, shahtajCompanyDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { filterOptionValue, setScalarFilter } from "../../shahtaj_filter_ui";
 import { applyTerritoryDashboardToState, getTerritoryDashboard } from "./territory_cache";
@@ -319,7 +319,7 @@ export class TerritoryBase extends Component {
     }
 
     _shopsListDomain() {
-        const domain = [['is_shahtaj_shop', '=', true], ['active', '=', true]];
+        const domain = shahtajShopDomain([['active', '=', true]]);
         if (this.state.shopSearchQuery) {
             domain.push('|', ['name', 'ilike', this.state.shopSearchQuery], ['owner_name', 'ilike', this.state.shopSearchQuery]);
         }
@@ -451,14 +451,14 @@ export class TerritoryBase extends Component {
                 model = 'shahtaj.zone';
                 fields = ["id", "name", "active", "route_count"];
                 targetState = 'tableAreas';
-                domain = [['active', '=', true]]; // FIX: Only fetch active
+                domain = shahtajCompanyDomain([['active', '=', true]]);
                 if (this.state.areaSearchQuery) domain.push(['name', 'ilike', this.state.areaSearchQuery]);
             } 
             else if (tab === 'routes') {
                 model = 'shahtaj.route';
                 fields = ["id", "name", "zone_id", "shop_count", "unassigned_shop_count", "active"];
                 targetState = 'tableRoutes';
-                domain = [['active', '=', true]];
+                domain = shahtajCompanyDomain([['active', '=', true]]);
                 if (this.state.routeSearchQuery) domain.push(['name', 'ilike', this.state.routeSearchQuery]);
                 if (this.state.routeFilterZone !== 'all') domain.push(['zone_id', '=', parseInt(this.state.routeFilterZone)]);
             } 
@@ -474,12 +474,11 @@ export class TerritoryBase extends Component {
                 this.orm.searchRead(model, domain, fields, { limit: pag.limit, offset: (pag.page - 1) * pag.limit, order: "id desc" }),
             ];
             if (tab === 'routes') {
-                const assignedDomain = [
-                    ['is_shahtaj_shop', '=', true],
+                const assignedDomain = shahtajShopDomain([
                     ['active', '=', true],
                     ['shop_approval_state', '=', 'approved'],
                     ['route_ids', '!=', false],
-                ];
+                ]);
                 if (this.state.routeFilterZone !== 'all') {
                     assignedDomain.push(['route_ids.zone_id', '=', parseInt(this.state.routeFilterZone)]);
                 }
@@ -696,12 +695,11 @@ export class TerritoryBase extends Component {
             const pag = this.state.pagination.routeChecklist;
             const routeId = this.state.selectedRouteDetails.id;
             // Assigned shops on this route only.
-            let domain = [
-                ['is_shahtaj_shop', '=', true],
+            let domain = shahtajShopDomain([
                 ['active', '=', true],
                 ['shop_approval_state', '=', 'approved'],
                 ['route_ids', 'in', [routeId]],
-            ];
+            ]);
 
             if (this.state.routeChecklistSearchQuery) {
                 domain.push('|', ['name', 'ilike', this.state.routeChecklistSearchQuery], ['owner_name', 'ilike', this.state.routeChecklistSearchQuery]);
@@ -791,12 +789,11 @@ export class TerritoryBase extends Component {
         try {
             const pag = this.state.pagination.addShops;
             const routeId = this.state.selectedRouteDetails.id;
-            let domain = [
-                ['is_shahtaj_shop', '=', true],
+            let domain = shahtajShopDomain([
                 ['active', '=', true],
                 ['shop_approval_state', '=', 'approved'],
                 ['route_ids', 'not in', [routeId]],
-            ];
+            ]);
             if (this.state.addShopSearchQuery) {
                 domain.push(
                     '|',
@@ -1017,7 +1014,7 @@ export class TerritoryBase extends Component {
         try {
             const pag = this.state.pagination.addRoutes;
             const assigned = this.state.selectedShopDetails.route_ids || [];
-            let domain = [['active', '=', true]];
+            let domain = shahtajCompanyDomain([['active', '=', true]]);
             if (assigned.length) {
                 domain.push(['id', 'not in', assigned]);
             }

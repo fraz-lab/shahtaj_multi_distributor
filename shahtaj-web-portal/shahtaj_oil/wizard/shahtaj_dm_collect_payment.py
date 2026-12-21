@@ -9,17 +9,22 @@ class ShahtajDmCollectPayment(models.TransientModel):
     _name = 'shahtaj.dm.collect.payment'
     _description = 'Collect Shop Payment into DM Wallet'
 
+    company_id = fields.Many2one(
+        'res.company',
+        required=True,
+        default=lambda self: self.env.company,
+    )
     delivery_man_id = fields.Many2one(
         'res.users',
         string='Delivery Man',
         required=True,
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     partner_id = fields.Many2one(
         'res.partner',
         string='Shop',
         required=True,
-        domain="[('is_shahtaj_shop', '=', True), ('shop_approval_state', '=', 'approved')]",
+        domain="[('is_shahtaj_shop', '=', True), ('shop_approval_state', '=', 'approved'), ('company_id', '=', company_id)]",
     )
     delivery_id = fields.Many2one('shahtaj.dm.delivery', string='Delivery Job')
     currency_id = fields.Many2one(
@@ -309,7 +314,7 @@ class ShahtajDmWalletSettle(models.TransientModel):
         'res.users',
         string='Delivery Man',
         required=True,
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     currency_id = fields.Many2one(
         'res.currency',
@@ -330,9 +335,14 @@ class ShahtajDmWalletSettle(models.TransientModel):
         'account.journal',
         string='Deposit To',
         required=True,
-        domain="[('type', 'in', ('bank', 'cash')), ('code', '!=', 'DMCASH')]",
+        domain="[('type', 'in', ('bank', 'cash')), ('code', 'not in', ('DMCAS', 'DMCASH')), ('company_id', '=', company_id)]",
     )
     notes = fields.Text(string='Notes')
+    company_id = fields.Many2one(
+        'res.company',
+        required=True,
+        default=lambda self: self.env.company,
+    )
 
     @api.model
     def default_get(self, fields_list):

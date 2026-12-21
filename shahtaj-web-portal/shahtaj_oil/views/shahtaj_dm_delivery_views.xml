@@ -26,7 +26,6 @@
                        decoration-info="payment_state == 'in_payment'"
                        decoration-success="payment_state == 'paid'"/>
                 <field name="currency_id" column_invisible="1"/>
-                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
             </list>
         </field>
     </record>
@@ -76,6 +75,7 @@
                             string="Today's Load" class="btn-primary" icon="fa-truck"
                             groups="shahtaj_oil.group_shahtaj_delivery_man"/>
                 </header>
+                <field name="company_id" column_invisible="1"/>
                 <field name="scheduled_date" optional="show"/>
                 <field name="schedule_status" string="Schedule" widget="badge" optional="show"
                        decoration-danger="schedule_status in ('overdue', 'unscheduled')"
@@ -275,6 +275,7 @@
                         <group string="Delivery Info">
                             <field name="shahtaj_processing_locked" invisible="1"/>
                             <field name="shahtaj_can_edit_schedule" invisible="1"/>
+                            <field name="company_id" invisible="1"/>
                             <field name="delivery_man_id"
                                    readonly="shahtaj_processing_locked"/>
                             <field name="scheduled_date"

@@ -223,11 +223,13 @@ class ShahtajPortalRead(models.AbstractModel):
                 'totalRoutes': self._count('shahtaj.route', [('active', '=', True)]),
                 'totalShops': self._count('res.partner', [
                     ('is_shahtaj_shop', '=', True), ('active', '=', True),
+                    ('company_id', '=', self.env.company.id),
                 ]),
                 'pendingShops': self._count('res.partner', [
                     ('is_shahtaj_shop', '=', True),
                     ('active', '=', True),
                     ('shop_approval_state', '=', 'pending'),
+                    ('company_id', '=', self.env.company.id),
                 ]),
                 'shopsRegisteredByOb': self._count('res.partner', [
                     ('is_shahtaj_shop', '=', True),
@@ -235,10 +237,15 @@ class ShahtajPortalRead(models.AbstractModel):
                     ('registered_by_id.shahtaj_is_order_booker', '=', True),
                     ('create_date', '>=', reg_start),
                     ('create_date', '<=', reg_end),
+                    ('company_id', '=', self.env.company.id),
                 ]),
             })
         if 'staffBookers' in cards:
-            booker_domain = [('shahtaj_is_order_booker', '=', True), ('active', '=', True)]
+            booker_domain = [
+                ('shahtaj_is_order_booker', '=', True),
+                ('active', '=', True),
+                ('company_id', '=', self.env.company.id),
+            ]
             result.update({
                 'totalBookers': self._count('res.users', booker_domain),
                 'onlineBookers': self._count('res.users', booker_domain + [
@@ -286,7 +293,11 @@ class ShahtajPortalRead(models.AbstractModel):
                 'activeTargets': self._count('shahtaj.visit.target', [('active', '=', True)]),
             })
         if 'deliveryMen' in cards:
-            dm_domain = [('shahtaj_is_delivery_man', '=', True), ('active', '=', True)]
+            dm_domain = [
+                ('shahtaj_is_delivery_man', '=', True),
+                ('active', '=', True),
+                ('company_id', '=', self.env.company.id),
+            ]
             result.update({
                 'totalDeliveryMen': self._count('res.users', dm_domain),
                 'onlineDeliveryMen': self._count('res.users', dm_domain + [

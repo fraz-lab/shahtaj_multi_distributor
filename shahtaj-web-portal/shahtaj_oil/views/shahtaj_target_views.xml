@@ -6,6 +6,7 @@
         <field name="model">shahtaj.visit.target</field>
         <field name="arch" type="xml">
             <list>
+                <field name="company_id" column_invisible="1"/>
                 <field name="order_booker_id"/>
                 <field name="date_start"/>
                 <field name="date_end"/>
@@ -38,6 +39,7 @@
                 <sheet>
                     <group>
                         <group>
+                            <field name="company_id" invisible="1"/>
                             <field name="order_booker_id" required="1"/>
                             <field name="date_start" required="1"/>
                             <field name="date_end" required="1"/>

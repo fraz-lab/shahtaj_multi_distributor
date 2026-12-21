@@ -2,14 +2,17 @@
 
 import { Component, useState, useRef, onWillUnmount } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { shahtajShopDomain } from "../../shahtaj_access";
 
 const QUICK_LIMIT = 8;
 const PAGE_SIZE = 20;
-const SHOP_DOMAIN = [
-    ["is_shahtaj_shop", "=", true],
-    ["shop_approval_state", "=", "approved"],
-    ["active", "=", true],
-];
+
+function shopDomain() {
+    return shahtajShopDomain([
+        ["shop_approval_state", "=", "approved"],
+        ["active", "=", true],
+    ]);
+}
 
 export class ShopFilter extends Component {
     static template = "shahtaj_oil.ShopFilter";
@@ -85,7 +88,7 @@ export class ShopFilter extends Component {
         try {
             this.state.quickShops = await this.orm.searchRead(
                 "res.partner",
-                SHOP_DOMAIN,
+                shopDomain(),
                 ["id", "name"],
                 { order: "name asc", limit: QUICK_LIMIT }
             ) || [];
@@ -128,7 +131,7 @@ export class ShopFilter extends Component {
     }
 
     _modalDomain() {
-        const domain = SHOP_DOMAIN.slice();
+        const domain = shopDomain();
         const term = (this.state.modalSearch || "").trim();
         if (term) {
             domain.push(["name", "ilike", term]);

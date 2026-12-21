@@ -2,7 +2,7 @@
 
 import { Component, useState, onMounted, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy } from "../shahtaj_access";
+import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajCompanyDomain, shahtajDeliveryManDomain, shahtajLiquidityJournalDomain, shahtajShopDomain } from "../shahtaj_access";
 import { printFilter, printListPdf } from "../shahtaj_list_export";
 import { filterOptionValue, setFilterField } from "../shahtaj_filter_ui";
 
@@ -204,7 +204,7 @@ export class BankTransactions extends Component {
 
     async loadLookupJournals() {
         this.state.lookupJournals = await this.orm.searchRead(
-            "account.journal", [["type", "in", ["bank", "cash"]]], ["id", "name"]
+            "account.journal", shahtajLiquidityJournalDomain({ excludeWallet: false }), ["id", "name"]
         );
     }
 
@@ -212,13 +212,13 @@ export class BankTransactions extends Component {
         const [journals, deliveryMen] = await Promise.all([
             this.orm.searchRead(
                 "account.journal",
-                [["type", "in", ["bank", "cash"]], ["code", "!=", "DMCASH"]],
+                shahtajLiquidityJournalDomain(),
                 ["id", "name"],
                 { order: "name asc" },
             ),
             this.orm.searchRead(
                 "res.users",
-                [["shahtaj_is_delivery_man", "=", true], ["active", "=", true]],
+                shahtajDeliveryManDomain({ activeOnly: true }),
                 ["id", "name"],
                 { order: "name asc" },
             ),
@@ -272,7 +272,7 @@ export class BankTransactions extends Component {
                 this.state.pagination.transactions.total = pageResult.total || 0;
                 this.state.tableTransactions = rows;
             }else if (tab === 'journals') {
-                let domain = [["type", "in", ["bank", "cash"]]];
+                let domain = shahtajCompanyDomain([["type", "in", ["bank", "cash"]]]);
                 if (filters.search) domain.push(['name', 'ilike', filters.search]);
                 
                 const [total, records] = await Promise.all([
@@ -450,7 +450,7 @@ export class BankTransactions extends Component {
             const [shops, bills] = await Promise.all([
                 this.orm.searchRead(
                     "res.partner",
-                    [["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]],
+                    shahtajShopDomain([["shop_approval_state", "=", "approved"]]),
                     ["outstanding_balance"]
                 ),
                 this.orm.searchRead(

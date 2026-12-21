@@ -13,6 +13,7 @@
                         <field name="order_booker_id"/>
                         <field name="amount_total"/>
                         <field name="currency_id" invisible="1"/>
+                        <field name="company_id" invisible="1"/>
                     </group>
                     <group string="Allocation &amp; Delivery">
                         <field name="allocation_html" nolabel="1" colspan="2"/>
@@ -26,6 +27,7 @@
                 </div>
                 <field name="job_ids" nolabel="1" mode="list,form">
                     <list>
+                        <field name="company_id" column_invisible="1"/>
                         <field name="delivery_man_id"/>
                         <field name="scheduled_date"/>
                         <field name="qty_assigned_total" sum="Assigned"/>
@@ -42,6 +44,7 @@
                     </list>
                     <form string="Delivery Man Share">
                         <group>
+                            <field name="company_id" invisible="1"/>
                             <field name="delivery_man_id"/>
                             <field name="scheduled_date"/>
                             <field name="existing_job_id" readonly="1"

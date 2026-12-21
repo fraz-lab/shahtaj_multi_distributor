@@ -56,39 +56,40 @@ class ShahtajDeliveryManHub(models.TransientModel):
         SaleOrder = self.env['sale.order'].sudo()
         DaySession = self.env['shahtaj.dm.day.session'].sudo()
         today = fields.Date.context_today(self)
+        company_domain = [('company_id', '=', self.env.company.id)]
 
         for hub in self:
-            hub.delivery_man_count = Users.search_count([
+            hub.delivery_man_count = Users.search_count(company_domain + [
                 ('shahtaj_is_delivery_man', '=', True),
                 ('active', '=', True),
             ])
-            hub.dm_jobs_today_count = DmDelivery.search_count([
+            hub.dm_jobs_today_count = DmDelivery.search_count(company_domain + [
                 ('scheduled_date', '=', today),
                 ('state', '!=', 'not_ready'),
             ])
-            hub.dm_jobs_active_count = DmDelivery.search_count([
+            hub.dm_jobs_active_count = DmDelivery.search_count(company_domain + [
                 ('state', 'in', ('ready', 'picked', 'partial')),
             ])
-            hub.dispatch_orders_count = SaleOrder.search_count([
+            hub.dispatch_orders_count = SaleOrder.search_count(company_domain + [
                 ('state', 'in', ('sale', 'done')),
                 ('shahtaj_delivery_status', 'in', ('pending', 'partial')),
                 ('partner_id.shahtaj_is_walk_in', '!=', True),
             ])
-            hub.dm_tasks_today_pending = DmDelivery.search_count([
+            hub.dm_tasks_today_pending = DmDelivery.search_count(company_domain + [
                 ('scheduled_date', '=', today),
                 ('state', 'not in', ('delivered', 'returned')),
             ])
             hub.dm_jobs_overdue_count = DmDelivery.search_count(
-                DmDelivery._shahtaj_overdue_open_jobs_domain(today),
+                company_domain + DmDelivery._shahtaj_overdue_open_jobs_domain(today),
             )
-            hub.dm_out_on_route_count = DaySession.search_count([
+            hub.dm_out_on_route_count = DaySession.search_count(company_domain + [
                 ('session_date', '=', today),
                 ('state', '=', 'on_the_way'),
             ])
-            hub.dm_deliveries_in_transit = DmDelivery.search_count([
+            hub.dm_deliveries_in_transit = DmDelivery.search_count(company_domain + [
                 ('field_state', '=', 'in_transit'),
             ])
-            hub.walk_in_order_count = SaleOrder.search_count([
+            hub.walk_in_order_count = SaleOrder.search_count(company_domain + [
                 ('partner_id.shahtaj_is_walk_in', '=', True),
             ])
 

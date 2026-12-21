@@ -35,8 +35,12 @@ body.o_shahtaj_custom_portal .o_user_menu {
     display: block !important;
 }
 
-/* Hide debug DB name under avatar in the top bar button. */
+/* Show the logged-in user name beside the avatar; keep the debug DB name hidden. */
 body.o_shahtaj_custom_portal .o_user_menu .oe_topbar_name {
+    display: inline-block !important;
+}
+
+body.o_shahtaj_custom_portal .o_user_menu .oe_topbar_name mark {
     display: none !important;
 }
 

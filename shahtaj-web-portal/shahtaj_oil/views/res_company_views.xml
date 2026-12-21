@@ -11,6 +11,12 @@
                 <field name="phone"/>
                 <field name="email"/>
                 <field name="active"/>
+                <button name="action_shahtaj_restore_distributor"
+                        type="object"
+                        string="Restore"
+                        class="btn-link"
+                        invisible="active"
+                        confirm="Restore this distributor company and its staff?"/>
             </list>
         </field>
     </record>
@@ -22,6 +28,12 @@
         <field name="arch" type="xml">
             <form string="Distributor Company" create="0" delete="0">
                 <header groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                    <button name="action_shahtaj_restore_distributor"
+                            type="object"
+                            string="Restore Distributor"
+                            class="btn-primary"
+                            invisible="active or not shahtaj_is_distributor_company"
+                            confirm="Restore this distributor company and its staff?"/>
                     <button name="action_shahtaj_open_delete_distributor_wizard"
                             type="object"
                             string="Archive / Delete Distributor"
@@ -66,10 +78,17 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="before">
                 <header groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system">
+                    <button name="action_shahtaj_restore_distributor"
+                            type="object"
+                            string="Restore Distributor"
+                            class="btn-primary"
+                            invisible="active or not shahtaj_is_distributor_company"
+                            confirm="Restore this distributor company and its staff?"/>
                     <button name="action_shahtaj_open_delete_distributor_wizard"
                             type="object"
                             string="Archive / Delete Distributor"
                             class="btn-secondary"
+                            invisible="not shahtaj_is_distributor_company"
                             confirm="Open archive/delete wizard for this distributor company?"/>
                 </header>
             </xpath>

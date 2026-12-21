@@ -28,6 +28,15 @@ class ResCompany(models.Model):
         copy=False,
         help='Optional short code for the distributor (e.g. ISB-01).',
     )
+    shahtaj_archived_user_ids = fields.Many2many(
+        'res.users',
+        'shahtaj_company_archived_user_rel',
+        'company_id',
+        'user_id',
+        string='Users Archived With Distributor',
+        copy=False,
+        help='Dist staff deactivated by HQ archive, restored with the company.',
+    )
 
     @api.model
     def _shahtaj_main_company(self):
@@ -89,6 +98,58 @@ class ResCompany(models.Model):
             ('shahtaj_vendor_id', '=', False),
             ('shahtaj_vendor_id', '!=', partner.id),
         ]).write({'shahtaj_vendor_id': partner.id})
+        # Align HQ vendor pricelist with HQ catalog price for Dist POs.
+        Template.search([
+            ('default_code', '!=', 'SHAHTAJ-LEGACY'),
+            ('sale_ok', '=', True),
+        ])._sync_shahtaj_supplierinfo()
+        # Dist POs buy from HQ. Multi-company defaults HQ vendor stock to
+        # Inter-company transit, which leaves receipt qty at 0.
+        self._shahtaj_ensure_all_hq_vendor_stock_locations()
+        return True
+
+    @api.model
+    def _shahtaj_standard_partner_stock_locations(self):
+        """Shared Vendors / Customers locations used by Dist HQ purchase flow."""
+        supplier = self.env.ref(
+            'stock.stock_location_suppliers',
+            raise_if_not_found=False,
+        )
+        customer = self.env.ref(
+            'stock.stock_location_customers',
+            raise_if_not_found=False,
+        )
+        return supplier, customer
+
+    def _shahtaj_ensure_hq_vendor_stock_locations(self):
+        """Keep HQ vendor receipts on Vendors, not empty Inter-company transit.
+
+        Odoo multi-company sets company partners' supplier/customer locations to
+        Inter-company transit. Dist POs do not create a matching HQ delivery, so
+        transit stays empty and receipt Done qty stays 0.
+        """
+        self.ensure_one()
+        hq_partner = self._shahtaj_hq_vendor_partner()
+        if not hq_partner:
+            return True
+        supplier, customer = self._shahtaj_standard_partner_stock_locations()
+        if not supplier:
+            return True
+        vals = {'property_stock_supplier': supplier.id}
+        if customer:
+            vals['property_stock_customer'] = customer.id
+        hq_partner.sudo().with_company(self).write(vals)
+        return True
+
+    @api.model
+    def _shahtaj_ensure_all_hq_vendor_stock_locations(self):
+        """Upgrade/create: HQ vendor stock locations for HQ and every Dist."""
+        hq = self._shahtaj_main_company()
+        if hq:
+            hq._shahtaj_ensure_hq_vendor_stock_locations()
+        Company = self.sudo().with_context(active_test=False)
+        for company in Company.search(self._shahtaj_removable_distributor_domain()):
+            company._shahtaj_ensure_hq_vendor_stock_locations()
         return True
 
     @api.model
@@ -265,6 +326,7 @@ class ResCompany(models.Model):
             ('shop_approval_state', '=', 'approved'),
             ('legacy_balance', '>', 0),
             ('legacy_balance_move_id', '=', False),
+            ('company_id', '=', self.env.company.id),
         ]
 
     @api.model
@@ -273,6 +335,7 @@ class ResCompany(models.Model):
         return [
             ('is_shahtaj_shop', '=', True),
             ('legacy_balance_move_id', '!=', False),
+            ('company_id', '=', self.env.company.id),
         ]
 
     @api.model
@@ -426,54 +489,124 @@ class ResCompany(models.Model):
         from ..setup import accounting_setup
         return accounting_setup.ensure_dm_accounting(self).get(self.id, {})
 
+    def _shahtaj_ensure_account(self, code, name, account_type, reconcile=False):
+        """Find or create a company-scoped account. Codes are company-dependent."""
+        self.ensure_one()
+        Account = self.env['account.account'].sudo().with_company(self)
+        account = Account.search([
+            ('company_ids', 'in', [self.id]),
+            ('code', '=', code),
+        ], limit=1)
+        if account:
+            if reconcile and not account.reconcile:
+                account.write({'reconcile': True})
+            return account
+        account = Account.with_context(active_test=False).search([
+            ('company_ids', 'in', [self.id]),
+            ('code', '=', code),
+        ], limit=1)
+        if account:
+            if not account.active:
+                account.write({'active': True})
+            if reconcile and not account.reconcile:
+                account.write({'reconcile': True})
+            return account
+        return Account.create({
+            'name': name,
+            'code': code,
+            'account_type': account_type,
+            'reconcile': reconcile,
+            'company_ids': [(4, self.id)],
+        })
+
+    def _shahtaj_account_has_moves(self, account):
+        self.ensure_one()
+        if not account:
+            return False
+        return bool(self.env['account.move.line'].sudo().search_count([
+            ('account_id', '=', account.id),
+            ('company_id', '=', self.id),
+        ], limit=1))
+
+    def _shahtaj_bind_account_xmlid(self, xml_name, account):
+        """Register chart xmlids so Community payments can resolve outstanding accounts."""
+        self.ensure_one()
+        if not account:
+            return
+        self.env['ir.model.data'].sudo()._update_xmlids([{
+            'xml_id': f'account.{self.id}_{xml_name}',
+            'record': account,
+            'noupdate': True,
+        }])
+
+    def _shahtaj_dm_wallet_journal_codes(self):
+        # Journal codes are size=5, so DMCASH is stored as DMCAS.
+        return ('DMCAS', 'DMCASH')
+
+    def _shahtaj_is_dm_wallet_journal(self, journal):
+        if not journal:
+            return False
+        code = (journal.code or '').upper()
+        if code in self._shahtaj_dm_wallet_journal_codes():
+            return True
+        return journal.type == 'cash' and (journal.name or '') == 'DM Cash Collections'
+
+    def _shahtaj_dm_wallet_journal(self):
+        """Find this company's DM wallet journal, including the truncated DMCAS code."""
+        self.ensure_one()
+        Journal = self.env['account.journal'].sudo().with_company(self)
+        journal = Journal.search([
+            ('company_id', '=', self.id),
+            ('code', 'in', list(self._shahtaj_dm_wallet_journal_codes())),
+        ], limit=1)
+        if journal:
+            return journal
+        return Journal.search([
+            ('company_id', '=', self.id),
+            ('type', '=', 'cash'),
+            ('name', '=', 'DM Cash Collections'),
+        ], limit=1)
+
     def _shahtaj_ensure_basic_journals(self):
         """Create minimal sale/purchase/general/cash journals for a new distributor company."""
         self.ensure_one()
         Journal = self.env['account.journal'].sudo().with_company(self)
-        Account = self.env['account.account'].sudo()
 
-        def _ensure_account(code, name, account_type, reconcile=False):
-            account = Account.search([
-                ('company_ids', 'in', [self.id]),
-                ('code', '=', code),
-            ], limit=1)
-            if account:
-                return account
-            return Account.create({
-                'name': name,
-                'code': code,
-                'account_type': account_type,
-                'reconcile': reconcile,
-                'company_ids': [(4, self.id)],
-            })
-
-        _ensure_account('400000', 'Product Sales', 'income')
-        _ensure_account('600000', 'Cost of Goods', 'expense')
-        _ensure_account('101200', 'Bank', 'asset_cash')
-        _ensure_account('101100', 'Cash', 'asset_cash')
-        receivable = _ensure_account('121000', 'Account Receivable', 'asset_receivable', reconcile=True)
-        payable = _ensure_account('211000', 'Account Payable', 'liability_payable', reconcile=True)
+        income = self._shahtaj_ensure_account('400000', 'Product Sales', 'income')
+        expense = self._shahtaj_ensure_account('600000', 'Cost of Goods', 'expense')
+        bank = self._shahtaj_ensure_account('101200', 'Bank', 'asset_cash')
+        cash = self._shahtaj_ensure_account('101100', 'Cash', 'asset_cash')
+        receivable = self._shahtaj_ensure_account(
+            '121000', 'Account Receivable', 'asset_receivable', reconcile=True,
+        )
+        payable = self._shahtaj_ensure_account(
+            '211000', 'Account Payable', 'liability_payable', reconcile=True,
+        )
 
         journal_specs = [
-            ('INV', 'Customer Invoices', 'sale'),
-            ('BILL', 'Vendor Bills', 'purchase'),
-            ('MISC', 'Miscellaneous Operations', 'general'),
-            ('CASH', 'Cash', 'cash'),
-            ('BANK', 'Bank', 'bank'),
+            ('INV', 'Customer Invoices', 'sale', income),
+            ('BILL', 'Vendor Bills', 'purchase', expense),
+            ('MISC', 'Miscellaneous Operations', 'general', False),
+            ('CASH', 'Cash', 'cash', cash),
+            ('BANK', 'Bank', 'bank', bank),
         ]
-        for code, name, jtype in journal_specs:
+        for code, name, jtype, default_account in journal_specs:
             existing = Journal.search([
                 ('company_id', '=', self.id),
                 ('code', '=', code),
             ], limit=1)
             if existing:
                 continue
-            Journal.create({
+            vals = {
                 'name': name,
                 'code': code,
                 'type': jtype,
                 'company_id': self.id,
-            })
+            }
+            # Pass liquidity defaults so Odoo does not auto-create 000001 / 000002.
+            if default_account:
+                vals['default_account_id'] = default_account.id
+            Journal.create(vals)
 
         # Point company partner at receivable/payable when empty.
         partner = self.partner_id.with_company(self).sudo()
@@ -483,14 +616,346 @@ class ResCompany(models.Model):
             partner.property_account_payable_id = payable
         return True
 
-    def _shahtaj_bootstrap_distributor_tenant(self):
-        """Post-create setup for a new distributor company (warehouse already from stock)."""
+    def _shahtaj_ensure_payment_accounts(self):
+        """Complete Dist chart so invoices, PO bills, and payments can post.
+
+        Community accounting needs outstanding receipts/payments. Dist CASH/BANK
+        journals were created without those method accounts, so Pay failed with
+        "No outstanding account could be found to make the payment".
+        """
         self.ensure_one()
+        if not self.shahtaj_is_distributor_company:
+            return True
+
+        income = self._shahtaj_ensure_account('400000', 'Product Sales', 'income')
+        expense = self._shahtaj_ensure_account('600000', 'Cost of Goods', 'expense')
+        cash = self._shahtaj_ensure_account('101100', 'Cash', 'asset_cash')
+        bank = self._shahtaj_ensure_account('101200', 'Bank', 'asset_cash')
+        receivable = self._shahtaj_ensure_account(
+            '121000', 'Account Receivable', 'asset_receivable', reconcile=True,
+        )
+        payable = self._shahtaj_ensure_account(
+            '211000', 'Account Payable', 'liability_payable', reconcile=True,
+        )
+        outstanding_in = self._shahtaj_ensure_account(
+            '101403', 'Outstanding Receipts', 'asset_current', reconcile=True,
+        )
+        outstanding_out = self._shahtaj_ensure_account(
+            '101404', 'Outstanding Payments', 'asset_current', reconcile=True,
+        )
+        transfer = self._shahtaj_ensure_account(
+            '101701', 'Liquidity Transfer', 'asset_current', reconcile=True,
+        )
+        suspense = self._shahtaj_ensure_account(
+            '101402', 'Bank Suspense Account', 'asset_current',
+        )
+
+        company_vals = {}
+        if income and not self.income_account_id:
+            company_vals['income_account_id'] = income.id
+        if expense and not self.expense_account_id:
+            company_vals['expense_account_id'] = expense.id
+        if transfer and not self.transfer_account_id:
+            company_vals['transfer_account_id'] = transfer.id
+        if suspense and not self.account_journal_suspense_account_id:
+            company_vals['account_journal_suspense_account_id'] = suspense.id
+        if company_vals:
+            self.sudo().write(company_vals)
+
+        self._shahtaj_bind_account_xmlid(
+            'account_journal_payment_debit_account_id', outstanding_in,
+        )
+        self._shahtaj_bind_account_xmlid(
+            'account_journal_payment_credit_account_id', outstanding_out,
+        )
+        self._shahtaj_bind_account_xmlid('transfer_account_id', transfer)
+
+        Journal = self.env['account.journal'].sudo().with_company(self)
+        journals = Journal.search([('company_id', '=', self.id)])
+        auto_codes = {'000001', '000002'}
+        for journal in journals:
+            vals = {}
+            if journal.code == 'INV' and income and not journal.default_account_id:
+                vals['default_account_id'] = income.id
+            elif journal.code == 'BILL' and expense and not journal.default_account_id:
+                vals['default_account_id'] = expense.id
+            elif journal.type in ('bank', 'cash') and not self._shahtaj_is_dm_wallet_journal(journal):
+                target = cash if journal.type == 'cash' else bank
+                current = journal.default_account_id
+                current_code = current.with_company(self).code if current else ''
+                unused_auto = (
+                    current
+                    and current_code in auto_codes
+                    and not self._shahtaj_account_has_moves(current)
+                )
+                if target and (not current or unused_auto):
+                    vals['default_account_id'] = target.id
+                if suspense and not journal.suspense_account_id:
+                    vals['suspense_account_id'] = suspense.id
+            elif self._shahtaj_is_dm_wallet_journal(journal) and suspense and not journal.suspense_account_id:
+                vals['suspense_account_id'] = suspense.id
+            if vals:
+                journal.write(vals)
+
+            if journal.type not in ('bank', 'cash') or self._shahtaj_is_dm_wallet_journal(journal):
+                continue
+            for line in journal.inbound_payment_method_line_ids:
+                if outstanding_in and not line.payment_account_id:
+                    line.write({'payment_account_id': outstanding_in.id})
+            for line in journal.outbound_payment_method_line_ids:
+                if outstanding_out and not line.payment_account_id:
+                    line.write({'payment_account_id': outstanding_out.id})
+
+        hq_partner = self._shahtaj_hq_vendor_partner()
+        if hq_partner:
+            hq_vals = {}
+            hq_in_company = hq_partner.with_company(self).sudo()
+            if receivable and not hq_in_company.property_account_receivable_id:
+                hq_vals['property_account_receivable_id'] = receivable.id
+            if payable and not hq_in_company.property_account_payable_id:
+                hq_vals['property_account_payable_id'] = payable.id
+            if hq_vals:
+                hq_in_company.write(hq_vals)
+        return True
+
+    def _shahtaj_ensure_product_category_accounts(self):
+        """Give this Dist income/expense accounts so vendor bills can post.
+
+        HQ catalog products use the shared Shahtaj category. Those account
+        properties are company-dependent, so each Dist needs its own 400000 /
+        600000 links or Create Bill fails with a missing account.
+        """
+        self.ensure_one()
+        Account = self.env['account.account'].sudo().with_company(self)
+        income = Account.search([
+            ('company_ids', 'in', [self.id]),
+            ('code', '=', '400000'),
+        ], limit=1)
+        expense = Account.search([
+            ('company_ids', 'in', [self.id]),
+            ('code', '=', '600000'),
+        ], limit=1)
+        company_vals = {}
+        if income and not self.income_account_id:
+            company_vals['income_account_id'] = income.id
+        if expense and not self.expense_account_id:
+            company_vals['expense_account_id'] = expense.id
+        if company_vals:
+            self.sudo().write(company_vals)
+        category = self.env['product.template']._get_shahtaj_default_category()
+        if not category:
+            return True
+        categ = category.sudo().with_company(self)
+        categ_vals = {}
+        if income and not categ.property_account_income_categ_id:
+            categ_vals['property_account_income_categ_id'] = income.id
+        if expense and not categ.property_account_expense_categ_id:
+            categ_vals['property_account_expense_categ_id'] = expense.id
+        if categ_vals:
+            categ.write(categ_vals)
+        return True
+
+    def _shahtaj_bootstrap_distributor_tenant(self):
+        """Post-create setup for a new distributor company.
+
+        Odoo 19 does not auto-create a warehouse for extra companies, so Dist
+        PO / stock / DM / KPO / warehouse roles need this tenant kit.
+        """
+        self.ensure_one()
+        return self._shahtaj_ensure_distributor_essentials()
+
+    def _shahtaj_ensure_company_stock_locations(self):
+        """Per-company transit / inventory / production / scrap locations (idempotent)."""
+        self.ensure_one()
+        company = self.sudo()
+        Location = self.env['stock.location'].sudo()
+        Sequence = self.env['ir.sequence'].sudo()
+        if not company.internal_transit_location_id and hasattr(company, '_create_transit_location'):
+            company._create_transit_location()
+        if not Location.search([
+            ('company_id', '=', company.id),
+            ('usage', '=', 'inventory'),
+            ('name', '=', 'Inventory adjustment'),
+        ], limit=1) and hasattr(company, '_create_inventory_loss_location'):
+            company._create_inventory_loss_location()
+        if not Location.search([
+            ('company_id', '=', company.id),
+            ('usage', '=', 'production'),
+        ], limit=1) and hasattr(company, '_create_production_location'):
+            company._create_production_location()
+        if not Location.search([
+            ('company_id', '=', company.id),
+            ('usage', '=', 'inventory'),
+            ('name', '=', 'Scrap'),
+        ], limit=1) and hasattr(company, '_create_scrap_location'):
+            company._create_scrap_location()
+        if not Sequence.search([
+            ('company_id', '=', company.id),
+            ('code', '=', 'stock.scrap'),
+        ], limit=1) and hasattr(company, '_create_scrap_sequence'):
+            company._create_scrap_sequence()
+        return True
+
+    def _shahtaj_ensure_distributor_warehouse(self):
+        """Ensure this Dist company has a warehouse and Receipts/Delivery types.
+
+        Warehouse = Dist stock place. Picking type / Deliver To = Receipts
+        operation used by purchase orders. Not the same as product type.
+        """
+        self.ensure_one()
+        Warehouse = self.env['stock.warehouse'].sudo().with_company(self)
+        warehouse = Warehouse.search([('company_id', '=', self.id)], limit=1)
+        if warehouse:
+            return warehouse
+        self._shahtaj_ensure_company_stock_locations()
+        code = (self.shahtaj_distributor_code or 'WH')[:5].upper() or 'WH'
+        name = _('%(company)s Warehouse', company=self.name or 'Distributor')
+        warehouse = Warehouse.create({
+            'name': name,
+            'code': code,
+            'company_id': self.id,
+            'partner_id': self.partner_id.id,
+        })
+        return warehouse
+
+    def _shahtaj_incoming_picking_type(self):
+        """Receipts type for Dist POs (Deliver To)."""
+        self.ensure_one()
+        warehouse = self._shahtaj_ensure_distributor_warehouse()
+        if warehouse and warehouse.in_type_id:
+            return warehouse.in_type_id
+        return self.env['stock.picking.type'].sudo().search([
+            ('code', '=', 'incoming'),
+            ('warehouse_id.company_id', '=', self.id),
+        ], limit=1)
+
+    def _shahtaj_ensure_distributor_essentials(self):
+        """Tenant kit for Dist domain and its roles (Dist, Manager, KPO, WH, OB, DM).
+
+        - Own warehouse + Receipts / Delivery / Internal picking types
+        - Sale/purchase/cash journals and receivable/payable
+        - Outstanding, transfer, and suspense accounts so Pay can post
+        - DM wallet, van stock account, DMCASH journal
+        - Credit limit flag used by shop credit
+        """
+        self.ensure_one()
+        if not self.shahtaj_is_distributor_company:
+            return True
+        self._shahtaj_ensure_company_stock_locations()
+        self._shahtaj_ensure_distributor_warehouse()
         self._shahtaj_ensure_basic_journals()
+        self._shahtaj_ensure_product_category_accounts()
         self._shahtaj_ensure_dm_accounting()
+        self._shahtaj_ensure_payment_accounts()
         if not self.account_use_credit_limit:
             self.sudo().write({'account_use_credit_limit': True})
+        if self.partner_id and not self.partner_id.company_id:
+            self.partner_id.sudo().write({'company_id': self.id})
+        self._shahtaj_ensure_hq_vendor_stock_locations()
+        self._shahtaj_ensure_dm_van_parent()
+        self._shahtaj_rehome_distributor_dm_vans()
         return True
+
+    def _shahtaj_ensure_dm_van_parent(self):
+        """Per-Dist transit parent for DM vans. Never reuse the HQ Delivery Vans location.
+
+        Dist DMs only have their own company, so a van under HQ company is unreadable
+        and pickup fails. Safe for existing and newly created distributors.
+        """
+        self.ensure_one()
+        Location = self.env['stock.location'].sudo().with_company(self)
+        if not self.shahtaj_is_distributor_company:
+            return Location.browse()
+        warehouse = self._shahtaj_ensure_distributor_warehouse()
+        parent = Location.search([
+            ('company_id', '=', self.id),
+            ('name', '=', 'Delivery Vans'),
+            ('usage', '=', 'transit'),
+        ], limit=1)
+        parent_vals = {
+            'name': 'Delivery Vans',
+            'usage': 'transit',
+            'company_id': self.id,
+        }
+        if warehouse and warehouse.view_location_id:
+            parent_vals['location_id'] = warehouse.view_location_id.id
+        if not parent:
+            parent = Location.create(parent_vals)
+        elif warehouse and warehouse.view_location_id and parent.location_id != warehouse.view_location_id:
+            parent.write({'location_id': warehouse.view_location_id.id})
+        acc_info = self._shahtaj_ensure_dm_accounting()
+        van_stock_acc = acc_info.get('van_stock_acc')
+        if van_stock_acc and hasattr(parent, 'valuation_account_id') and parent.valuation_account_id != van_stock_acc:
+            parent.write({'valuation_account_id': van_stock_acc.id})
+        return parent
+
+    def _shahtaj_rehome_distributor_dm_vans(self):
+        """Move this Dist's DM vans under the Dist Delivery Vans parent."""
+        self.ensure_one()
+        if not self.shahtaj_is_distributor_company:
+            return True
+        parent = self._shahtaj_ensure_dm_van_parent()
+        if not parent:
+            return True
+        Location = self.env['stock.location'].sudo().with_company(self)
+        vans = Location.search([
+            ('company_id', '=', self.id),
+            ('usage', '=', 'transit'),
+            ('name', '=like', 'Van - %'),
+            ('id', '!=', parent.id),
+        ])
+        for van in vans:
+            if van.location_id != parent:
+                van.write({'location_id': parent.id})
+        Delivery = self.env['shahtaj.dm.delivery'].sudo()
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        dm_group = self.env.ref('shahtaj_oil.group_shahtaj_delivery_man', raise_if_not_found=False)
+        if dm_group:
+            dms = Users.search([
+                ('company_id', '=', self.id),
+                ('group_ids', 'in', [dm_group.id]),
+            ])
+            for dm in dms:
+                Delivery.with_company(self)._ensure_van_location_for_dm(dm)
+        jobs = Delivery.search([
+            ('company_id', '=', self.id),
+            ('van_location_id', '!=', False),
+        ])
+        for job in jobs:
+            van = job.van_location_id
+            if van and van.company_id.id != self.id:
+                replacement = Delivery.with_company(self)._ensure_van_location_for_dm(job.delivery_man_id)
+                if replacement:
+                    job.van_location_id = replacement.id
+        return True
+
+    @api.model
+    def _shahtaj_ensure_all_distributor_essentials(self):
+        """Upgrade/init: backfill warehouse and accounting kit on every Dist."""
+        Company = self.sudo().with_context(active_test=False)
+        dists = Company.search(self._shahtaj_removable_distributor_domain())
+        for company in dists:
+            company._shahtaj_ensure_distributor_essentials()
+        self._shahtaj_ensure_all_hq_vendor_stock_locations()
+        self.env['purchase.order'].sudo()._shahtaj_fix_zero_dist_po_prices()
+        self.env['stock.picking'].sudo()._shahtaj_fix_open_distributor_po_receipts()
+        return True
+
+    @api.model
+    def shahtaj_get_hq_purchase_prices(self, product_ids=None):
+        """Dist PO: HQ catalog purchase prices (HQ company cost), not Dist AVCO."""
+        hq = self._shahtaj_main_company()
+        if not hq:
+            return {}
+        Product = self.env['product.product'].sudo().with_company(hq)
+        domain = [('id', 'in', list(product_ids))] if product_ids else []
+        products = Product.search(domain) if domain else Product.browse()
+        if not product_ids:
+            return {}
+        return {
+            str(product.id): product.standard_price or 0.0
+            for product in products
+        }
 
     def _shahtaj_assert_distributor_tenant(self):
         """Guard: only Shahtaj distributor companies (never the DB main company)."""
@@ -585,6 +1050,8 @@ class ResCompany(models.Model):
         self.ensure_one()
         self._shahtaj_assert_distributor_tenant()
         users = self._shahtaj_distributor_users()
+        # Remember staff before detach rewrites their home company.
+        self.sudo().write({'shahtaj_archived_user_ids': [(6, 0, users.ids)]})
         if users:
             users.write({'active': False})
         self._shahtaj_detach_company_from_all_users()
@@ -600,6 +1067,123 @@ class ResCompany(models.Model):
             ),
         )
         return True
+
+    def _shahtaj_assert_manufacturer_manage(self, action='manage'):
+        user = self.env.user
+        if user.has_group('base.group_system') or user.has_group(
+            'shahtaj_oil.group_shahtaj_manufacturer'
+        ):
+            return
+        raise AccessError(_(
+            'Only Manufacturer or Administrators can %(action)s distributors.',
+            action=action,
+        ))
+
+    def _shahtaj_legacy_archived_distributor_users(self):
+        """Recover Dist staff archived before user ids were stored.
+
+        Archive detaches the Dist and moves home company to HQ, so company_id
+        can no longer find them. Use this only when exactly one Dist is archived.
+        """
+        self.ensure_one()
+        Company = self.env['res.company'].sudo().with_context(active_test=False)
+        archived = Company.search([
+            ('shahtaj_is_distributor_company', '=', True),
+            ('active', '=', False),
+        ])
+        if len(archived) != 1 or archived.id != self.id:
+            return self.env['res.users']
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        skip_ids = [
+            self.env.ref('base.user_root').id,
+            self.env.ref('base.user_admin').id,
+        ]
+        candidates = Users.search([
+            ('active', '=', False),
+            ('share', '=', False),
+            ('id', 'not in', skip_ids),
+            '|', '|',
+            ('shahtaj_is_distributor', '=', True),
+            ('shahtaj_is_order_booker', '=', True),
+            ('shahtaj_is_delivery_man', '=', True),
+        ])
+        return candidates.filtered(
+            lambda user: not user.company_ids.filtered(
+                lambda company: company.shahtaj_is_distributor_company and company.active
+            )
+        )
+
+    def _shahtaj_restore_distributor(self):
+        """Reactivate an archived Dist company, its staff, and HQ company links."""
+        self.ensure_one()
+        self._shahtaj_assert_manufacturer_manage('restore')
+        company = self.sudo().with_context(active_test=False)
+        company._shahtaj_assert_distributor_tenant()
+        if company.active:
+            raise UserError(_(
+                '"%(name)s" is already active.',
+                name=company.display_name,
+            ))
+        users = company.shahtaj_archived_user_ids.sudo().with_context(active_test=False)
+        if not users:
+            users = company._shahtaj_legacy_archived_distributor_users()
+        company.write({'active': True})
+        for user in users:
+            user.sudo().write({
+                'active': True,
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+            })
+        company._shahtaj_relink_hq_distributor_managers()
+        company.write({'shahtaj_archived_user_ids': [(5, 0, 0)]})
+        self.env['shahtaj.activity.log'].sudo().log_business(
+            operation='distributor.restore',
+            name='Distributor company restored',
+            related_record=company,
+            message=_(
+                'Restored distributor %(company)s (%(n)s users reactivated)',
+                company=company.name,
+                n=len(users),
+            ),
+        )
+        return True
+
+    def _shahtaj_relink_hq_distributor_managers(self):
+        """Give HQ manufacturer / admin users access to this Dist again."""
+        self.ensure_one()
+        Users = self.env['res.users'].sudo()
+        groups = self.env['res.groups']
+        manufacturer = self.env.ref(
+            'shahtaj_oil.group_shahtaj_manufacturer',
+            raise_if_not_found=False,
+        )
+        admin_group = self.env.ref('base.group_system', raise_if_not_found=False)
+        if manufacturer:
+            groups |= manufacturer
+        if admin_group:
+            groups |= admin_group
+        if not groups:
+            return
+        managers = Users.search([('group_ids', 'in', groups.ids)])
+        if managers:
+            managers.write({'company_ids': [(4, self.id)]})
+
+    def action_shahtaj_restore_distributor(self):
+        """Native HQ: restore an archived distributor company."""
+        self.ensure_one()
+        company = self.sudo().with_context(active_test=False)
+        company._shahtaj_restore_distributor()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _('Distributor'),
+                'message': _('Distributor "%s" restored.', company.name),
+                'type': 'success',
+                'sticky': False,
+                'next': self.env['res.company'].action_shahtaj_open_distributor_companies(),
+            },
+        }
 
     def _shahtaj_clear_partner_account_properties(self):
         """Clear receivable/payable (and similar) props that block account unlink.
@@ -982,6 +1566,14 @@ class ResCompany(models.Model):
         ])
         if walk_ins:
             walk_ins.write({'company_id': main.id})
+
+        staff = self.env['res.users'].sudo().with_context(active_test=False).search([
+            ('company_id.shahtaj_is_distributor_company', '=', True),
+        ])
+        for user in staff:
+            partner = user.partner_id
+            if partner and user.company_id and partner.company_id != user.company_id:
+                partner.write({'company_id': user.company_id.id})
 
     @api.model
     def _shahtaj_run_setup_checks(self):
@@ -1548,8 +2140,20 @@ class ResCompany(models.Model):
     def shahtaj_hq_manage_distributor(self, company_id, mode='archive'):
         """HQ portal: archive or permanently delete a Dist company."""
         self._shahtaj_assert_manufacturer_portal()
-        if mode not in ('archive', 'delete'):
-            raise UserError(_('Invalid action. Use archive or delete.'))
+        if mode not in ('archive', 'delete', 'restore'):
+            raise UserError(_('Invalid action. Use archive, restore, or delete.'))
+        company = self.sudo().with_context(active_test=False).browse(int(company_id))
+        if not company.exists():
+            raise UserError(_('Distributor company not found.'))
+        if mode == 'restore':
+            name = company.name
+            company._shahtaj_restore_distributor()
+            return {
+                'ok': True,
+                'mode': mode,
+                'company_name': name,
+                'warning': '',
+            }
         wizard = self.env['shahtaj.delete.distributor.wizard'].with_context(
             active_model='res.company',
             active_id=int(company_id),
@@ -1574,6 +2178,7 @@ class ResCompany(models.Model):
         wizard = self.env['shahtaj.delete.distributor.wizard'].with_context(
             active_model='res.company',
             active_id=int(company_id),
+            active_test=False,
         ).create({
             'company_id': int(company_id),
             'mode': 'archive',

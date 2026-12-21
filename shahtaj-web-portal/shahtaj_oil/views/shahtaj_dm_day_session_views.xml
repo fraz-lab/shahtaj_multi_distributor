@@ -8,6 +8,7 @@
             <list string="DM Day Sessions" create="false" delete="false"
                   default_order="session_date desc, id desc">
                 <field name="session_date"/>
+                <field name="company_id" column_invisible="1"/>
                 <field name="delivery_man_id"/>
                 <field name="state" string="Day Status" widget="badge"
                        decoration-info="state == 'office'"
@@ -62,6 +63,7 @@
                     </div>
                     <group>
                         <group string="Day (whole DM)">
+                            <field name="company_id" invisible="1"/>
                             <field name="delivery_man_id" readonly="1"/>
                             <field name="session_date" readonly="1"/>
                             <field name="state" string="Day Status" readonly="1"

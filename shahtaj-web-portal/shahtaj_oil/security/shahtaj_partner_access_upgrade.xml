@@ -14,15 +14,15 @@
                 '|', '|', '|', '|', '|', '|', '|', '|', '|', '|',
                 ('id', '=', user.partner_id.id),
                 ('id', '=', user.company_id.partner_id.id),
-                '&amp;', ('is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('partner_share', '=', False), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('customer_rank', '&gt;', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('user_ids.shahtaj_is_order_booker', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('user_ids.shahtaj_is_delivery_man', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                ('supplier_rank', '&gt;', 0),
-                '&amp;', ('shahtaj_is_walk_in', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('customer_rank', '&gt;', 0), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_order_booker', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_delivery_man', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('supplier_rank', '&gt;', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('shahtaj_is_walk_in', '=', True), ('company_id', 'in', company_ids),
             ]</field>
             <field name="groups" eval="[(6, 0, [ref('group_shahtaj_office_ops')])]"/>
             <field name="perm_read" eval="True"/>
@@ -34,8 +34,28 @@
         <record id="rule_shahtaj_distributor_vendor_read" model="ir.rule">
             <field name="name">Distributor: read vendor contacts</field>
             <field name="model_id" ref="base.model_res_partner"/>
-            <field name="domain_force">[('supplier_rank', '&gt;', 0)]</field>
+            <field name="domain_force">['&amp;', ('supplier_rank', '&gt;', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[(6, 0, [ref('group_shahtaj_office_ops')])]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_shahtaj_manager_partner_read" model="ir.rule">
+            <field name="name">Manager: read shops and customers</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="domain_force">[
+                '|', '|', '|', '|', '|', '|',
+                ('id', '=', user.partner_id.id),
+                ('id', '=', user.company_id.partner_id.id),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('customer_rank', '&gt;', 0), ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(6, 0, [ref('group_shahtaj_manager')])]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="False"/>
             <field name="perm_create" eval="False"/>

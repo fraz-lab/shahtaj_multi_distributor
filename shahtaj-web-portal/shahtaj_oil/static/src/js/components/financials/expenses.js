@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy } from "../../shahtaj_access";
+import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajBookerDomain, shahtajLiquidityJournalDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { ConfirmModal } from "../confirm_modal";
 import { formatDate, invalidateFinancialStats } from "./financials_cache";
 
@@ -143,6 +143,8 @@ export class Expenses extends Component {
             this.fetchActiveList();
         }
     }
+    async ensureInvoiceShopLookup() {}
+
     async fetchActiveList() {
         if (!['invoices', 'expenses', 'credit', 'po_management'].includes(this.state.activeSubTab)) return;
         
@@ -195,7 +197,7 @@ export class Expenses extends Component {
                 }
             }
             if (stateKey === 'credits') {
-                domain.push(["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]);
+                domain.splice(0, domain.length, ...shahtajShopDomain([["shop_approval_state", "=", "approved"]]));
                 if (this.state.creditSubView === 'risk') {
                     domain.push(["shahtaj_shop_category", "=", "credit"]);
                 }
@@ -538,9 +540,9 @@ export class Expenses extends Component {
     async loadExpenseLookups() {
         const [categories, journals, shops, bookers] = await Promise.all([
             this.orm.searchRead('shahtaj.expense.category', [['active', '=', true]], ['id', 'name']),
-            this.orm.searchRead('account.journal', [['type', 'in', ['cash', 'bank']]], ['id', 'name']),
-            this.orm.searchRead('res.partner', [['is_shahtaj_shop','=',true]], ['id', 'name']),
-            this.orm.searchRead('res.users', [['shahtaj_is_order_booker','=',true]], ['partner_id', 'name'])
+            this.orm.searchRead('account.journal', shahtajLiquidityJournalDomain({ excludeWallet: false }), ['id', 'name']),
+            this.orm.searchRead('res.partner', shahtajShopDomain(), ['id', 'name']),
+            this.orm.searchRead('res.users', shahtajBookerDomain(), ['partner_id', 'name'])
         ]);
         
         const combinedPartners = [

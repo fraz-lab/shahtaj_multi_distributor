@@ -77,9 +77,7 @@ class ShahtajDmTodayLoad(models.TransientModel):
         return dm._shahtaj_get_van_location()
 
     def _shahtaj_get_warehouse_stock_location(self):
-        warehouse = self.env['stock.warehouse'].search([
-            ('company_id', '=', self.env.company.id),
-        ], limit=1)
+        warehouse = self.env['shahtaj.dm.delivery']._get_warehouse()
         return warehouse.lot_stock_id if warehouse else self.env['stock.location']
 
     def _shahtaj_qty_by_product_at_location(self, location, product_ids=None, free_qty=False):

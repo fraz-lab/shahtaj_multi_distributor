@@ -85,6 +85,7 @@ class ShahtajStockReceipt(models.Model):
         return self.search([
             ('receipt_date', '>=', date_from),
             ('receipt_date', '<=', date_to),
+            ('company_id', '=', self.env.company.id),
             *self._shahtaj_active_product_domain(),
         ])
 

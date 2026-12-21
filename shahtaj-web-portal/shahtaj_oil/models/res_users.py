@@ -43,7 +43,7 @@ class ResUsers(models.Model):
         'delivery_man_id',
         'booker_id',
         string='Assigned Order Bookers',
-        domain="[('shahtaj_is_order_booker', '=', True)]",
+        domain="[('shahtaj_is_order_booker', '=', True), ('company_id', '=', company_id)]",
         help='Order bookers whose orders this delivery man will deliver.',
     )
     shahtaj_assigned_booker_count = fields.Integer(
@@ -506,7 +506,18 @@ class ResUsers(models.Model):
         users = super().create(prepared)
         users._sync_shahtaj_ui_groups()
         users._sync_shahtaj_financial_group()
+        users._shahtaj_ensure_new_dm_van_locations()
         return users
+
+    def _shahtaj_ensure_new_dm_van_locations(self):
+        """New Dist DMs get a van under their own distributor warehouse."""
+        Delivery = self.env['shahtaj.dm.delivery'].sudo()
+        for user in self:
+            company = user.company_id.sudo()
+            if not user.shahtaj_is_delivery_man or not company.shahtaj_is_distributor_company:
+                continue
+            company._shahtaj_ensure_distributor_essentials()
+            Delivery.with_company(company)._ensure_van_location_for_dm(user)
 
     def _shahtaj_split_managed_staff(self):
         """Return (managed_staff, other_users) — bookers + delivery men."""
@@ -1308,11 +1319,13 @@ class ResUsers(models.Model):
         ], order='write_date desc', limit=1)
         if delivery:
             return delivery.van_location_id
-        van_parent = self.env.ref(
-            'shahtaj_oil.stock_location_dm_vans',
-            raise_if_not_found=False,
+        van_parent = self.env['shahtaj.dm.delivery']._shahtaj_van_parent_for_company(
+            self.company_id,
         )
-        domain = [('name', '=', f'Van - {self.name} [{self.id}]')]
+        domain = [
+            ('name', '=', f'Van - {self.name} [{self.id}]'),
+            ('company_id', '=', self.company_id.id),
+        ]
         if van_parent:
             domain.append(('location_id', '=', van_parent.id))
         return self.env['stock.location'].sudo().search(domain, limit=1)
@@ -1474,7 +1487,9 @@ class ResUsers(models.Model):
             if not user.shahtaj_is_delivery_man:
                 user.shahtaj_dm_wallet_balance = 0.0
                 continue
-            user.shahtaj_dm_wallet_balance = Service.wallet_balance(user)
+            user.shahtaj_dm_wallet_balance = Service.wallet_balance(
+                user, user.company_id or self.env.company,
+            )
 
     @api.depends(
         'shahtaj_last_seen_at',

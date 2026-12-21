@@ -9,11 +9,16 @@ class ShahtajDmWalkIn(models.TransientModel):
     _name = 'shahtaj.dm.walk.in'
     _description = 'DM Walk-in Delivery'
 
+    company_id = fields.Many2one(
+        'res.company',
+        required=True,
+        default=lambda self: self.env.company,
+    )
     delivery_man_id = fields.Many2one(
         'res.users',
         string='Delivery Man',
         required=True,
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     customer_name = fields.Char(string='Customer Name', required=True)
     phone = fields.Char(string='Phone')
@@ -110,9 +115,10 @@ class ShahtajDmWalkIn(models.TransientModel):
         Recovery = self.env['shahtaj.dm.recovery.service']
         res.update({
             'delivery_man_id': dm.id,
+            'company_id': dm.company_id.id or self.env.company.id,
             'pricelist_id': pricelist.id if pricelist else False,
             'wallet_balance': Recovery.wallet_balance(dm),
-            'currency_id': self.env.company.currency_id.id,
+            'currency_id': (dm.company_id or self.env.company).currency_id.id,
         })
         if 'line_ids' in fields_list or True:
             van = Service.van_snapshot(dm)

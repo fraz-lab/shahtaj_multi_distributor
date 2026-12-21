@@ -34,7 +34,7 @@ class ShahtajDmDelivery(models.Model):
         required=True,
         index=True,
         ondelete='cascade',
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     sale_order_id = fields.Many2one(
         'sale.order',
@@ -1726,61 +1726,137 @@ class ShahtajDmDelivery(models.Model):
         self._refresh_for_delivery_man(self.delivery_man_id)
         self.sudo()._sync_with_sale_order()
 
-    def _get_warehouse(self):
-        warehouse = self.env['stock.warehouse'].search([
-            ('company_id', '=', self.env.company.id),
-        ], limit=1)
-        if not warehouse:
-            raise UserError(_('No warehouse found.'))
-        return warehouse
+    def _shahtaj_dm_stock_company(self, dm=None):
+        """Distributor company whose warehouse this DM flow must use."""
+        company = self.env['res.company']
+        delivery = self if self._name == 'shahtaj.dm.delivery' and len(self) == 1 else self.browse()
+        if delivery and delivery.company_id:
+            company = delivery.company_id
+        dm = dm or (delivery.delivery_man_id if delivery else self.env['res.users'])
+        if not dm:
+            ctx_dm = self.env.context.get('shahtaj_delivery_man_id')
+            if ctx_dm:
+                dm = self.env['res.users'].sudo().browse(int(ctx_dm))
+        if dm and dm.company_id:
+            if company and company != dm.company_id:
+                raise UserError(_(
+                    'This delivery man belongs to %(dm_company)s and cannot move '
+                    'stock for %(job_company)s.',
+                    dm_company=dm.company_id.display_name,
+                    job_company=company.display_name,
+                ))
+            company = dm.company_id
+        if not company:
+            user = self.env.user
+            if user.shahtaj_is_delivery_man and user.company_id:
+                company = user.company_id
+            else:
+                company = self.env.company
+        return company
 
     @api.model
-    def _ensure_van_location_for_dm(self, dm):
-        """Create/find the transit van location for a delivery man (no job required)."""
-        dm.ensure_one()
-        if not dm.shahtaj_is_delivery_man:
-            raise UserError(_('%(user)s is not a delivery man.', user=dm.display_name))
-        company = self.env.company
-        acc_info = company._shahtaj_ensure_dm_accounting()
-        van_stock_acc = acc_info.get('van_stock_acc')
-
-        Location = self.env['stock.location'].sudo()
+    def _shahtaj_van_parent_for_company(self, company):
+        """Return the Delivery Vans parent this company is allowed to use."""
+        company = (company or self.env.company).sudo()
+        if company.shahtaj_is_distributor_company:
+            return company._shahtaj_ensure_dm_van_parent()
         van_parent = self.env.ref(
             'shahtaj_oil.stock_location_dm_vans',
             raise_if_not_found=False,
         )
-        warehouse = self._get_warehouse()
-        if not van_parent:
-            parent_vals = {
-                'name': 'Delivery Vans',
-                'usage': 'transit',
-                'location_id': warehouse.view_location_id.id,
-                'company_id': company.id,
-            }
-            if van_stock_acc and hasattr(Location, 'valuation_account_id'):
-                parent_vals['valuation_account_id'] = van_stock_acc.id
-            van_parent = Location.create(parent_vals)
-        elif van_stock_acc and hasattr(van_parent, 'valuation_account_id') and van_parent.valuation_account_id != van_stock_acc:
-            van_parent.write({'valuation_account_id': van_stock_acc.id})
+        return van_parent.sudo() if van_parent else self.env['stock.location']
 
+    def _get_warehouse(self):
+        """Warehouse stock for DM pick/deliver/return — Dist company only."""
+        company = self._shahtaj_dm_stock_company()
+        warehouse = self.env['stock.warehouse'].sudo().with_company(company).search([
+            ('company_id', '=', company.id),
+        ], limit=1)
+        if not warehouse:
+            raise UserError(_(
+                'No warehouse found for %(company)s.',
+                company=company.display_name,
+            ))
+        lot = warehouse.lot_stock_id
+        if warehouse.company_id != company or not lot or (lot.company_id and lot.company_id != company):
+            raise UserError(_(
+                'Delivery stock can only be taken from %(company)s warehouse.',
+                company=company.display_name,
+            ))
+        hq = self.env['res.company']._shahtaj_main_company()
+        if (
+            company.sudo().shahtaj_is_distributor_company
+            and hq
+            and warehouse.company_id.id == hq.id
+        ):
+            raise UserError(_(
+                'Delivery stock can only be taken from this distributor warehouse.'
+            ))
+        return warehouse
+
+    @api.model
+    def _ensure_van_location_for_dm(self, dm):
+        """Create/find the Dist-company van location for a delivery man."""
+        dm.ensure_one()
+        dm = dm.sudo()
+        if not dm.shahtaj_is_delivery_man:
+            raise UserError(_('%(user)s is not a delivery man.', user=dm.display_name))
+        company = dm.company_id.sudo()
+        if not company or not company.shahtaj_is_distributor_company:
+            raise UserError(_(
+                '%(user)s must belong to a distributor company to use a van.',
+                user=dm.display_name,
+            ))
+        company._shahtaj_ensure_distributor_warehouse()
+        acc_info = company._shahtaj_ensure_dm_accounting()
+        van_stock_acc = acc_info.get('van_stock_acc')
+
+        Location = self.env['stock.location'].sudo().with_company(company)
+        van_parent = company._shahtaj_ensure_dm_van_parent()
+        if not van_parent:
+            raise UserError(_(
+                'No Delivery Vans location found for %(company)s.',
+                company=company.display_name,
+            ))
+
+        van_name = f"Van - {dm.name} [{dm.id}]"
         existing = Location.search([
-            ('location_id', '=', van_parent.id),
-            ('name', '=', f"Van - {dm.name} [{dm.id}]"),
+            ('company_id', '=', company.id),
+            ('name', '=', van_name),
+            ('usage', '=', 'transit'),
         ], limit=1)
         if existing:
+            vals = {}
+            if existing.location_id != van_parent:
+                vals['location_id'] = van_parent.id
             if van_stock_acc and hasattr(existing, 'valuation_account_id') and existing.valuation_account_id != van_stock_acc:
-                existing.write({'valuation_account_id': van_stock_acc.id})
+                vals['valuation_account_id'] = van_stock_acc.id
+            if vals:
+                existing.write(vals)
+            if existing.company_id and existing.company_id != company:
+                raise UserError(_(
+                    'Van %(van)s must stay in %(company)s.',
+                    van=existing.display_name,
+                    company=company.display_name,
+                ))
             return existing
 
         child_vals = {
-            'name': f"Van - {dm.name} [{dm.id}]",
+            'name': van_name,
             'usage': 'transit',
             'location_id': van_parent.id,
             'company_id': company.id,
         }
         if van_stock_acc and hasattr(Location, 'valuation_account_id'):
             child_vals['valuation_account_id'] = van_stock_acc.id
-        return Location.create(child_vals)
+        van = Location.create(child_vals)
+        if van.company_id and van.company_id != company:
+            raise UserError(_(
+                'Van %(van)s must stay in %(company)s.',
+                van=van.display_name,
+                company=company.display_name,
+            ))
+        return van
 
     def _ensure_van_location(self):
         self.ensure_one()
@@ -1807,13 +1883,18 @@ class ShahtajDmDelivery(models.Model):
         if direction not in ('to_van', 'to_wh'):
             raise UserError(_('Invalid transfer direction.'))
 
-        warehouse = self._get_warehouse()
+        warehouse = self.with_company(dm.company_id)._get_warehouse()
         picking_type = warehouse.int_type_id
         if not picking_type:
             raise UserError(_('No internal transfer type found for the warehouse.'))
 
         van = self._ensure_van_location_for_dm(dm)
         wh = warehouse.lot_stock_id
+        if wh.company_id and dm.company_id and wh.company_id != dm.company_id:
+            raise UserError(_(
+                'Load stock only from %(company)s warehouse.',
+                company=dm.company_id.display_name,
+            ))
         if direction == 'to_van':
             location_id, location_dest_id = wh, van
             origin = f'DM Free Load: {dm.name}'
@@ -3049,6 +3130,16 @@ class ShahtajDmDelivery(models.Model):
 
         van_location = self._ensure_van_location()
         warehouse = self._get_warehouse()
+        if warehouse.lot_stock_id.company_id and warehouse.lot_stock_id.company_id != self.company_id:
+            raise UserError(_(
+                'Pick stock only from %(company)s warehouse.',
+                company=self.company_id.display_name,
+            ))
+        if van_location.company_id and van_location.company_id != self.company_id:
+            raise UserError(_(
+                'This van does not belong to %(company)s.',
+                company=self.company_id.display_name,
+            ))
         picking_type = warehouse.int_type_id
         if not picking_type:
             raise UserError(_('No internal transfer type found for the warehouse.'))
@@ -4002,11 +4093,11 @@ class ShahtajDmDelivery(models.Model):
         if delivery:
             van = delivery.van_location_id
         if not van:
-            van_parent = self.env.ref(
-                'shahtaj_oil.stock_location_dm_vans',
-                raise_if_not_found=False,
-            )
-            domain = [('name', '=', f'Van - {user.name} [{user.id}]')]
+            van_parent = self._shahtaj_van_parent_for_company(user.company_id)
+            domain = [
+                ('name', '=', f'Van - {user.name} [{user.id}]'),
+                ('company_id', '=', user.company_id.id),
+            ]
             if van_parent:
                 domain.append(('location_id', '=', van_parent.id))
             van = self.env['stock.location'].sudo().search(domain, limit=1)

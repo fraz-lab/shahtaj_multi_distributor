@@ -122,13 +122,22 @@ class ProductTemplate(models.Model):
         for template in self:
             template.shahtaj_catalog_readonly = not can_manage
 
+    def _shahtaj_hq_catalog_price(self):
+        """Network Dist purchase price = HQ company cost (company-dependent)."""
+        self.ensure_one()
+        hq = self.env['res.company']._shahtaj_main_company()
+        template = self.sudo()
+        if hq:
+            template = template.with_company(hq)
+        return template.standard_price or 0.0
+
     def _sync_shahtaj_supplierinfo(self):
         """Keep HQ vendor pricelist aligned with network Dist purchase price (Cost)."""
         SupplierInfo = self.env['product.supplierinfo'].sudo()
         for template in self:
             vendor = template.shahtaj_vendor_id
             if vendor:
-                price = template.standard_price or 0.0
+                price = template._shahtaj_hq_catalog_price()
                 existing = template.sudo().seller_ids.filtered(lambda s: s.partner_id == vendor)
                 if existing:
                     # Drop duplicate vendor rows; keep one HQ price.
@@ -513,7 +522,7 @@ class ProductTemplate(models.Model):
                 'product_id': variant.id,
                 'name': tmpl.display_name,
                 'product_qty': 1.0,
-                'price_unit': tmpl.standard_price or 0.0,
+                'price_unit': tmpl._shahtaj_hq_catalog_price(),
                 'product_uom_id': tmpl.uom_id.id,
                 'date_planned': fields.Datetime.now(),
             }))

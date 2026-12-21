@@ -4,6 +4,9 @@ import { Component, useState, onWillStart, onMounted, onWillUnmount, useRef, use
 import { useService } from "@web/core/utils/hooks";
 import { registry } from "@web/core/registry";
 import { loadBundle, loadJS } from "@web/core/assets";
+import { user } from "@web/core/user";
+import { session } from "@web/session";
+import { imageUrl } from "@web/core/utils/urls";
 import {
     canMutate,
     canSee,
@@ -557,6 +560,22 @@ export class ShahtajDashboard extends Component {
 
     get portalTitle() {
         return portalTitle();
+    }
+
+    get userName() {
+        return user.name || session.name || "";
+    }
+
+    get companyName() {
+        const companies = session.user_companies?.allowed_companies || {};
+        const currentId = session.user_companies?.current_company;
+        return companies[currentId]?.name || user.activeCompany?.name || "";
+    }
+
+    get userAvatarSrc() {
+        return imageUrl("res.partner", user.partnerId, "avatar_128", {
+            unique: user.writeDate,
+        });
     }
 
     get isManufacturer() {

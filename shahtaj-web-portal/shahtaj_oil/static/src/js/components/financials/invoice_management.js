@@ -2,7 +2,7 @@
 
 import { Component, useState, onMounted, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canMutate, canSee, hasFinancialAccess, loadPortalAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy } from "../../shahtaj_access";
+import { canMutate, canSee, hasFinancialAccess, loadPortalAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajDeliveryManDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { ConfirmModal } from "../confirm_modal";
 import { ShopFilter } from "./shop_filter";
@@ -364,7 +364,7 @@ export class InvoiceManagement extends Component {
             }
         }
         if (stateKey === "credits") {
-            domain.push(["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]);
+            domain.push(...shahtajShopDomain([["shop_approval_state", "=", "approved"]]));
             if (this.state.creditSubView === "risk") {
                 domain.push(["shahtaj_shop_category", "=", "credit"]);
             }
@@ -1288,18 +1288,17 @@ export class InvoiceManagement extends Component {
     async loadCollectDeliveryMen() {
         this.state.collectModal.deliveryMen = await this.orm.searchRead(
             "res.users",
-            [["shahtaj_is_delivery_man", "=", true], ["active", "=", true]],
+            shahtajDeliveryManDomain({ activeOnly: true }),
             ["id", "name"],
             { order: "name asc", limit: 200 },
         );
     }
 
     async searchCollectShops(query) {
-        const domain = [
-            ["is_shahtaj_shop", "=", true],
+        const domain = shahtajShopDomain([
             ["shop_approval_state", "=", "approved"],
             ["active", "=", true],
-        ];
+        ]);
         if (query) domain.push(["name", "ilike", query]);
         this.state.collectModal.shops = await this.orm.searchRead(
             "res.partner",

@@ -14,6 +14,7 @@
                         (supporting details only; accounting journal stays the same).
                     </div>
                     <group>
+                        <field name="company_id" invisible="1"/>
                         <group string="Shop">
                             <field name="delivery_id" readonly="1" invisible="not delivery_id"/>
                             <field name="partner_id"
@@ -114,6 +115,7 @@
                         </group>
                         <group>
                             <field name="amount"/>
+                            <field name="company_id" invisible="1"/>
                             <field name="bank_journal_id"/>
                         </group>
                     </group>
@@ -175,7 +177,7 @@
                             <field name="bank_journal_id" readonly="1"/>
                             <field name="settled_by_id" readonly="1"/>
                             <field name="move_id" readonly="1"/>
-                            <field name="company_id" groups="base.group_multi_company" readonly="1"/>
+                            <field name="company_id" invisible="1"/>
                         </group>
                     </group>
                     <group>

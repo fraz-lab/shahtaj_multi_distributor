@@ -153,26 +153,32 @@ export class HqDistributors extends Component {
             return;
         }
         let impact = {};
-        try {
-            impact = await this.orm.call(
-                "res.company",
-                "shahtaj_hq_distributor_impact",
-                [row.id],
-            );
-        } catch (error) {
-            this.notification.add(
-                error?.data?.message || error.message || "Could not load impact.",
-                { type: "danger" },
-            );
-            return;
+        if (mode !== "restore") {
+            try {
+                impact = await this.orm.call(
+                    "res.company",
+                    "shahtaj_hq_distributor_impact",
+                    [row.id],
+                );
+            } catch (error) {
+                this.notification.add(
+                    error?.data?.message || error.message || "Could not load impact.",
+                    { type: "danger" },
+                );
+                return;
+            }
         }
-        const actionLabel = mode === "delete" ? "Permanently delete" : "Archive";
+        const actionLabel = mode === "delete"
+            ? "Permanently delete"
+            : (mode === "restore" ? "Restore" : "Archive");
         const lines = [
             `${actionLabel} distributor "${row.name}"?`,
             impact.warning_message || "",
             mode === "delete"
                 ? "Permanent delete cannot be undone."
-                : "Archive hides the Dist. You can permanently delete later.",
+                : (mode === "restore"
+                    ? "Restore reactivates the Dist company and its staff so they can log in again."
+                    : "Archive hides the Dist. You can restore it later."),
         ].filter(Boolean);
         this.state.confirmModal = {
             isOpen: true,
@@ -181,7 +187,9 @@ export class HqDistributors extends Component {
             confirmLabel: actionLabel,
             confirmClass: mode === "delete"
                 ? "btn btn-danger ms-2 fw-bold px-4"
-                : "btn btn-warning ms-2 fw-bold px-4",
+                : (mode === "restore"
+                    ? "btn btn-success ms-2 fw-bold px-4"
+                    : "btn btn-warning ms-2 fw-bold px-4"),
             onConfirm: async () => {
                 this.state.confirmModal.isOpen = false;
                 await this._runManage(row.id, mode);
@@ -202,10 +210,11 @@ export class HqDistributors extends Component {
                 "shahtaj_hq_manage_distributor",
                 [companyId, mode],
             );
+            const doneLabel = mode === "delete"
+                ? "permanently deleted"
+                : (mode === "restore" ? "restored" : "archived");
             this.notification.add(
-                mode === "delete"
-                    ? `Distributor "${res.company_name}" permanently deleted.`
-                    : `Distributor "${res.company_name}" archived.`,
+                `Distributor "${res.company_name}" ${doneLabel}.`,
                 { type: "success" },
             );
             await this.refresh();

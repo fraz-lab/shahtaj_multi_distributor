@@ -158,7 +158,11 @@ class ShahtajGpsAttempt(models.Model):
             'min_distance_m': float(min_distance_m or 0.0),
             'max_distance_m': float(max_distance_m or 0.0),
             'message': str(message or '')[:512],
-            'company_id': self.env.company.id,
+            'company_id': (
+                (shop.company_id.id if shop and shop.company_id else False)
+                or (user.company_id.id if user and user.company_id else False)
+                or self.env.company.id
+            ),
         }
         if shop:
             vals['shop_id'] = shop.id

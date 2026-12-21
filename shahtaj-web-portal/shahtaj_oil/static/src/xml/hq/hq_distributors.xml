@@ -5,7 +5,7 @@
             <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
                 <div>
                     <h2 class="h4 fw-bold text-dark mb-0">Distributor Companies</h2>
-                    <small class="text-muted">Create, archive, or remove Dist tenants. HQ owns the network.</small>
+                    <small class="text-muted">Create, archive, restore, or remove Dist tenants. HQ owns the network.</small>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <button class="btn btn-outline-secondary fw-bold shadow-sm" t-on-click="refresh" t-att-disabled="this.state.isLoading">
@@ -71,6 +71,8 @@
                                 <td t-if="this.canMutate" class="text-end pe-4 text-nowrap">
                                     <button t-if="row.active" class="btn btn-sm btn-outline-warning fw-bold me-1"
                                             t-on-click="() => this.askManage(row, 'archive')">Archive</button>
+                                    <button t-if="!row.active" class="btn btn-sm btn-outline-success fw-bold me-1"
+                                            t-on-click="() => this.askManage(row, 'restore')">Restore</button>
                                     <button class="btn btn-sm btn-outline-danger fw-bold"
                                             t-on-click="() => this.askManage(row, 'delete')">Delete</button>
                                 </td>

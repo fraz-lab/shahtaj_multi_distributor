@@ -27,17 +27,42 @@ class ShahtajDmRecoveryService(models.AbstractModel):
         if not delivery_man or not delivery_man.shahtaj_is_delivery_man:
             raise UserError(_('Select a valid delivery man.'))
         if user.has_group('shahtaj_oil.group_shahtaj_office_ops'):
+            self._assert_dm_company(delivery_man)
             return
         if user.has_group('shahtaj_oil.group_shahtaj_native_distributor_ui'):
+            self._assert_dm_company(delivery_man)
             return
         # KPO desk may post office-side collections during EOD validation.
         if user.has_group('shahtaj_oil.group_shahtaj_kpo') or user.has_group(
             'shahtaj_oil.group_shahtaj_kpo_acl'
         ):
+            self._assert_dm_company(delivery_man)
             return
         if user.shahtaj_is_delivery_man and user.id == delivery_man.id:
+            self._assert_dm_company(delivery_man)
             return
         raise AccessError(_('You can only collect payments for your own wallet.'))
+
+    @api.model
+    def _assert_dm_company(self, delivery_man, company=None):
+        """Keep DM wallet / recovery inside the current distributor company."""
+        company = company or self.env.company
+        user = self.env.user
+        dm_company = delivery_man.company_id
+        is_hq = user.has_group('base.group_system') or user.has_group(
+            'shahtaj_oil.group_shahtaj_manufacturer'
+        )
+        if dm_company and dm_company not in user.company_ids and not user.has_group(
+            'base.group_system'
+        ):
+            raise AccessError(_('You cannot use a delivery man from another company.'))
+        if dm_company and company and dm_company != company and not is_hq:
+            raise AccessError(_(
+                '%(dm)s belongs to %(dm_company)s, not %(company)s.',
+                dm=delivery_man.display_name,
+                dm_company=dm_company.display_name,
+                company=company.display_name,
+            ))
 
     @api.model
     def _assert_can_settle(self):
@@ -51,10 +76,7 @@ class ShahtajDmRecoveryService(models.AbstractModel):
     def _dmcash_journal(self, company=None):
         company = company or self.env.company
         company.sudo()._shahtaj_ensure_dm_accounting()
-        journal = self.env['account.journal'].sudo().search([
-            ('company_id', '=', company.id),
-            ('code', '=', 'DMCASH'),
-        ], limit=1)
+        journal = company.sudo()._shahtaj_dm_wallet_journal()
         if not journal:
             raise UserError(_(
                 'DM Cash Collections journal (DMCASH) is missing. '
@@ -191,6 +213,15 @@ class ShahtajDmRecoveryService(models.AbstractModel):
             raise UserError(_('Shop not found.'))
         if not shop.is_shahtaj_shop:
             raise UserError(_('Recovery is only available for Shahtaj shops.'))
+        if shop.company_id and shop.company_id != company:
+            raise AccessError(_(
+                'Shop %(shop)s belongs to %(shop_company)s, not %(company)s.',
+                shop=shop.display_name,
+                shop_company=shop.company_id.display_name,
+                company=company.display_name,
+            ))
+        if delivery_man:
+            self._assert_dm_company(delivery_man, company)
 
         invoices = self._open_customer_invoices(shop, company)
         invoice_rows = [self._open_invoice_row(inv) for inv in invoices]
@@ -248,6 +279,7 @@ class ShahtajDmRecoveryService(models.AbstractModel):
     def wallet_balance(self, delivery_man, company=None):
         """Cash still held by this DM (collections − settlements)."""
         company = company or self.env.company
+        self._assert_dm_company(delivery_man, company)
         collected = self._sum_amount(
             'account.payment',
             self._collection_domain(delivery_man, company),
@@ -266,6 +298,7 @@ class ShahtajDmRecoveryService(models.AbstractModel):
     def wallet_summary(self, delivery_man, company=None):
         """Balance + collected today + lifetime collected/settled (one-pass aggregates)."""
         company = company or self.env.company
+        self._assert_dm_company(delivery_man, company)
         today = fields.Date.context_today(self)
         collected_total = self._sum_amount(
             'account.payment',
@@ -311,6 +344,7 @@ class ShahtajDmRecoveryService(models.AbstractModel):
         collection_status, invoice_amount_total/paid/residual, invoice_details[].
         """
         company = company or self.env.company
+        self._assert_dm_company(delivery_man, company)
         limit = max(1, min(int(limit or 50), 200))
         extra = []
         if date_from:
@@ -468,6 +502,11 @@ class ShahtajDmRecoveryService(models.AbstractModel):
         payments = Payment
         for invoice, amount in pairs:
             invoice = invoice.sudo()
+            if invoice.company_id and invoice.company_id != company:
+                raise AccessError(_(
+                    'Invoice %(name)s belongs to another company.',
+                    name=invoice.display_name,
+                ))
             if invoice.state != 'posted' or invoice.move_type != 'out_invoice':
                 raise UserError(_(
                     'Invoice %(name)s cannot be collected.',
@@ -545,6 +584,7 @@ class ShahtajDmRecoveryService(models.AbstractModel):
         """Move cash from DM wallet (101410) into a bank/cash journal account."""
         self._assert_can_settle()
         company = company or self.env.company
+        self._assert_dm_company(delivery_man, company)
         currency = company.currency_id
         amount = float(amount or 0.0)
         if float_compare(amount, 0.0, precision_rounding=currency.rounding) <= 0:
@@ -560,7 +600,12 @@ class ShahtajDmRecoveryService(models.AbstractModel):
 
         if not bank_journal or bank_journal.type not in ('bank', 'cash'):
             raise UserError(_('Select a bank or cash journal for the deposit.'))
-        if bank_journal.code == 'DMCASH':
+        if bank_journal.company_id and bank_journal.company_id != company:
+            raise UserError(_(
+                'Deposit journal must belong to %(company)s.',
+                company=company.display_name,
+            ))
+        if company._shahtaj_is_dm_wallet_journal(bank_journal):
             raise UserError(_('Choose a bank journal, not the DM wallet journal.'))
 
         bank_account = bank_journal.default_account_id
@@ -636,7 +681,7 @@ class ShahtajDmWalletSettlement(models.Model):
         required=True,
         index=True,
         ondelete='restrict',
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     amount = fields.Monetary(string='Amount', required=True, currency_field='currency_id')
     currency_id = fields.Many2one(
@@ -654,7 +699,7 @@ class ShahtajDmWalletSettlement(models.Model):
         'account.journal',
         string='Deposit Journal',
         required=True,
-        domain="[('type', 'in', ('bank', 'cash')), ('code', '!=', 'DMCASH')]",
+        domain="[('type', 'in', ('bank', 'cash')), ('code', 'not in', ('DMCAS', 'DMCASH')), ('company_id', '=', company_id)]",
     )
     move_id = fields.Many2one('account.move', string='Journal Entry', readonly=True)
     notes = fields.Text(string='Notes')

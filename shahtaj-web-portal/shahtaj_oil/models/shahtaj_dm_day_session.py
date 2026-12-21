@@ -24,7 +24,7 @@ class ShahtajDmDaySession(models.Model):
         required=True,
         index=True,
         ondelete='cascade',
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     session_date = fields.Date(
         string='Day',
@@ -117,6 +117,21 @@ class ShahtajDmDaySession(models.Model):
                 raise AccessError(_('You can only manage your own day session.'))
         if not dm.shahtaj_is_delivery_man:
             raise UserError(_('%(user)s is not a delivery man.', user=dm.display_name))
+        dm_company = dm.company_id
+        if dm_company and dm_company not in user.company_ids and not user.has_group(
+            'base.group_system'
+        ):
+            raise AccessError(_('You cannot manage a delivery man from another company.'))
+        if (
+            dm_company
+            and dm_company != self.env.company
+            and not user.has_group('base.group_system')
+            and not user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        ):
+            raise AccessError(_(
+                '%(dm)s belongs to another distributor company.',
+                dm=dm.display_name,
+            ))
 
     @api.model
     def _shahtaj_session_search(self, dm, day, company=None):

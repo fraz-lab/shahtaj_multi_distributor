@@ -2,7 +2,7 @@
 
 import { Component, useState, onMounted, onWillUpdateProps, onWillUnmount, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canSee, hasFinancialAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy } from "../../shahtaj_access";
+import { canSee, hasFinancialAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { filterOptionValue, setFilterField } from "../../shahtaj_filter_ui";
 import { ConfirmModal } from "../confirm_modal";
@@ -287,7 +287,7 @@ export class PoManagement extends Component {
             }
         }
         if (stateKey === "credits") {
-            domain.push(["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]);
+            domain.splice(0, domain.length, ...shahtajShopDomain([["shop_approval_state", "=", "approved"]]));
             if (this.state.creditSubView === "risk") {
                 domain.push(["shahtaj_shop_category", "=", "credit"]);
             }
@@ -341,6 +341,8 @@ export class PoManagement extends Component {
         this._applyInvoiceListFilters(domain, stateKey, filters);
         return domain;
     }
+
+    async ensureInvoiceShopLookup() {}
 
     async fetchActiveList() {
         if (!['invoices', 'expenses', 'credit', 'po_management'].includes(this.state.activeSubTab)) return;
@@ -1316,6 +1318,19 @@ export class PoManagement extends Component {
             );
             if (!recs.length) return null;
             product = this._mapFetchedPoProduct(recs[0]);
+            try {
+                const hqPrices = await this.orm.call(
+                    "product.product",
+                    "shahtaj_hq_purchase_prices",
+                    [[product.id]],
+                ) || {};
+                const hqPrice = hqPrices[String(product.id)];
+                if (hqPrice !== undefined && hqPrice !== null) {
+                    product.standard_price = hqPrice;
+                }
+            } catch (_priceError) {
+                // Keep Dist company cost if HQ price lookup is unavailable.
+            }
             this.state.products = [...(this.state.products || []), product];
             this.state.poLookups.products = this.state.products;
             return product;

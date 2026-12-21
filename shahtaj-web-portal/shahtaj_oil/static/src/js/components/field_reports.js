@@ -4,6 +4,7 @@ import { Component, useState, onWillStart, useRef } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { rpc } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
+import { shahtajBookerDomain, shahtajDeliveryManDomain } from "../shahtaj_access";
 
 const ODOO_COLORS = [
     "#E2E8F0",
@@ -238,13 +239,13 @@ export class FieldReports extends Component {
         const [bookers, deliveryMen] = await Promise.all([
             this.orm.searchRead(
                 "res.users",
-                [["shahtaj_is_order_booker", "=", true], ["active", "=", true]],
+                shahtajBookerDomain({ activeOnly: true }),
                 ["name"],
                 { order: "name, id" }
             ),
             this.orm.searchRead(
                 "res.users",
-                [["shahtaj_is_delivery_man", "=", true], ["active", "=", true]],
+                shahtajDeliveryManDomain({ activeOnly: true }),
                 ["name"],
                 { order: "name, id" }
             ),

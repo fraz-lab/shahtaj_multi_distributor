@@ -67,6 +67,7 @@ class ShahtajVisitTask(models.Model):
         string='Delivery Man',
         index=True,
         ondelete='restrict',
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     dm_delivery_id = fields.Many2one(
         'shahtaj.dm.delivery',
@@ -81,6 +82,7 @@ class ShahtajVisitTask(models.Model):
         required=True,
         index=True,
         ondelete='restrict',
+        domain="[('shahtaj_is_order_booker', '=', True), ('company_id', '=', company_id)]",
     )
     route_id = fields.Many2one(
         'shahtaj.route',
@@ -108,6 +110,7 @@ class ShahtajVisitTask(models.Model):
         domain=[
             ('is_shahtaj_shop', '=', True),
             ('shop_approval_state', '=', 'approved'),
+            ('company_id', '=', company_id),
         ],
         ondelete='restrict',
     )

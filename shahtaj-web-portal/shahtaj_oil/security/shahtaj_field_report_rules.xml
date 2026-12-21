@@ -29,7 +29,7 @@
         <record id="rule_shahtaj_field_report_distributor_all" model="ir.rule">
             <field name="name">Distributor: all field reports</field>
             <field name="model_id" ref="model_shahtaj_field_report"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[(4, ref('group_shahtaj_office_ops'))]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
@@ -40,7 +40,7 @@
         <record id="rule_shahtaj_field_report_native_all" model="ir.rule">
             <field name="name">Native distributor UI: all field reports</field>
             <field name="model_id" ref="model_shahtaj_field_report"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[(4, ref('group_shahtaj_native_distributor_ui'))]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
@@ -52,7 +52,7 @@
         <record id="rule_shahtaj_field_report_tag_read_all" model="ir.rule">
             <field name="name">Field report tags: read active</field>
             <field name="model_id" ref="model_shahtaj_field_report_tag"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[
                 (4, ref('group_shahtaj_order_booker')),
                 (4, ref('group_shahtaj_delivery_man')),
@@ -68,11 +68,22 @@
         <record id="rule_shahtaj_field_report_tag_office_manage" model="ir.rule">
             <field name="name">Field report tags: office manage</field>
             <field name="model_id" ref="model_shahtaj_field_report_tag"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[
                 (4, ref('group_shahtaj_office_ops')),
                 (4, ref('group_shahtaj_native_distributor_ui')),
             ]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_field_report_tag_hq_manage" model="ir.rule">
+            <field name="name">Field report tags: HQ manage shared</field>
+            <field name="model_id" ref="model_shahtaj_field_report_tag"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_manufacturer'))]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
             <field name="perm_create" eval="True"/>

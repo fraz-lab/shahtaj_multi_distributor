@@ -8,16 +8,29 @@ _DISTRIBUTOR_PARTNER_READ_DOMAIN = """[
     '|', '|', '|', '|', '|', '|', '|', '|', '|', '|',
     ('id', '=', user.partner_id.id),
     ('id', '=', user.company_id.partner_id.id),
-    '&', ('is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('parent_id.is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('commercial_partner_id.is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('partner_share', '=', False), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('customer_rank', '>', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('user_ids.shahtaj_is_order_booker', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    '&', ('user_ids.shahtaj_is_delivery_man', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-    ('supplier_rank', '>', 0),
-    '&', ('shahtaj_is_walk_in', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+    '&', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+    '&', ('customer_rank', '>', 0), ('company_id', 'in', company_ids),
+    '&', ('user_ids.shahtaj_is_order_booker', '=', True), ('company_id', 'in', company_ids),
+    '&', ('user_ids.shahtaj_is_delivery_man', '=', True), ('company_id', 'in', company_ids),
+    '&', ('supplier_rank', '>', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+    '&', ('shahtaj_is_walk_in', '=', True), ('company_id', 'in', company_ids),
 ]"""
+
+_MANAGER_PARTNER_READ_DOMAIN = """[
+    '|', '|', '|', '|', '|', '|',
+    ('id', '=', user.partner_id.id),
+    ('id', '=', user.company_id.partner_id.id),
+    '&', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+    '&', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+    '&', ('customer_rank', '>', 0), ('company_id', 'in', company_ids),
+]"""
+
+_VENDOR_READ_DOMAIN = "['&', ('supplier_rank', '>', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
 
 
 def _distributor_booker_user_domain(booker_group_id):
@@ -127,8 +140,28 @@ def _sync_distributor_partner_rules(env):
     if vendor_rule:
         vendor_rule.write({
             'name': 'Distributor: read vendor contacts',
-            'domain_force': "[('supplier_rank', '>', 0)]",
+            'domain_force': _VENDOR_READ_DOMAIN,
             'groups': [(6, 0, [office_ops.id])],
+            'perm_read': True,
+            'perm_write': False,
+            'perm_create': False,
+            'perm_unlink': False,
+            'active': True,
+        })
+
+    manager_rule = env.ref(
+        'shahtaj_oil.rule_shahtaj_manager_partner_read',
+        raise_if_not_found=False,
+    )
+    manager_group = env.ref(
+        'shahtaj_oil.group_shahtaj_manager',
+        raise_if_not_found=False,
+    )
+    if manager_rule and manager_group:
+        manager_rule.write({
+            'name': 'Manager: read shops and customers',
+            'domain_force': _MANAGER_PARTNER_READ_DOMAIN,
+            'groups': [(6, 0, [manager_group.id])],
             'perm_read': True,
             'perm_write': False,
             'perm_create': False,

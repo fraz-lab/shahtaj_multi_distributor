@@ -18,6 +18,53 @@ export function hasFinancialAccess() {
     return Boolean(session.shahtaj_financial_access);
 }
 
+export function shahtajCurrentCompanyId() {
+    return session.user_companies?.current_company || false;
+}
+
+/** Bank/cash journals for the logged-in company. Wallet journal is excluded by default. */
+export function shahtajLiquidityJournalDomain({ excludeWallet = true } = {}) {
+    const domain = [["type", "in", ["bank", "cash"]]];
+    const companyId = shahtajCurrentCompanyId();
+    if (companyId) {
+        domain.push(["company_id", "=", companyId]);
+    }
+    if (excludeWallet) {
+        domain.push(["code", "not in", ["DMCAS", "DMCASH"]]);
+    }
+    return domain;
+}
+
+/** Restrict a portal domain to the logged-in company when the session has one. */
+export function shahtajCompanyDomain(domain = []) {
+    const scoped = domain.slice();
+    const companyId = shahtajCurrentCompanyId();
+    if (companyId) {
+        scoped.push(["company_id", "=", companyId]);
+    }
+    return scoped;
+}
+
+export function shahtajBookerDomain({ activeOnly = false } = {}) {
+    const domain = [["shahtaj_is_order_booker", "=", true]];
+    if (activeOnly) {
+        domain.push(["active", "=", true]);
+    }
+    return shahtajCompanyDomain(domain);
+}
+
+export function shahtajDeliveryManDomain({ activeOnly = false } = {}) {
+    const domain = [["shahtaj_is_delivery_man", "=", true]];
+    if (activeOnly) {
+        domain.push(["active", "=", true]);
+    }
+    return shahtajCompanyDomain(domain);
+}
+
+export function shahtajShopDomain(extra = []) {
+    return shahtajCompanyDomain([["is_shahtaj_shop", "=", true], ...extra]);
+}
+
 /**
  * Portal role map. Edit this object to change what a role can open.
  *

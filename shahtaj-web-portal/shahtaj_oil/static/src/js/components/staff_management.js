@@ -12,6 +12,9 @@ import {
     loadPortalAccess,
     openPortalBusy,
     releaseOwnerPortalBusy,
+    shahtajBookerDomain,
+    shahtajDeliveryManDomain,
+    shahtajLiquidityJournalDomain,
 } from "../shahtaj_access";
 
 export class StaffManagement extends Component {
@@ -210,9 +213,9 @@ export class StaffManagement extends Component {
 
     _roleDomain() {
         if (this.isDeliveryManTab) {
-            return [["shahtaj_is_delivery_man", "=", true]];
+            return shahtajDeliveryManDomain();
         }
-        return [["shahtaj_is_order_booker", "=", true]];
+        return shahtajBookerDomain();
     }
 
     _listFields() {
@@ -665,7 +668,7 @@ export class StaffManagement extends Component {
             );
             const journals = await this.orm.searchRead(
                 "account.journal",
-                [["type", "in", ["bank", "cash"]], ["code", "!=", "DMCASH"]],
+                shahtajLiquidityJournalDomain(),
                 ["id", "name"],
                 { limit: 40, order: "name asc" },
             );

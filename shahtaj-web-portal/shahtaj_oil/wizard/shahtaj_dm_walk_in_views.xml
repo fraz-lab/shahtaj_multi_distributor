@@ -35,6 +35,7 @@
                             </div>
                             <field name="latitude" string="My lat"/>
                             <field name="longitude" string="My lng"/>
+                            <field name="company_id" invisible="1"/>
                             <field name="delivery_man_id"
                                    readonly="context.get('lock_delivery_man')"
                                    groups="shahtaj_oil.group_shahtaj_office_ops,shahtaj_oil.group_shahtaj_native_distributor_ui,shahtaj_oil.group_shahtaj_warehouse"/>

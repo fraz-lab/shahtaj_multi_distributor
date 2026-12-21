@@ -611,7 +611,7 @@ export class Accounting extends Component {
                 ? [["partner_id", "=", this.state.companyPartnerId]]
                 : [["id", "=", 0]];
             const [accounts, currencies, banks, partnerBanks, taxes, tags, paymentMethods, journalMeta, accountMeta] = await Promise.all([
-                safeRead("account.account", [["active", "=", true]], ["id", "code", "name", "account_type"], { limit: 2000, order: "code" }),
+                safeRead("account.account", this._currentCompanyId() ? [["active", "=", true], ["company_ids", "in", [this._currentCompanyId()]]] : [["active", "=", true]], ["id", "code", "name", "account_type"], { limit: 2000, order: "code" }),
                 safeRead("res.currency", [["active", "=", true]], ["id", "name", "symbol"]),
                 safeRead("res.bank", [], ["id", "name"], { limit: 500, order: "name" }),
                 safeRead("res.partner.bank", partnerBankDomain, ["id", "acc_number", "bank_id", "partner_id"], { limit: 500, order: "acc_number" }),
@@ -687,6 +687,10 @@ export class Accounting extends Component {
         const pag = this.state.pagination.journals;
         const filters = this.state.filters.journals;
         const domain = [];
+        const companyId = this._currentCompanyId();
+        if (companyId) {
+            domain.push(["company_id", "=", companyId]);
+        }
         if (filters.type === "archived") {
             domain.push(["active", "=", false]);
         } else {
@@ -720,6 +724,10 @@ export class Accounting extends Component {
         const pag = this.state.pagination.accounts;
         const filters = this.state.filters.accounts;
         const domain = [];
+        const companyId = this._currentCompanyId();
+        if (companyId) {
+            domain.push(["company_ids", "in", [companyId]]);
+        }
         if (filters.status === "active") domain.push(["active", "=", true]);
         else if (filters.status === "inactive") domain.push(["active", "=", false]);
         const typeIds = ACCOUNT_TYPE_GROUPS[filters.typeGroup];

@@ -126,6 +126,7 @@
                             <field name="shahtaj_dm_on_van_for_shops" readonly="1"/>
                             <field name="shahtaj_dm_picked_today" readonly="1"/>
                             <field name="shahtaj_dm_delivered_today" readonly="1"/>
+                            <field name="company_id" invisible="1"/>
                             <field name="company_currency_id" invisible="1"/>
                             <field name="shahtaj_dm_wallet_balance" readonly="1"
                                    decoration-info="shahtaj_dm_wallet_balance &gt; 0"/>

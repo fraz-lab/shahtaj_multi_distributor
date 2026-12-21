@@ -57,6 +57,101 @@
             <field name="global" eval="True"/>
         </record>
 
+        <record id="rule_shahtaj_dm_delivery_line_company" model="ir.rule">
+            <field name="name">Shahtaj DM Delivery Line: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_dm_delivery_line"/>
+            <field name="domain_force">[('delivery_id.company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_visit_line_company" model="ir.rule">
+            <field name="name">Shahtaj Visit Line: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_visit_line"/>
+            <field name="domain_force">[('visit_id.company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_visit_target_line_company" model="ir.rule">
+            <field name="name">Shahtaj Visit Target Line: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_visit_target_line"/>
+            <field name="domain_force">[('target_id.company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_gps_attempt_company" model="ir.rule">
+            <field name="name">Shahtaj GPS Attempt: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_gps_attempt"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_dm_day_session_company" model="ir.rule">
+            <field name="name">Shahtaj DM Day Session: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_dm_day_session"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_dm_wallet_settlement_company" model="ir.rule">
+            <field name="name">Shahtaj DM Wallet Settlement: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_dm_wallet_settlement"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_field_report_company" model="ir.rule">
+            <field name="name">Shahtaj Field Report: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_field_report"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_expense_company" model="ir.rule">
+            <field name="name">Shahtaj Expense: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_expense"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_stock_receipt_company" model="ir.rule">
+            <field name="name">Shahtaj Stock Receipt: multi-company</field>
+            <field name="model_id" ref="model_shahtaj_stock_receipt"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_expense_category_company" model="ir.rule">
+            <field name="name">Expense category: shared or own company</field>
+            <field name="model_id" ref="model_shahtaj_expense_category"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_field_report_tag_company" model="ir.rule">
+            <field name="name">Field report tag: shared or own company</field>
+            <field name="model_id" ref="model_shahtaj_field_report_tag"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_account_partial_reconcile_company" model="ir.rule">
+            <field name="name">Partial reconcile: multi-company</field>
+            <field name="model_id" ref="account.model_account_partial_reconcile"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="global" eval="True"/>
+        </record>
+
+        <record id="rule_shahtaj_dm_day_session_own" model="ir.rule">
+            <field name="name">Delivery Man: own day sessions</field>
+            <field name="model_id" ref="model_shahtaj_dm_day_session"/>
+            <field name="domain_force">[('delivery_man_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_delivery_man'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
         <!-- Office staff: all users whose home company is in Dist allowed companies.
              Own-domain only (never HQ / other Dist). Self included via company_id. -->
         <record id="rule_shahtaj_distributor_read_staff" model="ir.rule">
@@ -88,6 +183,37 @@
             <field name="groups" eval="[(4, ref('group_shahtaj_manufacturer'))]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- KPO / Warehouse can read users, but only inside their Dist company. -->
+        <record id="rule_shahtaj_kpo_read_staff" model="ir.rule">
+            <field name="name">KPO: users in own companies</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="domain_force">[
+                '|',
+                ('id', '=', user.id),
+                ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_kpo_acl'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_shahtaj_warehouse_read_staff" model="ir.rule">
+            <field name="name">Warehouse: users in own companies</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="domain_force">[
+                '|',
+                ('id', '=', user.id),
+                ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_shahtaj_warehouse_acl'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
         </record>

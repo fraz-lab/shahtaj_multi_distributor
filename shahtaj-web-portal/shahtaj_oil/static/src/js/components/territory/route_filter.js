@@ -2,10 +2,14 @@
 
 import { Component, useState, useRef, onWillUnmount } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { shahtajCompanyDomain } from "../../shahtaj_access";
 
 const QUICK_LIMIT = 8;
 const PAGE_SIZE = 20;
-const ROUTE_DOMAIN = [["active", "=", true]];
+
+function routeDomain() {
+    return shahtajCompanyDomain([["active", "=", true]]);
+}
 
 export class RouteFilter extends Component {
     static template = "shahtaj_oil.RouteFilter";
@@ -85,7 +89,7 @@ export class RouteFilter extends Component {
         try {
             this.state.quickRoutes = await this.orm.searchRead(
                 "shahtaj.route",
-                ROUTE_DOMAIN,
+                routeDomain(),
                 ["id", "name"],
                 { order: "name asc", limit: QUICK_LIMIT }
             ) || [];
@@ -134,7 +138,7 @@ export class RouteFilter extends Component {
     }
 
     _modalDomain() {
-        const domain = ROUTE_DOMAIN.slice();
+        const domain = routeDomain();
         const term = (this.state.modalSearch || "").trim();
         if (term) {
             domain.push(["name", "ilike", term]);

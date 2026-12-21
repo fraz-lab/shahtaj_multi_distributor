@@ -43,11 +43,51 @@ class ShahtajFieldReportTag(models.Model):
     sequence = fields.Integer(default=10)
     active = fields.Boolean(default=True)
     color = fields.Integer(string='Color Index', default=0)
+    company_id = fields.Many2one(
+        'res.company',
+        string='Company',
+        index=True,
+        default=lambda self: (
+            self.env.company.id
+            if self.env.company.shahtaj_is_distributor_company
+            else False
+        ),
+        help='Empty means a shared HQ tag. Dist companies keep their own extra tags.',
+    )
 
     _code_uniq = models.Constraint(
         'unique(code)',
         'Report tag code must be unique.',
     )
+
+    def _shahtaj_assert_catalog_edit(self):
+        user = self.env.user
+        if user.has_group('base.group_system') or user.has_group(
+            'shahtaj_oil.group_shahtaj_manufacturer'
+        ):
+            return
+        for rec in self:
+            if not rec.company_id or rec.company_id not in user.company_ids:
+                raise AccessError(_(
+                    'You can only change report tags that belong to your distributor.'
+                ))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('company_id') and self.env.company.shahtaj_is_distributor_company:
+                vals['company_id'] = self.env.company.id
+        records = super().create(vals_list)
+        records._shahtaj_assert_catalog_edit()
+        return records
+
+    def write(self, vals):
+        self._shahtaj_assert_catalog_edit()
+        return super().write(vals)
+
+    def unlink(self):
+        self._shahtaj_assert_catalog_edit()
+        return super().unlink()
 
 
 class ShahtajFieldReport(models.Model):

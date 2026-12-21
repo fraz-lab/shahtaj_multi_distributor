@@ -33,6 +33,7 @@ class ShahtajWeeklySchedule(models.Model):
         required=True,
         index=True,
         ondelete='restrict',
+        domain="[('shahtaj_is_order_booker', '=', True), ('company_id', '=', company_id)]",
     )
     route_id = fields.Many2one(
         'shahtaj.route',

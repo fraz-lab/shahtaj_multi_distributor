@@ -16,6 +16,7 @@ import {
     loadPortalAccess,
     openPortalBusy,
     releaseOwnerPortalBusy,
+    shahtajLiquidityJournalDomain,
     showPrices,
 } from "../../shahtaj_access";
 import { ConfirmModal } from "../confirm_modal";
@@ -1150,7 +1151,7 @@ export class OperationsBase extends Component {
         try {
             const journals = await this.orm.searchRead(
                 "account.journal",
-                [],
+                shahtajLiquidityJournalDomain(),
                 ["id", "name"],
                 { order: "name asc" },
             );
@@ -3848,7 +3849,7 @@ export class OperationsBase extends Component {
         if (this.state.settleModal.journals.length) return this.state.settleModal.journals;
         const journals = await this.orm.searchRead(
             "account.journal",
-            [["type", "in", ["bank", "cash"]], ["code", "!=", "DMCASH"]],
+            shahtajLiquidityJournalDomain(),
             ["id", "name"],
             { limit: 40, order: "name asc" },
         );

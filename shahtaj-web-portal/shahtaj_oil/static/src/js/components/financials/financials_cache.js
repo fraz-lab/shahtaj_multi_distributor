@@ -1,5 +1,7 @@
 /** @odoo-module **/
 
+import { shahtajCompanyDomain, shahtajLiquidityJournalDomain, shahtajShopDomain } from "../../shahtaj_access";
+
 let lookups = null;
 let lookupsPromise = null;
 let stats = null;
@@ -30,10 +32,26 @@ async function fetchLookups(orm) {
         orm.searchRead("account.tax", [["type_tax_use", "=", "sale"], ["active", "=", true]], ["id", "name", "amount"]),
         orm.searchRead("account.tax", [["type_tax_use", "=", "purchase"], ["active", "=", true]], ["id", "name", "amount"]),
         orm.searchRead("product.product", productDomain, ["id", "name", "display_name", "uom_id", "standard_price", "supplier_taxes_id", "product_tmpl_id", "shahtaj_vendor_id"]),
-        orm.searchRead("account.journal", [["type", "in", ["bank", "cash"]]], ["name", "type"]),
+        orm.searchRead("account.journal", shahtajLiquidityJournalDomain(), ["name", "type", "code"]),
         orm.call("res.company", "shahtaj_get_hq_vendor", []),
     ]);
-    const products = mapProducts(prodData);
+    let hqPrices = {};
+    try {
+        hqPrices = await orm.call(
+            "product.product",
+            "shahtaj_hq_purchase_prices",
+            [(prodData || []).map((p) => p.id)],
+        ) || {};
+    } catch (_error) {
+        hqPrices = {};
+    }
+    const products = mapProducts(prodData).map((p) => {
+        const hqPrice = hqPrices[String(p.id)];
+        if (hqPrice !== undefined && hqPrice !== null) {
+            return { ...p, standard_price: hqPrice };
+        }
+        return p;
+    });
     const vendors = hqVendor && hqVendor.id
         ? [{
             id: hqVendor.id,
@@ -59,11 +77,11 @@ async function fetchLookups(orm) {
 
 async function fetchStats(orm) {
     const [totalOrders, toInvoice, openInvoices, creditNotes, approvedShops] = await Promise.all([
-        orm.searchCount("sale.order", [["shahtaj_visit_id", "!=", false]]),
-        orm.searchCount("sale.order", [["shahtaj_visit_id", "!=", false], ["shahtaj_has_qty_to_invoice", "=", true]]),
-        orm.searchCount("account.move", [["move_type", "in", ["out_invoice"]], ["partner_id.is_shahtaj_shop", "=", true], ["state", "=", "posted"], ["payment_state", "in", ["not_paid", "partial"]]]),
-        orm.searchCount("account.move", [["move_type", "=", "out_refund"], ["partner_id.is_shahtaj_shop", "=", true]]),
-        orm.searchCount("res.partner", [["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]]),
+        orm.searchCount("sale.order", shahtajCompanyDomain([["shahtaj_visit_id", "!=", false]])),
+        orm.searchCount("sale.order", shahtajCompanyDomain([["shahtaj_visit_id", "!=", false], ["shahtaj_has_qty_to_invoice", "=", true]])),
+        orm.searchCount("account.move", shahtajCompanyDomain([["move_type", "in", ["out_invoice"]], ["partner_id.is_shahtaj_shop", "=", true], ["state", "=", "posted"], ["payment_state", "in", ["not_paid", "partial"]]])),
+        orm.searchCount("account.move", shahtajCompanyDomain([["move_type", "=", "out_refund"], ["partner_id.is_shahtaj_shop", "=", true]])),
+        orm.searchCount("res.partner", shahtajShopDomain([["shop_approval_state", "=", "approved"]])),
     ]);
     return { totalOrders, toInvoice, openInvoices, creditNotes, approvedShops };
 }

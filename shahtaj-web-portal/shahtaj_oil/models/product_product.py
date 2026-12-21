@@ -22,6 +22,11 @@ class ProductProduct(models.Model):
         readonly=True,
     )
 
+    @api.model
+    def shahtaj_hq_purchase_prices(self, product_ids=None):
+        """Portal Dist PO: map product.product id → HQ catalog purchase price."""
+        return self.env['res.company'].shahtaj_get_hq_purchase_prices(product_ids or self.ids)
+
     def _shahtaj_needs_stock_qty_sudo(self):
         """Roles without stock.user ACL still need on-hand qty on product lists."""
         if self.env.su:
@@ -330,9 +335,7 @@ class ProductProduct(models.Model):
 
         # Also include DMs with physical van stock for this product (no open job needed).
         Quant = self.env['stock.quant'].sudo()
-        van_parent = self.env.ref(
-            'shahtaj_oil.stock_location_dm_vans', raise_if_not_found=False,
-        )
+        van_parent = Delivery._shahtaj_van_parent_for_company(self.env.company)
         orphan_van_locs = {}
         if van_parent:
             van_quants = Quant.search([

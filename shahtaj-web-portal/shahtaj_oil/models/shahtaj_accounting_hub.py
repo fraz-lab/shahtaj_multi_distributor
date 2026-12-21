@@ -70,22 +70,24 @@ class ShahtajAccountingHub(models.TransientModel):
         SaleOrder = self.env['sale.order'].sudo()
         AccountMove = self.env['account.move'].sudo()
         Partner = self.env['res.partner'].sudo()
+        company = self.env.company
+        company_domain = [('company_id', '=', company.id)]
         for hub in self:
-            hub.field_order_count = SaleOrder.search_count([
+            hub.field_order_count = SaleOrder.search_count(company_domain + [
                 '|',
                 ('shahtaj_visit_id', '!=', False),
                 ('shahtaj_is_walk_in', '=', True),
             ])
-            hub.orders_to_invoice_count = SaleOrder.search_count([
+            hub.orders_to_invoice_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('invoice_status', '=', 'to invoice'),
             ])
-            hub.orders_to_deliver_count = SaleOrder.search_count([
+            hub.orders_to_deliver_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('state', 'in', ('sale', 'done')),
                 ('shahtaj_delivery_status', 'in', ('pending', 'partial')),
             ])
-            hub.open_invoice_count = AccountMove.search_count([
+            hub.open_invoice_count = AccountMove.search_count(company_domain + [
                 ('move_type', '=', 'out_invoice'),
                 '|',
                 ('partner_id.is_shahtaj_shop', '=', True),
@@ -93,29 +95,29 @@ class ShahtajAccountingHub(models.TransientModel):
                 ('state', '=', 'posted'),
                 ('payment_state', 'in', ('not_paid', 'partial')),
             ])
-            hub.credit_note_count = AccountMove.search_count([
+            hub.credit_note_count = AccountMove.search_count(company_domain + [
                 ('move_type', '=', 'out_refund'),
                 '|',
                 ('partner_id.is_shahtaj_shop', '=', True),
                 ('shahtaj_is_walk_in', '=', True),
                 ('state', '=', 'posted'),
             ])
-            hub.expense_invoice_count = self.env['shahtaj.expense'].sudo().search_count([
+            hub.expense_invoice_count = self.env['shahtaj.expense'].sudo().search_count(company_domain + [
                 ('state', 'in', ('draft', 'posted')),
             ])
-            hub.shop_count = Partner.search_count([
+            hub.shop_count = Partner.search_count(company_domain + [
                 ('is_shahtaj_shop', '=', True),
                 ('shop_approval_state', '=', 'approved'),
             ])
             if 'purchase.order' in self.env:
-                hub.purchase_order_count = self.env['purchase.order'].sudo().search_count([
+                hub.purchase_order_count = self.env['purchase.order'].sudo().search_count(company_domain + [
                     ('state', 'in', ('draft', 'sent', 'to approve', 'purchase')),
                 ])
-                hub.incoming_receipt_count = self.env['stock.picking'].sudo().search_count([
+                hub.incoming_receipt_count = self.env['stock.picking'].sudo().search_count(company_domain + [
                     ('picking_type_code', '=', 'incoming'),
                     ('state', 'not in', ('done', 'cancel')),
                 ])
-                hub.vendor_bill_count = AccountMove.search_count([
+                hub.vendor_bill_count = AccountMove.search_count(company_domain + [
                     ('move_type', 'in', ('in_invoice', 'in_refund')),
                     ('state', 'in', ('draft', 'posted')),
                 ])

@@ -14,12 +14,17 @@ class ShahtajDmVanTransfer(models.TransientModel):
     _name = 'shahtaj.dm.van.transfer'
     _description = 'Van Stock Procedure (Load / Return)'
 
+    company_id = fields.Many2one(
+        'res.company',
+        required=True,
+        default=lambda self: self.env.company,
+    )
     delivery_man_id = fields.Many2one(
         'res.users',
         string='Delivery Man',
         required=True,
         readonly=True,
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     van_location_id = fields.Many2one(
         'stock.location',
@@ -137,7 +142,10 @@ class ShahtajDmVanTransfer(models.TransientModel):
         dm = self._shahtaj_resolve_delivery_man()
         if not dm.shahtaj_is_delivery_man:
             raise UserError(_('%(user)s is not a delivery man.', user=dm.display_name))
-        wizard = self.create({'delivery_man_id': dm.id})
+        wizard = self.create({
+            'delivery_man_id': dm.id,
+            'company_id': dm.company_id.id or self.env.company.id,
+        })
         wizard._shahtaj_assert_can_manage()
         wizard.action_refresh()
         role = wizard.actor_role

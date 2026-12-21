@@ -4,8 +4,11 @@
         <record id="rule_shahtaj_shop_booker_own" model="ir.rule">
             <field name="name">Order Booker: assigned and own shops</field>
             <field name="domain_force">[
-                '|', '|', '|',
-                ('is_shahtaj_shop', '=', False),
+                '|', '|',
+                ('id', '=', user.partner_id.id),
+                '&amp;', ('is_shahtaj_shop', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('company_id', 'in', company_ids),
+                '|', '|',
                 ('registered_by_id', '=', user.id),
                 ('route_ids.weekly_schedule_ids.order_booker_id', '=', user.id),
                 ('shahtaj_visit_task_ids.order_booker_id', '=', user.id),
@@ -63,9 +66,9 @@
             <field name="model_id" ref="base.model_res_partner"/>
             <field name="domain_force">[
                 '|', '|', '|', '|',
-                '&amp;', ('is_shahtaj_shop', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                '&amp;', ('shahtaj_is_walk_in', '=', True), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
-                ('partner_share', '=', False),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('shahtaj_is_walk_in', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
                 ('id', '=', user.partner_id.id),
                 ('id', '=', user.company_id.partner_id.id),
             ]</field>

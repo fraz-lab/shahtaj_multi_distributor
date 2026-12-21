@@ -31,13 +31,13 @@
             <field name="model_id" ref="base.model_res_partner"/>
             <field name="domain_force">[
                 '|', '|', '|', '|', '|', '|',
-                ('is_shahtaj_shop', '=', True),
-                ('parent_id.is_shahtaj_shop', '=', True),
-                ('commercial_partner_id.is_shahtaj_shop', '=', True),
-                ('partner_share', '=', False),
                 ('id', '=', user.partner_id.id),
                 ('id', '=', user.company_id.partner_id.id),
-                ('customer_rank', '>', 0),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('customer_rank', '&gt;', 0), ('company_id', 'in', company_ids),
             ]</field>
             <field name="groups" eval="[(4, ref('group_shahtaj_manager'))]"/>
             <field name="perm_read" eval="True"/>

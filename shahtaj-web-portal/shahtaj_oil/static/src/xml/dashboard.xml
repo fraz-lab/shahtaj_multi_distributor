@@ -286,6 +286,13 @@
                     </button>
                     <img t-att-src="this.state.companyLogoSrc or '/web/binary/company_logo'" alt="Network Logo" style="max-height: 100px; width: 100%; object-fit: contain;" class="mb-2 mt-2 mt-md-0"/>
                     <h6 class="mb-0 fw-bold text-dark mt-2" t-esc="this.portalTitle"/>
+                    <div class="d-flex align-items-center justify-content-center gap-2 mt-3 px-1">
+                        <img t-att-src="this.userAvatarSrc" alt="" class="rounded-circle flex-shrink-0" style="width: 36px; height: 36px; object-fit: cover;"/>
+                        <div class="text-start" style="min-width: 0;">
+                            <div class="fw-bold text-dark text-truncate" t-esc="this.userName"/>
+                            <div class="small text-muted text-truncate" t-esc="this.companyName"/>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="list-group list-group-flush p-3 fw-bold flex-grow-1">
@@ -580,9 +587,13 @@
             <div class="flex-grow-1 d-flex flex-column h-100" style="min-width: 0;">
 
                 <div class="d-md-none bg-white p-3 border-bottom d-flex justify-content-between align-items-center shadow-sm flex-shrink-0" style="z-index: 1020;">
-                    <div class="d-flex align-items-center">
+                    <div class="d-flex align-items-center" style="min-width: 0;">
                         <img t-att-src="this.state.companyLogoSrc or '/web/binary/company_logo'" alt="Logo" style="height: 32px;" class="me-2 object-fit-contain"/>
-                        <h6 class="mb-0 fw-bold text-dark">Portal</h6>
+                        <img t-att-src="this.userAvatarSrc" alt="" class="rounded-circle me-2 flex-shrink-0" style="width: 28px; height: 28px; object-fit: cover;"/>
+                        <div style="min-width: 0;">
+                            <h6 class="mb-0 fw-bold text-dark text-truncate" t-esc="this.userName"/>
+                            <div class="small text-muted text-truncate" t-esc="this.companyName"/>
+                        </div>
                     </div>
                     <button class="btn btn-light border shadow-sm px-2 py-1" t-on-click="toggleSidebar">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-menu">
@@ -619,6 +630,13 @@
                                 <div>
                                     <h2 class="fw-bold text-dark mb-0">HQ Command Center</h2>
                                     <div class="text-muted">Network stats across distributors — shops and shop sale orders.</div>
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <img t-att-src="this.userAvatarSrc" alt="" class="rounded-circle flex-shrink-0" style="width: 32px; height: 32px; object-fit: cover;"/>
+                                        <div>
+                                            <div class="fw-bold text-dark" t-esc="this.userName"/>
+                                            <div class="small text-muted" t-esc="this.companyName"/>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                     <label class="small fw-bold text-muted mb-0" for="hqOpsDate">Orders date</label>
@@ -753,6 +771,13 @@
                                     </div>
                                     <div class="text-muted">A snapshot of your network, field activity, and stock.</div>
                                     <div class="small text-secondary mt-1" t-esc="this.overviewDateLabel"/>
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <img t-att-src="this.userAvatarSrc" alt="" class="rounded-circle flex-shrink-0" style="width: 32px; height: 32px; object-fit: cover;"/>
+                                        <div>
+                                            <div class="fw-bold text-dark" t-esc="this.userName"/>
+                                            <div class="small text-muted" t-esc="this.companyName"/>
+                                        </div>
+                                    </div>
                                 </div>
                                 <button class="btn btn-dark fw-bold shadow-sm d-inline-flex align-items-center px-3 py-2 rounded-3" t-on-click="() => this.fetchMasterKPIs({ force: true })" t-att-disabled="this.state.isLoadingKpis" title="Refresh KPIs">
                                     <span t-if="this.state.isLoadingKpis" class="spinner-border spinner-border-sm me-2" role="status"></span>

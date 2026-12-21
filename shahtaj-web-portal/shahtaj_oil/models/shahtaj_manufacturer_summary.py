@@ -113,9 +113,10 @@ class ShahtajManufacturerSummary(models.TransientModel):
 
         date_from = self.date_from
         date_to = self.date_to
+        company = self.env.company
         # Active products only — archiving a product hides it from this summary;
         # unarchiving brings its receipt history back into the totals.
-        templates = Template.with_context(active_test=True).search([
+        templates = Template.with_company(company).with_context(active_test=True).search([
             ('sale_ok', '=', True),
             ('is_storable', '=', True),
             ('active', '=', True),
@@ -136,12 +137,14 @@ class ShahtajManufacturerSummary(models.TransientModel):
             variant_ids = variants.ids
 
             period_receipts = Receipt.search([
+                ('company_id', '=', company.id),
                 ('product_id', 'in', variant_ids),
                 ('receipt_date', '>=', date_from),
                 ('receipt_date', '<=', date_to),
                 *Receipt._shahtaj_active_product_domain(),
             ])
             lifetime_receipts = Receipt.search([
+                ('company_id', '=', company.id),
                 ('product_id', 'in', variant_ids),
                 *Receipt._shahtaj_active_product_domain(),
             ])
@@ -156,6 +159,7 @@ class ShahtajManufacturerSummary(models.TransientModel):
             )
 
             delivered_moves = Move.search([
+                ('company_id', '=', company.id),
                 ('product_id', 'in', variant_ids),
                 ('state', '=', 'done'),
                 ('location_dest_id.usage', '=', 'customer'),
@@ -164,7 +168,7 @@ class ShahtajManufacturerSummary(models.TransientModel):
             ])
             qty_delivered = sum(delivered_moves.mapped('product_uom_qty'))
 
-            on_hand = template.qty_available
+            on_hand = template.with_company(company).qty_available
             stock_value = on_hand * avg_cost
 
             if not any([

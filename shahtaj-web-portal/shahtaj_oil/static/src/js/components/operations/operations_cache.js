@@ -1,6 +1,11 @@
 /** @odoo-module **/
 
-import { hasFinancialAccess } from "../../shahtaj_access";
+import {
+    hasFinancialAccess,
+    shahtajBookerDomain,
+    shahtajDeliveryManDomain,
+    shahtajShopDomain,
+} from "../../shahtaj_access";
 
 let lookups = null;
 let lookupsPromise = null;
@@ -15,7 +20,7 @@ async function fetchLookups(orm) {
     try {
         bookers = await orm.searchRead(
             "res.users",
-            [["shahtaj_is_order_booker", "=", true]],
+            shahtajBookerDomain(),
             ["id", "name"],
         );
     } catch (error) {
@@ -24,7 +29,7 @@ async function fetchLookups(orm) {
     try {
         deliveryMen = await orm.searchRead(
             "res.users",
-            [["shahtaj_is_delivery_man", "=", true]],
+            shahtajDeliveryManDomain(),
             ["id", "name"],
         );
     } catch (error) {
@@ -56,7 +61,7 @@ async function fetchCatalogs(orm) {
     const [shops, products, taxes] = await Promise.all([
         orm.searchRead(
             "res.partner",
-            [["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"], ["active", "=", true]],
+            shahtajShopDomain([["shop_approval_state", "=", "approved"], ["active", "=", true]]),
             ["id", "name", "phone", "email"],
         ),
         orm.searchRead(

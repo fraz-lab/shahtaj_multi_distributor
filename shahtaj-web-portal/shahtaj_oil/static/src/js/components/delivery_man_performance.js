@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { openPortalBusy, releaseOwnerPortalBusy } from "../shahtaj_access";
+import { openPortalBusy, releaseOwnerPortalBusy, shahtajDeliveryManDomain } from "../shahtaj_access";
 import { printListPdf } from "../shahtaj_list_export";
 
 const DONE_STATES = ["delivered", "returned"];
@@ -46,7 +46,7 @@ export class DeliveryManPerformance extends Component {
     }
 
     _userDomain() {
-        const domain = [["shahtaj_is_delivery_man", "=", true], ["active", "=", true]];
+        const domain = shahtajDeliveryManDomain({ activeOnly: true });
         const search = (this.state.filters.search || "").trim();
         if (search) {
             domain.push("|", ["name", "ilike", search], ["shahtaj_employee_code", "ilike", search]);
@@ -61,7 +61,7 @@ export class DeliveryManPerformance extends Component {
         try {
             this.state.deliveryMen = await this.orm.searchRead(
                 "res.users",
-                [["shahtaj_is_delivery_man", "=", true], ["active", "=", true]],
+                shahtajDeliveryManDomain({ activeOnly: true }),
                 ["id", "name"],
                 { order: "name asc" },
             );

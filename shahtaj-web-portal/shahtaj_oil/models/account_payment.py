@@ -93,7 +93,7 @@ class AccountPayment(models.Model):
         copy=False,
         index=True,
         ondelete='set null',
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     shahtaj_dm_delivery_id = fields.Many2one(
         'shahtaj.dm.delivery',

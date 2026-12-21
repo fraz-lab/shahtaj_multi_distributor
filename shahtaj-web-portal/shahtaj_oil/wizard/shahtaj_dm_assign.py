@@ -34,6 +34,10 @@ class ShahtajDmAssignWizard(models.TransientModel):
         related='sale_order_id.currency_id',
         readonly=True,
     )
+    company_id = fields.Many2one(
+        related='sale_order_id.company_id',
+        readonly=True,
+    )
     job_ids = fields.One2many(
         'shahtaj.dm.assign.wizard.job',
         'wizard_id',
@@ -419,10 +423,14 @@ class ShahtajDmAssignWizardJob(models.TransientModel):
         string='Existing Job',
         readonly=True,
     )
+    company_id = fields.Many2one(
+        related='wizard_id.company_id',
+        readonly=True,
+    )
     delivery_man_id = fields.Many2one(
         'res.users',
         string='Delivery Man',
-        domain="[('shahtaj_is_delivery_man', '=', True)]",
+        domain="[('shahtaj_is_delivery_man', '=', True), ('company_id', '=', company_id)]",
     )
     scheduled_date = fields.Date(
         string='Delivery Day',

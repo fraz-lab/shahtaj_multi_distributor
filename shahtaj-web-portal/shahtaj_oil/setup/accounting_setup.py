@@ -67,20 +67,17 @@ def ensure_dm_accounting(company_or_env):
             })
             _logger.info("Created Van Stock Account 110200 for %s", company.name)
 
-        # 3. DM Cash Collections Journal (DMCASH)
-        dm_journal = c_journal.search([
-            ('company_id', '=', company.id),
-            ('code', '=', 'DMCASH'),
-        ], limit=1)
+        # 3. DM Cash Collections Journal. Codes are size=5, so DMCASH stores as DMCAS.
+        dm_journal = company._shahtaj_dm_wallet_journal()
         if not dm_journal:
             dm_journal = c_journal.create({
                 'name': 'DM Cash Collections',
                 'type': 'cash',
-                'code': 'DMCASH',
+                'code': 'DMCAS',
                 'company_id': company.id,
                 'default_account_id': dm_wallet_acc.id,
             })
-            _logger.info("Created DMCASH Journal for %s", company.name)
+            _logger.info("Created DM Cash Collections journal for %s", company.name)
         elif dm_journal.default_account_id != dm_wallet_acc:
             dm_journal.write({'default_account_id': dm_wallet_acc.id})
 
@@ -92,17 +89,24 @@ def ensure_dm_accounting(company_or_env):
             if out_line.payment_account_id != dm_wallet_acc:
                 out_line.write({'payment_account_id': dm_wallet_acc.id})
 
-        # 4. Link Van Stock account to Transit Location Delivery Vans
-        van_parent = env.ref('shahtaj_oil.stock_location_dm_vans', raise_if_not_found=False)
-        if not van_parent:
-            van_parent = c_location.search([
-                ('company_id', '=', company.id),
-                ('name', '=', 'Delivery Vans'),
-                ('usage', '=', 'transit'),
-            ], limit=1)
+        # 4. Link Van Stock account to this company's Delivery Vans parent.
+        # Dist companies must use their own van parent; the HQ xml location is
+        # unreadable for Dist DMs and would block pickup.
+        van_parent = c_location.search([
+            ('company_id', '=', company.id),
+            ('name', '=', 'Delivery Vans'),
+            ('usage', '=', 'transit'),
+        ], limit=1)
+        if not van_parent and not getattr(company, 'shahtaj_is_distributor_company', False):
+            van_parent = env.ref(
+                'shahtaj_oil.stock_location_dm_vans',
+                raise_if_not_found=False,
+            )
+            if van_parent:
+                van_parent = van_parent.sudo()
         if van_parent and hasattr(van_parent, 'valuation_account_id'):
             if van_parent.valuation_account_id != van_stock_acc:
-                van_parent.write({'valuation_account_id': van_stock_acc.id})
+                van_parent.sudo().write({'valuation_account_id': van_stock_acc.id})
 
         results[company.id] = {
             'dm_wallet_acc': dm_wallet_acc,

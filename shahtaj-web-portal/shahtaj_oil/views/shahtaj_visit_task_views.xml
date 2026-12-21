@@ -10,6 +10,7 @@
                   decoration-warning="state == 'pending'"
                   decoration-info="state == 'in_progress'">
                 <field name="scheduled_date"/>
+                <field name="company_id" column_invisible="1"/>
                 <field name="task_kind" string="OB / DM" widget="badge"
                        decoration-info="task_kind == 'order_booker'"
                        decoration-warning="task_kind == 'delivery_man'"/>
@@ -55,6 +56,7 @@
                     <group>
                         <group>
                             <field name="shahtaj_planning_locked" invisible="1"/>
+                            <field name="company_id" invisible="1"/>
                             <field name="scheduled_date" required="1"
                                    readonly="shahtaj_planning_locked"/>
                             <field name="task_kind" readonly="shahtaj_planning_locked"/>
@@ -69,7 +71,7 @@
                         <group>
                             <field name="zone_id" readonly="shahtaj_planning_locked"/>
                             <field name="shop_id" required="1"
-                                   domain="[('is_shahtaj_shop', '=', True), ('shop_approval_state', '=', 'approved'), ('route_ids', 'in', [route_id])]"
+                                   domain="[('is_shahtaj_shop', '=', True), ('shop_approval_state', '=', 'approved'), ('route_ids', 'in', [route_id]), ('company_id', '=', company_id)]"
                                    readonly="shahtaj_planning_locked"/>
                             <field name="weekly_schedule_id" readonly="1"/>
                             <field name="dm_delivery_id" readonly="1"

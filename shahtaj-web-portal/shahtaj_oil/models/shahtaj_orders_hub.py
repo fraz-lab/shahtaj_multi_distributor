@@ -41,34 +41,35 @@ class ShahtajOrdersHub(models.TransientModel):
         SaleOrder = self.env['sale.order'].sudo()
         DmDelivery = self.env['shahtaj.dm.delivery'].sudo()
         today = fields.Date.context_today(self)
+        company_domain = [('company_id', '=', self.env.company.id)]
 
         for hub in self:
-            hub.orders_to_approve_count = SaleOrder.search_count([
+            hub.orders_to_approve_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('shahtaj_approval_state', '=', 'to_approve'),
                 ('state', 'in', ('draft', 'sent')),
             ])
-            hub.orders_to_deliver_count = SaleOrder.search_count([
+            hub.orders_to_deliver_count = SaleOrder.search_count(company_domain + [
                 ('state', 'in', ('sale', 'done')),
                 ('shahtaj_delivery_status', 'in', ('pending', 'partial')),
             ])
-            hub.orders_to_invoice_count = SaleOrder.search_count([
+            hub.orders_to_invoice_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('invoice_status', '=', 'to invoice'),
             ])
-            hub.orders_confirmed_today_count = SaleOrder.search_count([
+            hub.orders_confirmed_today_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('state', 'in', ('sale', 'done')),
                 ('date_order', '>=', today),
             ])
-            hub.orders_rejected_count = SaleOrder.search_count([
+            hub.orders_rejected_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('shahtaj_approval_state', '=', 'rejected'),
             ])
-            hub.field_order_total_count = SaleOrder.search_count([
+            hub.field_order_total_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
             ])
-            hub.dm_jobs_active_count = DmDelivery.search_count([
+            hub.dm_jobs_active_count = DmDelivery.search_count(company_domain + [
                 ('state', 'in', ('draft', 'assigned', 'loading', 'on_the_way')),
             ])
 

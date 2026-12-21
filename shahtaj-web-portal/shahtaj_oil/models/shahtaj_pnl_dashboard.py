@@ -143,7 +143,11 @@ class ShahtajPnlDashboard(models.TransientModel):
         date_from = self.date_from
         date_to = self.date_to
 
-        shop_domain = [('partner_id.is_shahtaj_shop', '=', True)]
+        company = self.env.company
+        shop_domain = [
+            ('company_id', '=', company.id),
+            ('partner_id.is_shahtaj_shop', '=', True),
+        ]
         invoice_domain = shop_domain + [
             ('move_type', '=', 'out_invoice'),
             ('state', '=', 'posted'),
@@ -224,6 +228,7 @@ class ShahtajPnlDashboard(models.TransientModel):
         amount_mfr = sum(period_receipts.mapped('subtotal'))
 
         payments = Payment.search([
+            ('company_id', '=', company.id),
             ('partner_type', '=', 'customer'),
             ('state', 'in', ('paid', 'in_process')),
             ('payment_type', '=', 'inbound'),
@@ -237,6 +242,7 @@ class ShahtajPnlDashboard(models.TransientModel):
         amount_payments = sum(payments.mapped('amount'))
 
         shops = Partner.search([
+            ('company_id', '=', company.id),
             ('is_shahtaj_shop', '=', True),
             ('shop_approval_state', '=', 'approved'),
         ])
@@ -284,6 +290,7 @@ class ShahtajPnlDashboard(models.TransientModel):
             'res_model': 'account.move',
             'view_mode': 'list,form',
             'domain': [
+                ('company_id', '=', self.env.company.id),
                 ('move_type', '=', 'out_invoice'),
                 ('state', '=', 'posted'),
                 ('partner_id.is_shahtaj_shop', '=', True),
@@ -300,6 +307,7 @@ class ShahtajPnlDashboard(models.TransientModel):
             'res_model': 'account.move',
             'view_mode': 'list,form',
             'domain': [
+                ('company_id', '=', self.env.company.id),
                 ('move_type', '=', 'out_refund'),
                 ('state', '=', 'posted'),
                 ('partner_id.is_shahtaj_shop', '=', True),
@@ -315,6 +323,7 @@ class ShahtajPnlDashboard(models.TransientModel):
             'res_model': 'account.move',
             'view_mode': 'list,form',
             'domain': [
+                ('company_id', '=', self.env.company.id),
                 ('move_type', '=', 'out_invoice'),
                 ('partner_id.is_shahtaj_shop', '=', True),
                 ('shahtaj_is_legacy_balance', '=', True),
@@ -336,6 +345,7 @@ class ShahtajPnlDashboard(models.TransientModel):
             'res_model': 'shahtaj.expense',
             'view_mode': 'list,form',
             'domain': [
+                ('company_id', '=', self.env.company.id),
                 ('state', '=', 'posted'),
                 ('date', '>=', self.date_from),
                 ('date', '<=', self.date_to),

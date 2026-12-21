@@ -67,46 +67,47 @@ class ShahtajOrderBookerHub(models.TransientModel):
         SaleOrder = self.env['sale.order'].sudo()
         today = fields.Date.context_today(self)
         week_start, week_end = shahtaj_week_bounds(today)
+        company_domain = [('company_id', '=', self.env.company.id)]
 
         for hub in self:
-            hub.order_booker_count = Users.search_count([
+            hub.order_booker_count = Users.search_count(company_domain + [
                 ('shahtaj_is_order_booker', '=', True),
                 ('active', '=', True),
             ])
-            hub.schedule_line_count = Schedule.search_count([
+            hub.schedule_line_count = Schedule.search_count(company_domain + [
                 ('active', '=', True),
             ])
-            hub.visit_tasks_today_pending = VisitTask.search_count([
+            hub.visit_tasks_today_pending = VisitTask.search_count(company_domain + [
                 ('task_kind', '=', 'order_booker'),
                 ('scheduled_date', '=', today),
                 ('state', 'in', ('pending', 'in_progress')),
             ])
-            hub.visit_tasks_week_total = VisitTask.search_count([
+            hub.visit_tasks_week_total = VisitTask.search_count(company_domain + [
                 ('task_kind', '=', 'order_booker'),
                 ('scheduled_date', '>=', week_start),
                 ('scheduled_date', '<=', week_end),
                 ('state', 'not in', ('cancelled',)),
             ])
-            hub.target_active_count = Target.search_count([
+            hub.target_active_count = Target.search_count(company_domain + [
                 ('active', '=', True),
             ])
-            hub.zone_count = Zone.search_count([])
-            hub.route_count = Route.search_count([])
-            hub.shop_count = Partner.search_count([
+            hub.zone_count = Zone.search_count(company_domain)
+            hub.route_count = Route.search_count(company_domain)
+            hub.shop_count = Partner.search_count(company_domain + [
                 ('is_shahtaj_shop', '=', True),
                 ('shop_approval_state', '=', 'approved'),
             ])
-            hub.shops_pending_count = Partner.search_count([
+            hub.shops_pending_count = Partner.search_count(company_domain + [
                 ('is_shahtaj_shop', '=', True),
                 ('shop_approval_state', '=', 'pending'),
             ])
-            hub.visits_today_count = Visit.search_count([
+            hub.visits_today_count = Visit.search_count(company_domain + [
                 ('started_at', '>=', fields.Datetime.to_datetime(today)),
                 ('started_at', '<', fields.Datetime.to_datetime(
                     fields.Date.add(today, days=1),
                 )),
             ])
-            hub.orders_to_approve_count = SaleOrder.search_count([
+            hub.orders_to_approve_count = SaleOrder.search_count(company_domain + [
                 ('shahtaj_visit_id', '!=', False),
                 ('shahtaj_approval_state', '=', 'to_approve'),
                 ('state', 'in', ('draft', 'sent')),

@@ -6,6 +6,7 @@
         <field name="model">shahtaj.weekly.schedule</field>
         <field name="arch" type="xml">
             <list>
+                <field name="company_id" column_invisible="1"/>
                 <field name="order_booker_id"/>
                 <field name="day_of_week"/>
                 <field name="route_id"/>
@@ -23,6 +24,7 @@
         <field name="priority">20</field>
         <field name="arch" type="xml">
             <list editable="bottom" default_order="day_of_week,route_id">
+                <field name="company_id" column_invisible="1"/>
                 <field name="order_booker_id" column_invisible="context.get('default_order_booker_id')"/>
                 <field name="is_day_locked" column_invisible="1"/>
                 <field name="day_of_week" readonly="is_day_locked"/>
@@ -55,6 +57,7 @@
                     </div>
                     <group>
                         <group>
+                            <field name="company_id" invisible="1"/>
                             <field name="order_booker_id" required="1"/>
                             <field name="day_of_week" required="1"/>
                         </group>

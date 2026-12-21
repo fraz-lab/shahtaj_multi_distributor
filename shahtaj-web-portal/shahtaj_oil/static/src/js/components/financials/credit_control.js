@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canMutate, canSee, hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy } from "../../shahtaj_access";
+import { canMutate, canSee, hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { invalidateFinancialStats } from "./financials_cache";
 
@@ -136,6 +136,8 @@ export class CreditControl extends Component {
             this.fetchActiveList();
         }
     }
+    async ensureInvoiceShopLookup() {}
+
     async fetchActiveList() {
         if (!['invoices', 'expenses', 'credit', 'po_management'].includes(this.state.activeSubTab)) return;
         
@@ -188,7 +190,7 @@ export class CreditControl extends Component {
                 }
             }
             if (stateKey === 'credits') {
-                domain.push(["is_shahtaj_shop", "=", true], ["shop_approval_state", "=", "approved"]);
+                domain.splice(0, domain.length, ...shahtajShopDomain([["shop_approval_state", "=", "approved"]]));
                 if (this.state.creditSubView === 'risk') {
                     domain.push(["shahtaj_shop_category", "=", "credit"]);
                 }

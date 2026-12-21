@@ -3,6 +3,7 @@
 import { Component, useState, onWillStart, onWillUpdateProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { ConfirmModal } from "./confirm_modal";
+import { shahtajBookerDomain, shahtajCompanyDomain, shahtajShopDomain } from "../shahtaj_access";
 
 export class SchedulesTargets extends Component {
     static props = {
@@ -134,7 +135,7 @@ export class SchedulesTargets extends Component {
         this.state.isLoadingList = true;
         try {
             const pag = this.state.pagination.bookers;
-            let domain = [['shahtaj_is_order_booker', '=', true]];
+            let domain = shahtajBookerDomain();
             
             if (this.state.filters.bookers.search) {
                 domain.push('|', 
@@ -208,8 +209,8 @@ export class SchedulesTargets extends Component {
 
     async _loadDropdownOptions() {
         const [routes, zones, products, currencies] = await Promise.all([
-            this.orm.searchRead('shahtaj.route', [['active', '=', true]], ['id', 'name', 'zone_id']),
-            this.orm.searchRead('shahtaj.zone', [['active', '=', true]], ['id']),
+            this.orm.searchRead('shahtaj.route', shahtajCompanyDomain([['active', '=', true]]), ['id', 'name', 'zone_id']),
+            this.orm.searchRead('shahtaj.zone', shahtajCompanyDomain([['active', '=', true]]), ['id']),
             this.orm.searchRead('product.product', [
                 ['sale_ok', '=', true],
                 ['active', '=', true],
@@ -459,12 +460,11 @@ export class SchedulesTargets extends Component {
             return;
         }
         // Use route_ids (multi-route membership), not legacy primary route_id.
-        this.state.scheduleForm.operational_shop_count = await this.orm.searchCount('res.partner', [
+        this.state.scheduleForm.operational_shop_count = await this.orm.searchCount('res.partner', shahtajShopDomain([
             ['route_ids', 'in', [routeId]],
-            ['is_shahtaj_shop', '=', true],
             ['active', '=', true],
             ['shop_approval_state', '=', 'approved'],
-        ]);
+        ]));
     }
 
     onScheduleRouteChange(ev) {
@@ -580,12 +580,11 @@ export class SchedulesTargets extends Component {
             const pag = isAdd
                 ? this.state.pagination.editShopsAdd
                 : this.state.pagination.editShopsAssigned;
-            const domain = [
-                ['is_shahtaj_shop', '=', true],
+            const domain = shahtajShopDomain([
                 ['active', '=', true],
                 ['shop_approval_state', '=', 'approved'],
                 ['route_ids', isAdd ? 'not in' : 'in', [routeId]],
-            ];
+            ]);
             if (this.state.editShopsSearchQuery) {
                 domain.push(
                     '|',
@@ -945,12 +944,11 @@ export class SchedulesTargets extends Component {
         }
 
         const routeId = parseInt(form.route_id, 10);
-        const operationalShopCount = await this.orm.searchCount('res.partner', [
+        const operationalShopCount = await this.orm.searchCount('res.partner', shahtajShopDomain([
             ['route_ids', 'in', [routeId]],
-            ['is_shahtaj_shop', '=', true],
             ['active', '=', true],
             ['shop_approval_state', '=', 'approved'],
-        ]);
+        ]));
 
         if (form.is_active && operationalShopCount === 0) {
             this.notification.add(
