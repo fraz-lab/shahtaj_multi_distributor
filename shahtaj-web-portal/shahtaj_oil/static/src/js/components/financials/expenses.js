@@ -40,6 +40,9 @@ export class Expenses extends Component {
             confirmModal: { isOpen: false, title: "", message: "", onConfirm: null },
             itemsPerPage: ITEMS_PER_PAGE,
             isLoadingList: false,
+            isSavingExpense: false,
+            isSavingCategory: false,
+            isPostingExpense: false,
             searchTimeout: null,
             pagination: {
                 expenses: { page: 1, limit: ITEMS_PER_PAGE, total: 0 },
@@ -407,8 +410,11 @@ export class Expenses extends Component {
             title: title,
             message: message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                if (onConfirmCallback) await onConfirmCallback();
+                try {
+                    if (onConfirmCallback) await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             }
         };
     }
@@ -562,12 +568,16 @@ export class Expenses extends Component {
     }
 
     async saveExpense() {
+        if (this.state.isSavingExpense) {
+            return;
+        }
+        const f = this.state.expenseForm;
+        if (!f.category_id || !f.description || !f.amount || !f.journal_id) {
+            this.notification.add("Category, Description, Amount, and Journal are required.", { type: "warning" });
+            return;
+        }
+        this.state.isSavingExpense = true;
         try {
-            const f = this.state.expenseForm;
-            if (!f.category_id || !f.description || !f.amount || !f.journal_id) {
-                this.notification.add("Category, Description, Amount, and Journal are required.", { type: "warning" });
-                return;
-            }
             const vals = {
                 date: f.date, category_id: parseInt(f.category_id), description: f.description,
                 amount: parseFloat(f.amount), journal_id: parseInt(f.journal_id),
@@ -581,9 +591,16 @@ export class Expenses extends Component {
             this.fetchActiveList();
             this.notification.add("Expense saved.", { type: "success" });
         } catch (error) { this.notification.add(error.data?.message || error.message, { type: "danger" }); }
+        finally {
+            this.state.isSavingExpense = false;
+        }
     }
 
     async actionPostExpense(id) {
+        if (this.state.isPostingExpense) {
+            return;
+        }
+        this.state.isPostingExpense = true;
         try {
             await this.orm.call("shahtaj.expense", "action_post", [[id]]);
             if (this.state.selectedExpense && this.state.selectedExpense.id === id) {
@@ -592,6 +609,9 @@ export class Expenses extends Component {
             this.fetchActiveList();
             this.notification.add("Expense posted successfully to the ledger.", { type: "success" });
         } catch (error) { this.notification.add(error.data?.message || error.message, { type: "danger" }); }
+        finally {
+            this.state.isPostingExpense = false;
+        }
     }
 
     async actionCancelExpense(id) {
@@ -614,9 +634,13 @@ export class Expenses extends Component {
     }
 
     async saveCategory() {
+        if (this.state.isSavingCategory) {
+            return;
+        }
+        const f = this.state.categoryForm;
+        if (!f.name) { this.notification.add("Category name required.", { type: "warning" }); return; }
+        this.state.isSavingCategory = true;
         try {
-            const f = this.state.categoryForm;
-            if (!f.name) { this.notification.add("Category name required.", { type: "warning" }); return; }
             const vals = { name: f.name, sequence: parseInt(f.sequence), active: f.active, note: f.note };
             
             if (f.id) await this.orm.write("shahtaj.expense.category", [f.id], vals);
@@ -627,6 +651,9 @@ export class Expenses extends Component {
             await this.loadExpenseLookups(); 
             this.fetchActiveList();
         } catch (error) { this.notification.add(error.data?.message || error.message, { type: "danger" }); }
+        finally {
+            this.state.isSavingCategory = false;
+        }
     }
 
     _applyInvoiceListFilters(domain, stateKey, filters) {

@@ -586,8 +586,11 @@ export class Accounting extends Component {
             title,
             message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }
@@ -1228,6 +1231,9 @@ export class Accounting extends Component {
     }
 
     async saveJournal() {
+        if (this.state.isSaving) {
+            return;
+        }
         const f = this.state.journalForm;
         if (!f.id && !f.code) {
             await this._applyJournalTypeDefaults();
@@ -1386,6 +1392,9 @@ export class Accounting extends Component {
     }
 
     async saveAccount() {
+        if (this.state.isSaving) {
+            return;
+        }
         const f = this.state.accountForm;
         if (!f.name || !f.code) {
             this.notification.add("Account code and name are required.", { type: "danger" });

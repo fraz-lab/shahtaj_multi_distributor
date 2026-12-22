@@ -13,8 +13,14 @@
                             <div class="d-flex gap-2" t-if="this.showDmJobActions()">
                                 <button t-if="this.state.selectedDmJob.orderId" class="btn btn-sm btn-dark text-white fw-bold" t-on-click="() => this.openAssignModal(this.state.selectedDmJob.orderId, true)">View DM Assignment</button>
                                 <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canPickJob(this.state.selectedDmJob)" class="btn btn-sm btn-dark text-white fw-bold" t-on-click="() => this.openPickModal(this.state.selectedDmJob.id)">Pick Stock</button>
-                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canResetField(this.state.selectedDmJob)" class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.requestResetDmJobField(this.state.selectedDmJob)" title="Warns with current-status steps, then returns leftover / reopens Stock / Pending / today after you confirm.">Reset &amp; Retry</button>
-                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canReturnWarehouse(this.state.selectedDmJob)" class="btn btn-sm btn-outline-danger fw-bold" t-on-click="() => this.requestReturnDmJobWarehouse(this.state.selectedDmJob)">Return to WH</button>
+                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canResetField(this.state.selectedDmJob)" class="btn btn-sm btn-outline-secondary fw-bold" t-on-click="() => this.requestResetDmJobField(this.state.selectedDmJob)" t-att-disabled="this.state.isResettingDmJob" title="Warns with current-status steps, then returns leftover / reopens Stock / Pending / today after you confirm.">
+                                    <t t-if="this.state.isResettingDmJob">Resetting...</t>
+                                    <t t-else="">Reset &amp; Retry</t>
+                                </button>
+                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canReturnWarehouse(this.state.selectedDmJob)" class="btn btn-sm btn-outline-danger fw-bold" t-on-click="() => this.requestReturnDmJobWarehouse(this.state.selectedDmJob)" t-att-disabled="this.state.isReturningDmJob">
+                                    <t t-if="this.state.isReturningDmJob">Returning...</t>
+                                    <t t-else="">Return to WH</t>
+                                </button>
                             </div>
                         </div>
                         <h4 class="fw-bold"><t t-esc="this.state.selectedDmJob.name"/></h4>
@@ -318,7 +324,10 @@
                                                     <t t-else="">Confirm</t>
                                                 </button>
                                                 <button t-if="this.canDispatchOrders and this.canAssignDeliveryMan(row)" class="btn btn-sm btn-dark text-white fw-bold me-1" t-on-click="() => this.openAssignModal(row.odoo_id)">Assign / Split</button>
-                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and !row.dmJobCount and row.hasPostedInvoice and row.status !== 'Cancelled'" class="btn btn-sm btn-outline-primary fw-bold me-1" t-on-click="() => this.requestMarkDelivery(row.odoo_id)">Mark Delivery</button>
+                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and !row.dmJobCount and row.hasPostedInvoice and row.status !== 'Cancelled'" class="btn btn-sm btn-outline-primary fw-bold me-1" t-on-click="() => this.requestMarkDelivery(row.odoo_id)" t-att-disabled="this.state.isMarkingDelivery or this.state.isOpeningDelivery">
+                                                    <t t-if="this.state.isMarkingDelivery or this.state.isOpeningDelivery">Opening...</t>
+                                                    <t t-else="">Mark Delivery</t>
+                                                </button>
                                                 <button class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.viewDelivery(row)">View</button>
                                             </td>
                                         </tr>
@@ -449,8 +458,14 @@
                                             <td><span t-attf-class="badge #{this.fieldStateBadgeClass(job.fieldState)}"><t t-esc="this.fieldStateLabel(job.fieldState)"/></span></td>
                                             <td class="text-end pe-4">
                                                 <button class="btn btn-sm btn-outline-dark fw-bold me-1" t-on-click="() => this.viewDmJob(job)">View</button>
-                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canResetField(job)" class="btn btn-sm btn-outline-secondary fw-bold me-1" t-on-click="() => this.requestResetDmJobField(job)" title="Shows a status warning first; only resets after you confirm.">Reset &amp; Retry</button>
-                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canReturnWarehouse(job)" class="btn btn-sm btn-outline-danger fw-bold" t-on-click="() => this.requestReturnDmJobWarehouse(job)">Return WH</button>
+                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canResetField(job)" class="btn btn-sm btn-outline-secondary fw-bold me-1" t-on-click="() => this.requestResetDmJobField(job)" t-att-disabled="this.state.isResettingDmJob" title="Shows a status warning first; only resets after you confirm.">
+                                                    <t t-if="this.state.isResettingDmJob">Resetting...</t>
+                                                    <t t-else="">Reset &amp; Retry</t>
+                                                </button>
+                                                <button t-if="this.canMutate and this.showDmOverwriteButtons and this.canReturnWarehouse(job)" class="btn btn-sm btn-outline-danger fw-bold" t-on-click="() => this.requestReturnDmJobWarehouse(job)" t-att-disabled="this.state.isReturningDmJob">
+                                                    <t t-if="this.state.isReturningDmJob">Returning...</t>
+                                                    <t t-else="">Return WH</t>
+                                                </button>
                                             </td>
                                         </tr>
                                     </t>
@@ -527,7 +542,10 @@
                                                 <span t-else="" class="text-muted">-</span>
                                             </td>
                                             <td class="text-end pe-4">
-                                                <button t-if="this.canMutate and sess.state !== 'office'" class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.resetSession(sess.id)">Reset to office</button>
+                                                <button t-if="this.canMutate and sess.state !== 'office'" class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.resetSession(sess.id)" t-att-disabled="this.state.isResettingSession">
+                                                    <t t-if="this.state.isResettingSession">Resetting...</t>
+                                                    <t t-else="">Reset to office</t>
+                                                </button>
                                             </td>
                                         </tr>
                                     </t>
@@ -872,7 +890,7 @@
                                     <!-- NEW: Auto-Hiding Mark Delivery Button -->
                                 <t t-set="hasPendingDelivery" t-value="this.state.selectedDelivery.full_lines and this.state.selectedDelivery.full_lines.some(l => l.qty > l.delivered)"/>
                                 <t t-if="this.canMutate and this.showDmOverwriteButtons and hasPendingDelivery and this.state.selectedDelivery.status !== 'Cancelled' and this.state.selectedDelivery.orderState !== 'cancel'">
-                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold px-3 text-white d-flex align-items-center" t-on-click="() => this.requestMarkDelivery(this.state.selectedDelivery.odoo_id)">
+                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold px-3 text-white d-flex align-items-center" t-on-click="() => this.requestMarkDelivery(this.state.selectedDelivery.odoo_id)" t-att-disabled="this.state.isMarkingDelivery or this.state.isOpeningDelivery">
                                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-package-check me-1">
                                             <path d="m16 16 2 2 4-4"/>
                                             <path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/>
@@ -893,11 +911,14 @@
                                 </button>
                             </t>
                             <t t-else="">
-                                <button class="btn btn-sm btn-outline-secondary shadow-sm fw-bold px-3" t-on-click="toggleEditDelivery">
+                                <button class="btn btn-sm btn-outline-secondary shadow-sm fw-bold px-3" t-on-click="toggleEditDelivery" t-att-disabled="this.state.isSavingDelivery">
                                         Discard
                                 </button>
-                                <button t-if="this.canEditDispatchDetails" class="btn btn-sm btn-success shadow-sm fw-bold px-4 text-white d-flex align-items-center" t-on-click="saveDeliveryChanges">
-                                    <i class="fa fa-save me-2"></i> Save Changes
+                                <button t-if="this.canEditDispatchDetails" class="btn btn-sm btn-success shadow-sm fw-bold px-4 text-white d-flex align-items-center" t-on-click="saveDeliveryChanges" t-att-disabled="this.state.isSavingDelivery">
+                                    <span t-if="this.state.isSavingDelivery" class="spinner-border spinner-border-sm me-2"/>
+                                    <i t-else="" class="fa fa-save me-2"></i>
+                                    <t t-if="this.state.isSavingDelivery">Saving...</t>
+                                    <t t-else="">Save Changes</t>
                                 </button>
                             </t>
                         </div>
@@ -1355,7 +1376,10 @@
                             </t>
                             <div class="d-flex justify-content-between" t-if="!this.state.assignModal.readOnly">
                                 <button t-if="this.canMutate and !this.state.assignModal.readOnly" class="btn btn-primary text-white fw-bold shadow-sm" t-on-click="addAssignDeliveryMan" t-att-disabled="this.state.assignModal.saving">Add delivery man</button>
-                                <button t-if="this.canMutate and !this.state.assignModal.readOnly" class="btn btn-dark text-white fw-bold" t-on-click="confirmAssign" t-att-disabled="this.state.assignModal.saving">Confirm assign</button>
+                                <button t-if="this.canMutate and !this.state.assignModal.readOnly" class="btn btn-dark text-white fw-bold" t-on-click="confirmAssign" t-att-disabled="this.state.assignModal.saving">
+                                    <t t-if="this.state.assignModal.saving">Assigning...</t>
+                                    <t t-else="">Confirm assign</t>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1387,7 +1411,10 @@
                                 </tbody>
                             </table>
                             <div class="text-end">
-                                <button t-if="this.canMutate" class="btn btn-dark text-white fw-bold" t-on-click="confirmPick" t-att-disabled="this.state.pickModal.saving">Confirm pick</button>
+                                <button t-if="this.canMutate" class="btn btn-dark text-white fw-bold" t-on-click="confirmPick" t-att-disabled="this.state.pickModal.saving">
+                                    <t t-if="this.state.pickModal.saving">Picking...</t>
+                                    <t t-else="">Confirm pick</t>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1428,7 +1455,10 @@
                         </div>
                         <div class="p-4 pt-0 d-flex justify-content-end gap-2">
                             <button class="btn btn-outline-secondary fw-bold" t-on-click="closeSettle">Cancel</button>
-                            <button t-if="this.canSettleWallet" class="btn btn-dark text-white fw-bold" t-on-click="confirmSettle" t-att-disabled="this.state.settleModal.saving">Confirm</button>
+                            <button t-if="this.canSettleWallet" class="btn btn-dark text-white fw-bold" t-on-click="confirmSettle" t-att-disabled="this.state.settleModal.saving">
+                                <t t-if="this.state.settleModal.saving">Settling...</t>
+                                <t t-else="">Confirm</t>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1494,18 +1524,20 @@
                         </t>
 
                         <div class="d-flex flex-wrap gap-2 justify-content-end">
-                            <button type="button" class="btn btn-outline-secondary fw-bold" t-on-click="closeMarkDeliverySourceModal">Cancel</button>
+                            <button type="button" class="btn btn-outline-secondary fw-bold" t-on-click="closeMarkDeliverySourceModal" t-att-disabled="this.state.isOpeningDelivery">Cancel</button>
                             <button type="button" class="btn btn-outline-primary fw-bold"
-                                    t-att-disabled="!this.state.markDeliveryOptions.van_ok"
+                                    t-att-disabled="!this.state.markDeliveryOptions.van_ok or this.state.isOpeningDelivery"
                                     t-on-click="() => this.chooseMarkDeliverySource('van')"
                                     title="Deliver remaining qty from the DM van">
-                                From DM van
+                                <t t-if="this.state.isOpeningDelivery">Opening...</t>
+                                <t t-else="">From DM van</t>
                             </button>
                             <button type="button" class="btn btn-primary fw-bold text-white"
-                                    t-att-disabled="!this.state.markDeliveryOptions.warehouse_ok"
+                                    t-att-disabled="!this.state.markDeliveryOptions.warehouse_ok or this.state.isOpeningDelivery"
                                     t-on-click="() => this.chooseMarkDeliverySource('warehouse')"
                                     title="Deliver remaining qty from warehouse">
-                                From warehouse
+                                <t t-if="this.state.isOpeningDelivery">Opening...</t>
+                                <t t-else="">From warehouse</t>
                             </button>
                         </div>
                     </div>
@@ -1580,9 +1612,12 @@
 
 <div class="d-flex justify-content-between align-items-center">
 <div class="d-flex gap-2">
-    <button class="btn btn-light fw-bold px-4 border shadow-sm" t-on-click="closeDeliveryModal">Cancel</button>
-    <button t-if="this.canMutate" class="btn btn-success fw-bold px-4 shadow-sm text-white d-flex align-items-center" t-on-click="confirmDeliveryCustom">
-        <i class="fa fa-save me-2"></i> Confirm Delivery
+    <button class="btn btn-light fw-bold px-4 border shadow-sm" t-on-click="closeDeliveryModal" t-att-disabled="this.state.isConfirmingDelivery">Cancel</button>
+    <button t-if="this.canMutate" class="btn btn-success fw-bold px-4 shadow-sm text-white d-flex align-items-center" t-on-click="confirmDeliveryCustom" t-att-disabled="this.state.isConfirmingDelivery">
+        <span t-if="this.state.isConfirmingDelivery" class="spinner-border spinner-border-sm me-2"/>
+        <i t-else="" class="fa fa-save me-2"></i>
+        <t t-if="this.state.isConfirmingDelivery">Confirming...</t>
+        <t t-else="">Confirm Delivery</t>
     </button>
 </div>
 </div>

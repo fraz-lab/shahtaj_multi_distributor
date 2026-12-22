@@ -141,11 +141,10 @@ class ShahtajCreateDistributorWizard(models.TransientModel):
 
         company.with_user(admin).with_company(company).sudo()._shahtaj_bootstrap_distributor_tenant()
 
-        # Manufacturer users (and creator) can switch into the new Dist company.
-        mfg_group = self.env.ref('shahtaj_oil.group_shahtaj_manufacturer')
-        manufacturers = Users.search([('group_ids', 'in', mfg_group.id)])
-        to_link = (manufacturers | self.env.user).sudo()
-        to_link.write({'company_ids': [(4, company.id)]})
+        # Manufacturer users, Settings admins, and the creator can switch into
+        # the new Dist company. Administrators need this to open Dist users.
+        company._shahtaj_relink_hq_distributor_managers()
+        self.env.user.sudo().write({'company_ids': [(4, company.id)]})
         # Refresh current user's company cache for this request.
         self.env.user.sudo().invalidate_recordset(['company_ids', 'company_id'])
 

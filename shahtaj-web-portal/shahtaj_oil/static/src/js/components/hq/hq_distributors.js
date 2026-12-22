@@ -102,7 +102,7 @@ export class HqDistributors extends Component {
     }
 
     async submitCreate() {
-        if (!this.canMutate) {
+        if (!this.canMutate || this.state.isLoading) {
             return;
         }
         const f = this.state.form;
@@ -149,7 +149,7 @@ export class HqDistributors extends Component {
     }
 
     async askManage(row, mode) {
-        if (!this.canMutate || !row?.id) {
+        if (!this.canMutate || !row?.id || this.state.isLoading) {
             return;
         }
         let impact = {};
@@ -191,8 +191,11 @@ export class HqDistributors extends Component {
                     ? "btn btn-success ms-2 fw-bold px-4"
                     : "btn btn-warning ms-2 fw-bold px-4"),
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await this._runManage(row.id, mode);
+                try {
+                    await this._runManage(row.id, mode);
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }

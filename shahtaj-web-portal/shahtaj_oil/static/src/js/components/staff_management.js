@@ -344,8 +344,11 @@ export class StaffManagement extends Component {
             title,
             message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }
@@ -575,7 +578,7 @@ export class StaffManagement extends Component {
     }
 
     async saveStaff() {
-        if (!canManageStaff()) {
+        if (!canManageStaff() || this.state.loading.save) {
             return;
         }
         this.state.loading.save = true;
@@ -694,7 +697,7 @@ export class StaffManagement extends Component {
     }
 
     async confirmSettle() {
-        if (!this.state.settleModal.wizardId) return;
+        if (!this.state.settleModal.wizardId || this.state.loading.wallet) return;
         this.state.loading.wallet = true;
         try {
             await this.orm.write("shahtaj.dm.wallet.settle", [this.state.settleModal.wizardId], {

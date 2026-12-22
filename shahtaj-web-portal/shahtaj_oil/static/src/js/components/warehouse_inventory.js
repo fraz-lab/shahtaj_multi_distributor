@@ -64,6 +64,8 @@ export class WarehouseInventory extends Component {
             createdProductPrompt: null,
             confirmModal: { isOpen: false, title: '', message: '', onConfirm: null },
             isLoading: false,
+            isSavingTax: false,
+            isTogglingArchive: false,
             // --- NEW: Backend Pagination & Loading ---
             itemsPerPage: ITEMS_PER_PAGE,
             isLoadingList: false,
@@ -384,8 +386,11 @@ export class WarehouseInventory extends Component {
             title: title,
             message: message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             }
         };
     }
@@ -396,6 +401,9 @@ export class WarehouseInventory extends Component {
 
     toggleArchive(model, id, makeActive) {
         if (model === "product.template" && !this.canManageProducts) {
+            return;
+        }
+        if (this.state.isTogglingArchive) {
             return;
         }
         if (makeActive) {
@@ -411,6 +419,10 @@ export class WarehouseInventory extends Component {
     }
 
     async executeToggleArchive(model, id, makeActive) {
+        if (this.state.isTogglingArchive) {
+            return;
+        }
+        this.state.isTogglingArchive = true;
         try {
             await this.orm.write(model, [id], { active: makeActive });
             await Promise.all([
@@ -420,6 +432,8 @@ export class WarehouseInventory extends Component {
             if (model === 'account.tax') await this.loadSaleTaxes();
         } catch (error) {
             this.notification.add("Failed to update archive status: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isTogglingArchive = false;
         }
     }
     getEmptyProductForm() {
@@ -792,6 +806,9 @@ export class WarehouseInventory extends Component {
     }
 
     async saveTax() {
+        if (this.state.isSavingTax) {
+            return;
+        }
         if (!this.state.taxForm.name) {
             this.notification.add("Tax name is required.", { type: "danger" });
             return;
@@ -803,6 +820,7 @@ export class WarehouseInventory extends Component {
             active: this.state.taxForm.active,
         };
 
+        this.state.isSavingTax = true;
         try {
             if (this.state.editingTaxId) {
                 await this.orm.write("account.tax", [this.state.editingTaxId], vals);
@@ -818,6 +836,8 @@ export class WarehouseInventory extends Component {
             await this.loadSaleTaxes(); 
         } catch (error) {
             this.notification.add("Failed to save tax: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingTax = false;
         }
     }
 
@@ -838,6 +858,9 @@ export class WarehouseInventory extends Component {
     }
 
     async saveProduct() {
+        if (this.state.isLoading) {
+            return;
+        }
         // Prevent empty product creation
         if (!this.state.productForm.name || this.state.productForm.name.trim() === '') {
             this.notification.add("Product name is required.", { type: "danger" });
@@ -947,6 +970,9 @@ export class WarehouseInventory extends Component {
     }
 
     async updateProduct() {
+        if (this.state.isLoading) {
+            return;
+        }
         // Prevent clearing the name to an empty string during edit
         if (!this.state.currentProduct.name || this.state.currentProduct.name.trim() === '') {
             this.notification.add("Product name cannot be empty.", { type: "danger" });

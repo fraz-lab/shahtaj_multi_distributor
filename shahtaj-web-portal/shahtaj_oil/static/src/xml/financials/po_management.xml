@@ -53,7 +53,11 @@
                                 <div class="col-md-4">
                                     <label class="small fw-bold d-block invisible" aria-hidden="true">Actions</label>
                                     <div class="d-flex align-items-center">
-                                        <button class="btn btn-success fw-bold text-white" t-on-click="savePurchaseOrder">Save Purchase Order</button>
+                                        <button class="btn btn-success fw-bold text-white" t-on-click="savePurchaseOrder" t-att-disabled="this.state.isSavingPurchaseOrder">
+                                            <span t-if="this.state.isSavingPurchaseOrder" class="spinner-border spinner-border-sm me-1"/>
+                                            <t t-if="this.state.isSavingPurchaseOrder">Saving...</t>
+                                            <t t-else="">Save Purchase Order</t>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -195,7 +199,10 @@
                                                 <td class="text-end fw-bold text-success">Rs. <t t-esc="po.amount"/></td>
                                                 <td class="text-center"><span t-attf-class="badge px-2 py-1 shadow-sm #{this.statusBadgeClass(po.status)}"><t t-esc="po.status"/></span></td>
                                                 <td class="text-end pe-4 text-nowrap">
-                                                    <button t-if="po.status === 'Confirmed' and po.invoice_status === 'to invoice'" class="btn btn-sm btn-success fw-bold text-white shadow-sm me-1" t-on-click="() => this.actionCreateVendorBill(po)">Create Bill</button>
+                                                    <button t-if="po.status === 'Confirmed' and po.invoice_status === 'to invoice'" class="btn btn-sm btn-success fw-bold text-white shadow-sm me-1" t-on-click="() => this.actionCreateVendorBill(po)" t-att-disabled="this.state.isCreatingVendorBill">
+                                                        <t t-if="this.state.isCreatingVendorBill">Creating...</t>
+                                                        <t t-else="">Create Bill</t>
+                                                    </button>
                                                     <button class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.viewPurchaseOrder(po)">View Details</button>
                                                 </td>
                                             </tr>
@@ -236,9 +243,21 @@
                                         <button t-if="this.state.selectedPurchaseOrder.status === 'Draft'" class="btn btn-outline-primary fw-bold" t-on-click="toggleEditPurchaseOrder">
                                             <i class="fa fa-pencil me-1"></i> Edit Lines
                                         </button>
-                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Draft'" class="btn btn-primary fw-bold text-white shadow-sm" t-on-click="() => this.actionConfirmPurchaseOrder(this.state.selectedPurchaseOrder)">Confirm Order</button>
-                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Confirmed'" class="btn btn-outline-dark fw-bold shadow-sm" t-on-click="() => this.actionOpenReceiptFromPurchaseOrder(this.state.selectedPurchaseOrder)">Receive Products</button>
-                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Confirmed' and this.state.selectedPurchaseOrder.invoice_status === 'to invoice'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionCreateVendorBill(this.state.selectedPurchaseOrder)">Create Bill</button>
+                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Draft'" class="btn btn-primary fw-bold text-white shadow-sm" t-on-click="() => this.actionConfirmPurchaseOrder(this.state.selectedPurchaseOrder)" t-att-disabled="this.isPoActionBusy">
+                                            <span t-if="this.state.isConfirmingPO" class="spinner-border spinner-border-sm me-1"/>
+                                            <t t-if="this.state.isConfirmingPO">Confirming...</t>
+                                            <t t-else="">Confirm Order</t>
+                                        </button>
+                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Confirmed'" class="btn btn-outline-dark fw-bold shadow-sm" t-on-click="() => this.actionOpenReceiptFromPurchaseOrder(this.state.selectedPurchaseOrder)" t-att-disabled="this.isPoActionBusy">
+                                            <span t-if="this.state.isOpeningReceipt" class="spinner-border spinner-border-sm me-1"/>
+                                            <t t-if="this.state.isOpeningReceipt">Opening...</t>
+                                            <t t-else="">Receive Products</t>
+                                        </button>
+                                        <button t-if="this.state.selectedPurchaseOrder.status === 'Confirmed' and this.state.selectedPurchaseOrder.invoice_status === 'to invoice'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionCreateVendorBill(this.state.selectedPurchaseOrder)" t-att-disabled="this.isPoActionBusy">
+                                            <span t-if="this.state.isCreatingVendorBill" class="spinner-border spinner-border-sm me-1"/>
+                                            <t t-if="this.state.isCreatingVendorBill">Creating...</t>
+                                            <t t-else="">Create Bill</t>
+                                        </button>
                                     </t>
                                 </div>
                             </div>
@@ -401,7 +420,10 @@
                                                 <td><t t-esc="receipt.scheduledDate"/></td>
                                                 <td class="text-center"><span t-attf-class="badge px-2 py-1 shadow-sm #{this.statusBadgeClass(receipt.status)}"><t t-esc="receipt.status"/></span></td>
                                                 <td class="text-end pe-4 text-nowrap">
-                                                    <button t-if="receipt.canCreateBill" class="btn btn-sm btn-success fw-bold text-white shadow-sm me-1" t-on-click="() => this.actionCreateVendorBill({ id: receipt.purchaseId })">Create Bill</button>
+                                                    <button t-if="receipt.canCreateBill" class="btn btn-sm btn-success fw-bold text-white shadow-sm me-1" t-on-click="() => this.actionCreateVendorBill({ id: receipt.purchaseId })" t-att-disabled="this.state.isCreatingVendorBill">
+                                                        <t t-if="this.state.isCreatingVendorBill">Creating...</t>
+                                                        <t t-else="">Create Bill</t>
+                                                    </button>
                                                     <button class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.viewReceipt(receipt)">View Details</button>
                                                 </td>
                                             </tr>
@@ -431,15 +453,34 @@
                             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                                 <button class="btn btn-sm btn-light bg-white border shadow-sm fw-bold" t-on-click="() => this.state.selectedReceipt = null">Back to Receipts</button>
                                 <div class="d-flex flex-wrap gap-2">
-                                    <button t-if="this.state.selectedReceipt.state === 'draft'" class="btn btn-primary fw-bold text-white shadow-sm" t-on-click="() => this.actionConfirmReceipt(this.state.selectedReceipt)">Confirm</button>
-                                    <button t-if="this.state.selectedReceipt.state === 'waiting' or this.state.selectedReceipt.state === 'confirmed' or this.state.selectedReceipt.state === 'partially_available'" class="btn btn-outline-dark fw-bold shadow-sm" t-on-click="() => this.actionCheckReceiptAvailability(this.state.selectedReceipt)">Check Availability</button>
-                                    <button t-if="this.state.selectedReceipt.state !== 'done' and this.state.selectedReceipt.state !== 'cancel'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionValidateReceipt(this.state.selectedReceipt)">Validate</button>
-                                    <button t-if="this.state.selectedReceipt.canCreateBill" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionCreateVendorBill({ id: this.state.selectedReceipt.purchaseId })">Create Bill</button>
+                                    <button t-if="this.state.selectedReceipt.state === 'draft'" class="btn btn-primary fw-bold text-white shadow-sm" t-on-click="() => this.actionConfirmReceipt(this.state.selectedReceipt)" t-att-disabled="this.isReceiptBusy">
+                                        <span t-if="this.state.isConfirmingReceipt" class="spinner-border spinner-border-sm me-1"/>
+                                        <t t-if="this.state.isConfirmingReceipt">Confirming...</t>
+                                        <t t-else="">Confirm</t>
+                                    </button>
+                                    <button t-if="this.state.selectedReceipt.state === 'waiting' or this.state.selectedReceipt.state === 'confirmed' or this.state.selectedReceipt.state === 'partially_available'" class="btn btn-outline-dark fw-bold shadow-sm" t-on-click="() => this.actionCheckReceiptAvailability(this.state.selectedReceipt)" t-att-disabled="this.isReceiptBusy">
+                                        <span t-if="this.state.isCheckingReceipt" class="spinner-border spinner-border-sm me-1"/>
+                                        <t t-if="this.state.isCheckingReceipt">Checking...</t>
+                                        <t t-else="">Check Availability</t>
+                                    </button>
+                                    <button t-if="this.state.selectedReceipt.state !== 'done' and this.state.selectedReceipt.state !== 'cancel'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionValidateReceipt(this.state.selectedReceipt)" t-att-disabled="this.isReceiptBusy">
+                                        <span t-if="this.state.isValidatingReceipt" class="spinner-border spinner-border-sm me-1"/>
+                                        <t t-if="this.state.isValidatingReceipt">Validating...</t>
+                                        <t t-else="">Validate</t>
+                                    </button>
+                                    <button t-if="this.state.selectedReceipt.canCreateBill" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionCreateVendorBill({ id: this.state.selectedReceipt.purchaseId })" t-att-disabled="this.state.isCreatingVendorBill or this.isReceiptBusy">
+                                        <span t-if="this.state.isCreatingVendorBill" class="spinner-border spinner-border-sm me-1"/>
+                                        <t t-if="this.state.isCreatingVendorBill">Creating...</t>
+                                        <t t-else="">Create Bill</t>
+                                    </button>
                                     <button t-if="this.state.selectedReceipt.state === 'done' and !this.state.selectedReceipt.isReturn" class="btn btn-outline-danger fw-bold shadow-sm" t-on-click="openReturnModal">Return</button>
                                     <button class="btn btn-outline-dark fw-bold shadow-sm" t-on-click="() => this.actionPrintReceipt(this.state.selectedReceipt)">
                                         <i class="fa fa-print me-1"></i> Print
                                     </button>
-                                    <button t-if="this.state.selectedReceipt.state !== 'done' and this.state.selectedReceipt.state !== 'cancel'" class="btn btn-outline-danger fw-bold" t-on-click="() => this.actionCancelReceipt(this.state.selectedReceipt)">Cancel</button>
+                                    <button t-if="this.state.selectedReceipt.state !== 'done' and this.state.selectedReceipt.state !== 'cancel'" class="btn btn-outline-danger fw-bold" t-on-click="() => this.actionCancelReceipt(this.state.selectedReceipt)" t-att-disabled="this.isReceiptBusy">
+                                        <t t-if="this.state.isCancellingReceipt">Cancelling...</t>
+                                        <t t-else="">Cancel</t>
+                                    </button>
                                 </div>
                             </div>
                             <div t-attf-class="card border-0 shadow-sm rounded-4 p-4 border-start border-4 #{this.statusBorderClass(this.state.selectedReceipt.status)}">
@@ -603,8 +644,11 @@
                                         <button t-if="this.state.selectedVendorBill.status === 'Posted' or this.state.selectedVendorBill.status === 'Partial'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="openPaymentModal">
                                             <i class="fa fa-money me-1"></i> Pay
                                         </button>
-                                        <button t-if="this.canIssueVendorCreditNote(this.state.selectedVendorBill)" class="btn btn-danger fw-bold text-white shadow-sm" t-on-click="() => this.actionVendorBillCreditNote(this.state.selectedVendorBill)">
-                                            <i class="fa fa-reply me-1"></i> Credit Note
+                                        <button t-if="this.canIssueVendorCreditNote(this.state.selectedVendorBill)" class="btn btn-danger fw-bold text-white shadow-sm" t-on-click="() => this.actionVendorBillCreditNote(this.state.selectedVendorBill)" t-att-disabled="this.state.isCreatingVendorCreditNote">
+                                            <span t-if="this.state.isCreatingVendorCreditNote" class="spinner-border spinner-border-sm me-1"/>
+                                            <i t-else="" class="fa fa-reply me-1"></i>
+                                            <t t-if="this.state.isCreatingVendorCreditNote">Creating...</t>
+                                            <t t-else="">Credit Note</t>
                                         </button>
                                     </t>
                                 </div>
@@ -879,8 +923,9 @@
                                                 <option t-att-value="p.id"><t t-esc="p.name"/></option>
                                             </t>
                                         </select>
-                                        <button class="btn btn-sm btn-primary fw-bold text-nowrap shadow-sm" t-on-click="associateProductToSelectedVendor" t-att-disabled="!this.state.associateProductId">
-                                            + Associate Product
+                                        <button class="btn btn-sm btn-primary fw-bold text-nowrap shadow-sm" t-on-click="associateProductToSelectedVendor" t-att-disabled="!this.state.associateProductId or this.state.isAssociatingProduct">
+                                            <t t-if="this.state.isAssociatingProduct">Associating...</t>
+                                            <t t-else="">+ Associate Product</t>
                                         </button>
                                     </div>
                                 </div>

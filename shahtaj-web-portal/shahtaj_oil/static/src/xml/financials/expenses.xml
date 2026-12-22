@@ -106,8 +106,11 @@
                                         </span>
                                     </div>
                                     <div class="d-flex flex-wrap gap-2">
-                                        <button t-if="this.state.selectedExpense.state === 'draft'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionPostExpense(this.state.selectedExpense.id)">
-                                            <i class="fa fa-check me-1"></i> Post Expense
+                                        <button t-if="this.state.selectedExpense.state === 'draft'" class="btn btn-success fw-bold text-white shadow-sm" t-on-click="() => this.actionPostExpense(this.state.selectedExpense.id)" t-att-disabled="this.state.isPostingExpense">
+                                            <span t-if="this.state.isPostingExpense" class="spinner-border spinner-border-sm me-1"/>
+                                            <i t-else="" class="fa fa-check me-1"></i>
+                                            <t t-if="this.state.isPostingExpense">Posting...</t>
+                                            <t t-else="">Post Expense</t>
                                         </button>
                                         <button t-if="this.state.selectedExpense.state !== 'cancelled'" class="btn btn-outline-danger fw-bold shadow-sm bg-white" t-on-click="() => this.actionCancelExpense(this.state.selectedExpense.id)">
                                             <i class="fa fa-times me-1"></i> Cancel
@@ -204,8 +207,13 @@
                                     <input type="text" class="form-control" t-model="this.state.expenseForm.notes" placeholder="Additional details or receipt ref"/>
                                 </div>
                                 <div class="col-12 text-end pt-3 border-top mt-3">
-                                    <button class="btn btn-outline-secondary fw-bold px-4 me-2" t-on-click="() => this.state.showExpenseForm = false">Cancel</button>
-                                    <button class="btn btn-dark fw-bold text-white px-4" t-on-click="saveExpense"><i class="fa fa-save me-1"></i> Save as Draft</button>
+                                    <button class="btn btn-outline-secondary fw-bold px-4 me-2" t-on-click="() => this.state.showExpenseForm = false" t-att-disabled="this.state.isSavingExpense">Cancel</button>
+                                    <button class="btn btn-dark fw-bold text-white px-4" t-on-click="saveExpense" t-att-disabled="this.state.isSavingExpense">
+                                        <span t-if="this.state.isSavingExpense" class="spinner-border spinner-border-sm me-1"/>
+                                        <i t-else="" class="fa fa-save me-1"></i>
+                                        <t t-if="this.state.isSavingExpense">Saving...</t>
+                                        <t t-else="">Save as Draft</t>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -294,8 +302,12 @@
                                     <input type="text" class="form-control" t-model="this.state.categoryForm.note"/>
                                 </div>
                                 <div class="col-12 text-end pt-3 mt-2 border-top">
-                                    <button class="btn btn-outline-secondary fw-bold px-4 me-2" t-on-click="() => this.state.showCategoryForm = false">Cancel</button>
-                                    <button class="btn btn-dark fw-bold text-white px-4" t-on-click="saveCategory">Save Category</button>
+                                    <button class="btn btn-outline-secondary fw-bold px-4 me-2" t-on-click="() => this.state.showCategoryForm = false" t-att-disabled="this.state.isSavingCategory">Cancel</button>
+                                    <button class="btn btn-dark fw-bold text-white px-4" t-on-click="saveCategory" t-att-disabled="this.state.isSavingCategory">
+                                        <span t-if="this.state.isSavingCategory" class="spinner-border spinner-border-sm me-1"/>
+                                        <t t-if="this.state.isSavingCategory">Saving...</t>
+                                        <t t-else="">Save Category</t>
+                                    </button>
                                 </div>
                             </div>
                         </div>

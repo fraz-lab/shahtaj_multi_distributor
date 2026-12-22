@@ -9,25 +9,37 @@
                         <h5 class="modal-title fw-bold text-dark">
                             <t t-esc="props.title || 'Confirm Action'"/>
                         </h5>
-                        <button type="button" class="btn-close" t-on-click="props.onCancel"></button>
+                        <button type="button" class="btn-close" t-on-click="onCancelClick" t-att-disabled="this.busy"></button>
                     </div>
                     <div class="modal-body py-4">
                         <p class="mb-0 text-muted fs-6" style="white-space: pre-line;"><t t-esc="props.message"/></p>
                     </div>
                     <div class="modal-footer border-top-0 bg-light">
-                        <button type="button" class="btn btn-outline-secondary fw-bold px-4" t-on-click="props.onCancel">
+                        <button type="button" class="btn btn-outline-secondary fw-bold px-4" t-on-click="onCancelClick" t-att-disabled="this.busy">
                             <t t-esc="props.cancelLabel || 'Cancel'"/>
                         </button>
                         <button t-if="props.secondaryLabel and props.onSecondary"
                                 type="button"
                                 class="btn btn-outline-dark fw-bold px-4"
-                                t-on-click="props.onSecondary">
-                            <t t-esc="props.secondaryLabel"/>
+                                t-on-click="onSecondaryClick"
+                                t-att-disabled="this.busy">
+                            <t t-if="this.state.secondaryBusy">
+                                <span class="spinner-border spinner-border-sm me-1"/> Working...
+                            </t>
+                            <t t-else="">
+                                <t t-esc="props.secondaryLabel"/>
+                            </t>
                         </button>
                         <button type="button"
                                 t-att-class="props.confirmClass || 'btn btn-danger ms-2 fw-bold px-4'"
-                                t-on-click="props.onConfirm">
-                            <t t-esc="props.confirmLabel || 'OK'"/>
+                                t-on-click="onConfirmClick"
+                                t-att-disabled="this.busy">
+                            <t t-if="this.state.confirming">
+                                <span class="spinner-border spinner-border-sm me-1"/> Working...
+                            </t>
+                            <t t-else="">
+                                <t t-esc="props.confirmLabel || 'OK'"/>
+                            </t>
                         </button>
                     </div>
                 </div>

@@ -132,10 +132,6 @@ def sync_distributor_partner_rules(env):
 
     staff = env['res.users'].sudo().with_context(active_test=False).search([
         ('company_id.shahtaj_is_distributor_company', '=', True),
-        '|', '|',
-        ('shahtaj_is_order_booker', '=', True),
-        ('shahtaj_is_delivery_man', '=', True),
-        ('shahtaj_is_distributor', '=', True),
     ])
     for user in staff:
         partner = user.partner_id

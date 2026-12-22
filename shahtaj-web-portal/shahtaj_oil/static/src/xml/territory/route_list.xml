@@ -69,9 +69,10 @@
                                     </div>
                                 </div>
                                 <div class="col-md-2 d-flex pb-3">
-                                    <button class="btn btn-outline-secondary me-2 w-100" t-on-click="cancelForms">Cancel</button>
-                                    <button class="btn btn-success w-100 text-white fw-bold" t-on-click="saveRoute">
-                                        <t t-esc="this.state.editingRouteId ? 'Update' : 'Save'"/>
+                                    <button class="btn btn-outline-secondary me-2 w-100" t-on-click="cancelForms" t-att-disabled="this.state.isSavingRoute">Cancel</button>
+                                    <button class="btn btn-success w-100 text-white fw-bold" t-on-click="saveRoute" t-att-disabled="this.state.isSavingRoute">
+                                        <t t-if="this.state.isSavingRoute"><span class="spinner-border spinner-border-sm me-1"/> Saving...</t>
+                                        <t t-else=""><t t-esc="this.state.editingRouteId ? 'Update' : 'Save'"/></t>
                                     </button>
                                 </div>
                             </div>
@@ -118,7 +119,7 @@
                                             <td class="align-middle text-end pe-4">
                                                 <button class="btn btn-sm btn-outline-primary me-2" t-on-click="() => this.editRoute(route)" title="Edit Route Details">Edit</button>
                                                 <button class="btn btn-sm btn-outline-dark fw-bold me-2" t-on-click="() => this.viewRouteDetails(route)">Manage Checklist →</button>
-                                                <button class="btn btn-sm btn-outline-danger" t-on-click="() => this.toggleArchive('shahtaj.route', route.id, false)" title="Move to Archive">Archive</button>
+                                                <button class="btn btn-sm btn-outline-danger" t-on-click="() => this.toggleArchive('shahtaj.route', route.id, false)" t-att-disabled="this.state.isTogglingArchive" title="Move to Archive">Archive</button>
                                             </td>
                                         </tr>
                                     </t>
@@ -162,7 +163,10 @@
                                             </t>
                                         </select>
                                         
-                                        <button class="btn btn-outline-success fw-bold  shadow-sm px-2" t-on-click="saveRouteZone">Save Zone</button>
+                                        <button class="btn btn-outline-success fw-bold  shadow-sm px-2" t-on-click="saveRouteZone" t-att-disabled="this.state.isSavingRouteZone">
+                                            <t t-if="this.state.isSavingRouteZone"><span class="spinner-border spinner-border-sm me-1"/> Saving...</t>
+                                            <t t-else="">Save Zone</t>
+                                        </button>
                                     </div>
                                 </div>
                             </div>

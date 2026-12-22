@@ -655,7 +655,10 @@
                             </div>
                             <div class="modal-footer">
                                 <button class="btn btn-outline-secondary" t-on-click="closeSettleModal">Cancel</button>
-                                <button class="btn btn-dark text-white" t-on-click="confirmSettle" t-att-disabled="this.state.loading.wallet">Confirm</button>
+                                <button class="btn btn-dark text-white" t-on-click="confirmSettle" t-att-disabled="this.state.loading.wallet">
+                                    <t t-if="this.state.loading.wallet">Confirming...</t>
+                                    <t t-else="">Confirm</t>
+                                </button>
                             </div>
                         </div>
                     </div>

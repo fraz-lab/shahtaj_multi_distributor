@@ -507,7 +507,28 @@ class ResUsers(models.Model):
         users._sync_shahtaj_ui_groups()
         users._sync_shahtaj_financial_group()
         users._shahtaj_ensure_new_dm_van_locations()
+        users._shahtaj_ensure_hq_distributor_company_links()
+        users._shahtaj_stamp_distributor_partner_company()
         return users
+
+    def _shahtaj_stamp_distributor_partner_company(self):
+        """Keep Dist staff contacts on the Dist company.
+
+        Odoo 19 leaves a new user partner global when it has no company.
+        Dist partner rules then hide that contact, so the user exists but
+        does not appear on the distributor staff list.
+        """
+        for user in self.sudo().with_context(active_test=False):
+            company = user.company_id
+            partner = user.partner_id
+            if (
+                not partner
+                or not company
+                or not company.shahtaj_is_distributor_company
+            ):
+                continue
+            if partner.company_id != company:
+                partner.sudo().write({'company_id': company.id})
 
     def _shahtaj_ensure_new_dm_van_locations(self):
         """New Dist DMs get a van under their own distributor warehouse."""
@@ -553,7 +574,10 @@ class ResUsers(models.Model):
 
     def write(self, vals):
         if self.env.context.get('shahtaj_skip_ui_sync'):
-            return super().write(vals)
+            res = super().write(vals)
+            if 'company_id' in vals:
+                self._shahtaj_stamp_distributor_partner_company()
+            return res
 
         # Distributors manage order bookers / delivery men with sudo.
         if (
@@ -569,6 +593,8 @@ class ResUsers(models.Model):
                 if {'shahtaj_custom_frontend', 'shahtaj_distributor_financial_access', 'group_ids'} & set(vals):
                     self._sync_shahtaj_ui_groups()
                     self._sync_shahtaj_financial_group()
+                self._shahtaj_ensure_hq_distributor_company_links()
+                self._shahtaj_stamp_distributor_partner_company()
                 return res
 
         res = super().write(vals)
@@ -584,7 +610,19 @@ class ResUsers(models.Model):
                 })
             self._sync_shahtaj_ui_groups()
             self._sync_shahtaj_financial_group()
+        if 'group_ids' in vals:
+            self._shahtaj_ensure_hq_distributor_company_links()
+        self._shahtaj_stamp_distributor_partner_company()
         return res
+
+    def _shahtaj_ensure_hq_distributor_company_links(self):
+        """New Settings / Manufacturer users must receive every active Dist."""
+        hq_users = self.sudo().filtered(
+            lambda user: user.has_group('base.group_system')
+            or user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        )
+        if hq_users:
+            self.env['res.company']._shahtaj_link_hq_managers_to_all_distributors()
 
     def _shahtaj_write_group_ids(self, current_ids, desired_ids):
         """Add/remove groups without replacing the full set.

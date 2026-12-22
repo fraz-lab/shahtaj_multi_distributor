@@ -645,6 +645,9 @@ export class SchedulesTargets extends Component {
     }
 
     async confirmAddSelectedEditShops() {
+        if (this.state.isAddingEditShops) {
+            return;
+        }
         const routeId = this._editShopsRouteId();
         const shopIds = Object.keys(this.state.editShopSelectedIds)
             .filter((id) => this.state.editShopSelectedIds[id])
@@ -695,7 +698,6 @@ export class SchedulesTargets extends Component {
             title: 'Remove shop from route',
             message: `Remove "${shop.name}" from ${routeName}? The shop stays on any other routes.`,
             onConfirm: async () => {
-                this.closeConfirm();
                 try {
                     await this.orm.write('res.partner', [shop.id], {
                         route_ids: [[3, routeId]],
@@ -711,6 +713,8 @@ export class SchedulesTargets extends Component {
                         "Failed to remove shop: " + (error.data?.message || error.message),
                         { type: "danger" },
                     );
+                } finally {
+                    this.closeConfirm();
                 }
             },
         };
@@ -908,6 +912,9 @@ export class SchedulesTargets extends Component {
     }
 
     async saveSchedule() {
+        if (this.state.isLoading) {
+            return;
+        }
         const form = this.state.scheduleForm;
 
         if (!form.day || !form.route_id) {
@@ -944,23 +951,23 @@ export class SchedulesTargets extends Component {
         }
 
         const routeId = parseInt(form.route_id, 10);
-        const operationalShopCount = await this.orm.searchCount('res.partner', shahtajShopDomain([
-            ['route_ids', 'in', [routeId]],
-            ['active', '=', true],
-            ['shop_approval_state', '=', 'approved'],
-        ]));
-
-        if (form.is_active && operationalShopCount === 0) {
-            this.notification.add(
-                'This route has no active approved shops. The order booker will not see visits until shops are assigned and active.',
-                { type: "warning" }
-            );
-        }
-
         this.state.isLoading = true;
         this.state.errorMessage = '';
 
         try {
+            const operationalShopCount = await this.orm.searchCount('res.partner', shahtajShopDomain([
+                ['route_ids', 'in', [routeId]],
+                ['active', '=', true],
+                ['shop_approval_state', '=', 'approved'],
+            ]));
+
+            if (form.is_active && operationalShopCount === 0) {
+                this.notification.add(
+                    'This route has no active approved shops. The order booker will not see visits until shops are assigned and active.',
+                    { type: "warning" }
+                );
+            }
+
             const payload = {
                 order_booker_id: this.state.selectedBooker.id,
                 day_of_week: form.day,
@@ -992,6 +999,9 @@ export class SchedulesTargets extends Component {
     }
 
     async saveTarget() {
+        if (this.state.isLoading) {
+            return;
+        }
         const form = this.state.targetForm;
         const multiTypes = ['collective_qty', 'collective_weight', 'product_bundle'];
         const isMulti = multiTypes.includes(form.type);

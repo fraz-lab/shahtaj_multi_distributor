@@ -391,6 +391,9 @@ export class BankTransactions extends Component {
     }
 
     async saveJournal() {
+        if (this.state.isLoading.saveJournal) {
+            return;
+        }
         if (!this.state.journalForm.name || !this.state.journalForm.code) {
             this.notification.add("Name and Short Code are required.", { type: "danger" });
             return;

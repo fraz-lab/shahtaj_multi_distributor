@@ -395,6 +395,9 @@ export class FieldReports extends Component {
     }
 
     async saveReport() {
+        if (this.state.isSaving) {
+            return;
+        }
         const form = this.state.form;
         if (!form.subject.trim() || !form.description.trim() || !form.tagIds.length) {
             this.notification.add("Subject, details, and at least one tag are required.", { type: "warning" });
@@ -637,6 +640,9 @@ export class FieldReports extends Component {
     }
 
     async saveTag() {
+        if (this.state.isSaving) {
+            return;
+        }
         const form = this.state.tagForm;
         const name = (form.name || "").trim();
         if (!name) {

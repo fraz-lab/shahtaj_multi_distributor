@@ -8,5 +8,6 @@
         <function model="res.company" name="_shahtaj_fix_hq_distributor_flag"/>
         <function model="res.company" name="_shahtaj_ensure_hq_vendor_setup"/>
         <function model="res.company" name="_shahtaj_ensure_all_distributor_essentials"/>
+        <function model="res.company" name="_shahtaj_link_hq_managers_to_all_distributors"/>
     </data>
 </odoo>

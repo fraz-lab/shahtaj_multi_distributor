@@ -70,9 +70,11 @@
                                     <button class="btn btn-sm btn-light border fw-bold text-primary me-1"
                                             t-on-click="() => this.openEdit(row)">Edit</button>
                                     <button t-if="row.active" class="btn btn-sm btn-outline-danger fw-bold"
-                                            t-on-click="() => this.askArchive(row, false)">Archive</button>
+                                            t-on-click="() => this.askArchive(row, false)"
+                                            t-att-disabled="this.state.isLoading">Archive</button>
                                     <button t-else="" class="btn btn-sm btn-outline-success fw-bold"
-                                            t-on-click="() => this.askArchive(row, true)">Restore</button>
+                                            t-on-click="() => this.askArchive(row, true)"
+                                            t-att-disabled="this.state.isLoading">Restore</button>
                                 </td>
                             </tr>
                         </t>

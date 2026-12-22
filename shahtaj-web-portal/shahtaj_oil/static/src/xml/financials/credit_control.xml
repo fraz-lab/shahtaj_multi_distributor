@@ -145,7 +145,12 @@
                                     </div>
                                     </div>
                                     <div class="col-md-12 mt-4 text-end">
-                                        <button class="btn btn-dark fw-bold text-white px-5 shadow-sm" t-on-click="saveShopBalanceLimit"><i class="fa fa-save me-1"></i> Save Credit Limit</button>
+                                        <button class="btn btn-dark fw-bold text-white px-5 shadow-sm" t-on-click="saveShopBalanceLimit" t-att-disabled="this.state.isSavingCreditLimit">
+                                            <span t-if="this.state.isSavingCreditLimit" class="spinner-border spinner-border-sm me-1"/>
+                                            <i t-else="" class="fa fa-save me-1"></i>
+                                            <t t-if="this.state.isSavingCreditLimit">Saving...</t>
+                                            <t t-else="">Save Credit Limit</t>
+                                        </button>
                                         </div>
                                         </div>
                             </div>

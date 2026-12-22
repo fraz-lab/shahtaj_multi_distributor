@@ -50,9 +50,19 @@ export class PoManagement extends Component {
             isEditingPO: false,
             isEditingVendorBill: false,
             isSavingPO: false,
+            isSavingPurchaseOrder: false,
             isSavingVendorBill: false,
             isReturning: false,
             isConfirming: false,
+            isConfirmingPO: false,
+            isCreatingVendorBill: false,
+            isOpeningReceipt: false,
+            isConfirmingReceipt: false,
+            isCheckingReceipt: false,
+            isValidatingReceipt: false,
+            isCancellingReceipt: false,
+            isCreatingVendorCreditNote: false,
+            isAssociatingProduct: false,
             isResetting: false,
             isCancelling: false,
             isPaying: false,
@@ -547,8 +557,11 @@ export class PoManagement extends Component {
             title: title,
             message: message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                if (onConfirmCallback) await onConfirmCallback();
+                try {
+                    if (onConfirmCallback) await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             }
         };
     }
@@ -620,6 +633,9 @@ export class PoManagement extends Component {
     closePaymentModal() { this.state.showPaymentModal = false; }
 
     async processPayment() {
+        if (this.state.isPaying) {
+            return;
+        }
         this.state.isPaying = true;
         try {
             const form = this.state.paymentForm;
@@ -918,21 +934,25 @@ export class PoManagement extends Component {
     }
 
     async savePurchaseOrder() {
-        await this._ensureHqVendorOnForm();
-        const form = this.state.purchaseOrderForm;
-        const hqId = this._hqVendorId();
-        if (hqId) {
-            form.partner_id = String(hqId);
-        }
-        if (!form.partner_id) {
-            this.notification.add("Headquarters vendor is not available.", { type: "warning" });
+        if (this.state.isSavingPurchaseOrder) {
             return;
         }
-        if (!form.lines.length) {
-            this.notification.add("Please add at least one product line.", { type: "warning" });
-            return;
-        }
+        this.state.isSavingPurchaseOrder = true;
         try {
+            await this._ensureHqVendorOnForm();
+            const form = this.state.purchaseOrderForm;
+            const hqId = this._hqVendorId();
+            if (hqId) {
+                form.partner_id = String(hqId);
+            }
+            if (!form.partner_id) {
+                this.notification.add("Headquarters vendor is not available.", { type: "warning" });
+                return;
+            }
+            if (!form.lines.length) {
+                this.notification.add("Please add at least one product line.", { type: "warning" });
+                return;
+            }
             const orderLines = [];
             for (const line of form.lines) {
                 if (!line.product_id) {
@@ -975,6 +995,8 @@ export class PoManagement extends Component {
             this.notification.add("Purchase order created successfully.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to create purchase order: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingPurchaseOrder = false;
         }
     }
 
@@ -1388,6 +1410,19 @@ export class PoManagement extends Component {
         this.state.showPurchaseOrderForm = true;
     }
 
+    get isReceiptBusy() {
+        return this.state.isConfirmingReceipt
+            || this.state.isCheckingReceipt
+            || this.state.isValidatingReceipt
+            || this.state.isCancellingReceipt;
+    }
+
+    get isPoActionBusy() {
+        return this.state.isConfirmingPO
+            || this.state.isCreatingVendorBill
+            || this.state.isOpeningReceipt;
+    }
+
     async associateProductToSelectedVendor() {
         const prodId = parseInt(this.state.associateProductId, 10);
         const vendorId = this.state.selectedVendor ? this.state.selectedVendor.id : null;
@@ -1395,6 +1430,10 @@ export class PoManagement extends Component {
             this.notification.add("Please select a product to associate.", { type: "warning" });
             return;
         }
+        if (this.state.isAssociatingProduct) {
+            return;
+        }
+        this.state.isAssociatingProduct = true;
         try {
             await this.orm.write("product.template", [prodId], { shahtaj_vendor_id: vendorId });
             this.notification.add("Product associated with vendor successfully.", { type: "success" });
@@ -1405,6 +1444,8 @@ export class PoManagement extends Component {
             }
         } catch (error) {
             this.notification.add("Failed to associate product: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isAssociatingProduct = false;
         }
     }
 
@@ -1423,6 +1464,10 @@ export class PoManagement extends Component {
     }
 
     async actionConfirmPurchaseOrder(po) {
+        if (!po || this.isPoActionBusy) {
+            return;
+        }
+        this.state.isConfirmingPO = true;
         try {
             await this.orm.call("purchase.order", "button_confirm", [[po.id]]);
             await this.fetchActiveList();
@@ -1430,13 +1475,16 @@ export class PoManagement extends Component {
             this.notification.add("Purchase order confirmed successfully.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to confirm purchase order: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isConfirmingPO = false;
         }
     }
 
     async actionCreateVendorBill(po) {
-        if (!po || !po.id) {
+        if (!po || !po.id || this.state.isCreatingVendorBill) {
             return;
         }
+        this.state.isCreatingVendorBill = true;
         try {
             const [before] = await this.orm.read("purchase.order", [po.id], ["invoice_ids"]);
             const previousIds = new Set((before && before.invoice_ids) || []);
@@ -1456,10 +1504,16 @@ export class PoManagement extends Component {
             }
         } catch (error) {
             this.notification.add("Failed to create vendor bill: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isCreatingVendorBill = false;
         }
     }
 
     async actionOpenReceiptFromPurchaseOrder(po) {
+        if (!po || this.isPoActionBusy) {
+            return;
+        }
+        this.state.isOpeningReceipt = true;
         try {
             const receipts = await this.orm.searchRead(
                 "stock.picking",
@@ -1477,10 +1531,16 @@ export class PoManagement extends Component {
             await this.viewReceipt(this._mapReceipt(receipts[0]));
         } catch (error) {
             this.notification.add("Failed to open receipt: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isOpeningReceipt = false;
         }
     }
 
     async actionConfirmReceipt(receipt) {
+        if (!receipt || this.isReceiptBusy) {
+            return;
+        }
+        this.state.isConfirmingReceipt = true;
         try {
             await this.orm.call("stock.picking", "action_confirm", [[receipt.id]]);
             await this.fetchActiveList();
@@ -1488,10 +1548,16 @@ export class PoManagement extends Component {
             this.notification.add((receipt.isReturn ? "Return" : "Receipt") + " confirmed.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to confirm receipt: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isConfirmingReceipt = false;
         }
     }
 
     async actionCheckReceiptAvailability(receipt) {
+        if (!receipt || this.isReceiptBusy) {
+            return;
+        }
+        this.state.isCheckingReceipt = true;
         try {
             await this.orm.call("stock.picking", "action_assign", [[receipt.id]]);
             await this.fetchActiveList();
@@ -1499,10 +1565,16 @@ export class PoManagement extends Component {
             this.notification.add("Availability checked.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to check availability: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isCheckingReceipt = false;
         }
     }
 
     async actionValidateReceipt(receipt) {
+        if (!receipt || this.isReceiptBusy) {
+            return;
+        }
+        this.state.isValidatingReceipt = true;
         try {
             await this.orm.call(
                 "stock.picking",
@@ -1516,12 +1588,21 @@ export class PoManagement extends Component {
             this.notification.add((receipt.isReturn ? "Return" : "Receipt") + " validated successfully.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to validate receipt: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isValidatingReceipt = false;
         }
     }
 
     actionCancelReceipt(receipt) {
+        if (!receipt || this.isReceiptBusy) {
+            return;
+        }
         const label = receipt.isReturn ? "Return" : "Receipt";
         this.showConfirm(`Cancel ${label}`, `Are you sure you want to cancel this ${label.toLowerCase()}?`, async () => {
+            if (this.isReceiptBusy) {
+                return;
+            }
+            this.state.isCancellingReceipt = true;
             try {
                 await this.orm.call("stock.picking", "action_cancel", [[receipt.id]]);
                 await this.fetchActiveList();
@@ -1529,6 +1610,8 @@ export class PoManagement extends Component {
                 this.notification.add(`${label} cancelled.`, { type: "success" });
             } catch (error) {
                 this.notification.add(`Failed to cancel ${label.toLowerCase()}: ` + (error.data?.message || error.message), { type: "danger" });
+            } finally {
+                this.state.isCancellingReceipt = false;
             }
         });
     }
@@ -1684,6 +1767,9 @@ export class PoManagement extends Component {
     }
 
     async savePurchaseOrderEdits() {
+        if (this.state.isSavingPO) {
+            return;
+        }
         const po = this.state.selectedPurchaseOrder;
         this.state.isSavingPO = true;
         try {
@@ -1768,6 +1854,9 @@ export class PoManagement extends Component {
     }
 
     async saveVendorBillEdits() {
+        if (this.state.isSavingVendorBill) {
+            return;
+        }
         const bill = this.state.selectedVendorBill;
         this.state.isSavingVendorBill = true;
         try {
@@ -1807,6 +1896,9 @@ export class PoManagement extends Component {
     }
 
     async actionConfirmVendorBill(bill) {
+        if (this.state.isConfirming) {
+            return;
+        }
         this.state.isConfirming = true;
         try {
             if (!bill.invoiceDate) {
@@ -1829,6 +1921,9 @@ export class PoManagement extends Component {
     }
 
     async actionResetVendorBill(bill) {
+        if (this.state.isResetting) {
+            return;
+        }
         this.state.isResetting = true;
         try {
             await this.orm.call("account.move", "button_draft", [[bill.id]]);
@@ -1864,10 +1959,14 @@ export class PoManagement extends Component {
     }
 
     actionVendorBillCreditNote(bill) {
-        if (!this.canIssueVendorCreditNote(bill)) {
+        if (!this.canIssueVendorCreditNote(bill) || this.state.isCreatingVendorCreditNote) {
             return;
         }
         this.showConfirm("Create Credit Note", "This will create a vendor credit note reversing this bill. Continue?", async () => {
+            if (this.state.isCreatingVendorCreditNote) {
+                return;
+            }
+            this.state.isCreatingVendorCreditNote = true;
             try {
                 const today = new Date().toISOString().split("T")[0];
                 const context = { active_model: "account.move", active_ids: [bill.id] };
@@ -1887,6 +1986,8 @@ export class PoManagement extends Component {
                 this.notification.add("Credit note created.", { type: "success" });
             } catch (error) {
                 this.notification.add("Failed to create credit note: " + (error.data?.message || error.message), { type: "danger" });
+            } finally {
+                this.state.isCreatingVendorCreditNote = false;
             }
         });
     }

@@ -231,7 +231,7 @@ export class HqCatalog extends Component {
     }
 
     async submitForm() {
-        if (!this.canManage) {
+        if (!this.canManage || this.state.isLoading) {
             return;
         }
         const vals = this._formVals();
@@ -271,7 +271,7 @@ export class HqCatalog extends Component {
     }
 
     askArchive(row, activate) {
-        if (!this.canManage || !row) {
+        if (!this.canManage || !row || this.state.isLoading) {
             return;
         }
         const label = activate ? "Restore" : "Archive";
@@ -280,8 +280,11 @@ export class HqCatalog extends Component {
             title: `${label} product`,
             message: `${label} "${row.name}" in the shared catalog?`,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await this._setActive(row.id, activate);
+                try {
+                    await this._setActive(row.id, activate);
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }

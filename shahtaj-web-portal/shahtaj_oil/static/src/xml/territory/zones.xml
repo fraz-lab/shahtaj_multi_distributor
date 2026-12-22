@@ -42,9 +42,10 @@
                                 </div>
                             </div>
                             <div class="col-md-3 d-flex">
-                                <button class="btn btn-outline-secondary me-2 w-50 fw-bold" t-on-click="cancelForms">Cancel</button>
-                                <button class="btn btn-success text-white w-50 fw-bold" t-on-click="saveArea">
-                                    <t t-esc="this.state.editingAreaId ? 'Update' : 'Save'"/>
+                                <button class="btn btn-outline-secondary me-2 w-50 fw-bold" t-on-click="cancelForms" t-att-disabled="this.state.isSavingArea">Cancel</button>
+                                <button class="btn btn-success text-white w-50 fw-bold" t-on-click="saveArea" t-att-disabled="this.state.isSavingArea">
+                                    <t t-if="this.state.isSavingArea"><span class="spinner-border spinner-border-sm me-1"/> Saving...</t>
+                                    <t t-else=""><t t-esc="this.state.editingAreaId ? 'Update' : 'Save'"/></t>
                                 </button>
                             </div>
                         </div>
@@ -98,7 +99,7 @@
                                     </td>
                                     <td class="align-middle text-end pe-4">
                                         <button class="btn btn-sm btn-outline-primary" t-on-click="() => this.editArea(area)" title="Edit Zone Details">Edit</button>
-                                        <button class="btn btn-sm btn-outline-danger ms-2" t-on-click="() => this.toggleArchive('shahtaj.zone', area.id, false)" title="Move to Archive">Archive</button>
+                                        <button class="btn btn-sm btn-outline-danger ms-2" t-on-click="() => this.toggleArchive('shahtaj.zone', area.id, false)" t-att-disabled="this.state.isTogglingArchive" title="Move to Archive">Archive</button>
                                     </td>
                                 </tr>
                             </t>

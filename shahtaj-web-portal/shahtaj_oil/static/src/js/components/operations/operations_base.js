@@ -127,6 +127,13 @@ export class OperationsBase extends Component {
             isResettingOrder: false,
             confirmModal: { isOpen: false, title: '', message: '', onConfirm: null },
             isSavingSaleOrder: false,
+            isSavingDelivery: false,
+            isConfirmingDelivery: false,
+            isMarkingDelivery: false,
+            isOpeningDelivery: false,
+            isResettingDmJob: false,
+            isReturningDmJob: false,
+            isResettingSession: false,
             isEditingDelivery: false,
             allProducts: [], // To list all products in a dropdown
             saleTaxes: [],   // To list all taxes in a dropdown
@@ -2445,9 +2452,10 @@ export class OperationsBase extends Component {
     }
 
    async saveDeliveryChanges() {
-        if (!canEditDispatchDetails() || !hasFinancialAccess()) {
+        if (!canEditDispatchDetails() || !hasFinancialAccess() || this.state.isSavingDelivery) {
             return;
         }
+        this.state.isSavingDelivery = true;
         try {
             if (this.state.linesToDelete && this.state.linesToDelete.length > 0) {
                 await this.orm.unlink("sale.order.line", this.state.linesToDelete);
@@ -2481,20 +2489,23 @@ export class OperationsBase extends Component {
             this.notification.add("Order saved successfully.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to save: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingDelivery = false;
         }
     }
     // --- CUSTOM DELIVERY MODAL LOGIC ---
     async requestMarkDelivery(orderId) {
-        if (!orderId || !this.canMutate || !this.showDmOverwriteButtons) {
+        if (!orderId || !this.canMutate || !this.showDmOverwriteButtons || this.state.isMarkingDelivery || this.state.isOpeningDelivery) {
             return;
         }
-        const rows = [...this.state.tableDispatch, ...this.state.tableDeliveries, ...this.state.tableOrders];
-        const row = rows.find((r) => r.odoo_id === orderId) || this.state.selectedDelivery || this.state.selectedOrder;
-        if (row && (row.status === "Cancelled" || row.orderState === "cancel")) {
-            this.notification.add("Cancelled orders cannot be delivered.", { type: "warning" });
-            return;
-        }
+        this.state.isMarkingDelivery = true;
         try {
+            const rows = [...this.state.tableDispatch, ...this.state.tableDeliveries, ...this.state.tableOrders];
+            const row = rows.find((r) => r.odoo_id === orderId) || this.state.selectedDelivery || this.state.selectedOrder;
+            if (row && (row.status === "Cancelled" || row.orderState === "cancel")) {
+                this.notification.add("Cancelled orders cannot be delivered.", { type: "warning" });
+                return;
+            }
             const options = await this.orm.call(
                 "shahtaj.mark.delivery.wizard",
                 "shahtaj_mark_delivery_options",
@@ -2531,6 +2542,8 @@ export class OperationsBase extends Component {
                 "Failed to check delivery options: " + (error.data?.message || error.message),
                 { type: "danger" },
             );
+        } finally {
+            this.state.isMarkingDelivery = false;
         }
     }
 
@@ -2540,7 +2553,10 @@ export class OperationsBase extends Component {
         this.state.pendingMarkDeliveryOrderId = null;
     }
 
-    chooseMarkDeliverySource(source) {
+    async chooseMarkDeliverySource(source) {
+        if (this.state.isOpeningDelivery) {
+            return;
+        }
         const orderId = this.state.pendingMarkDeliveryOrderId;
         const options = this.state.markDeliveryOptions;
         if (!orderId || !options) {
@@ -2563,10 +2579,13 @@ export class OperationsBase extends Component {
             return;
         }
         this.state.showMarkDeliverySourceModal = false;
-        this.openDeliveryCustom(orderId, source);
+        await this.openDeliveryCustom(orderId, source);
     }
 
     async openDeliveryCustom(orderId, source = "warehouse") {
+        if (this.state.isOpeningDelivery) {
+            return;
+        }
         const rows = [...this.state.tableDispatch, ...this.state.tableDeliveries, ...this.state.tableOrders];
         const row = rows.find((r) => r.odoo_id === orderId) || this.state.selectedDelivery || this.state.selectedOrder;
         if (row && (row.status === "Cancelled" || row.orderState === "cancel")) {
@@ -2574,6 +2593,7 @@ export class OperationsBase extends Component {
             return;
         }
         const deliverySource = source === "van" ? "van" : "warehouse";
+        this.state.isOpeningDelivery = true;
         try {
             const wizardIds = await this.orm.create("shahtaj.mark.delivery.wizard", [{
                 delivery_source: deliverySource,
@@ -2616,6 +2636,8 @@ export class OperationsBase extends Component {
             } else {
                 this.notification.add("Failed to initialize delivery: " + msg, { type: "danger" });
             }
+        } finally {
+            this.state.isOpeningDelivery = false;
         }
     }
 
@@ -2636,6 +2658,10 @@ export class OperationsBase extends Component {
     }
 
     async confirmDeliveryCustom() {
+        if (this.state.isConfirmingDelivery) {
+            return;
+        }
+        this.state.isConfirmingDelivery = true;
         try {
             const source = this.state.deliverySource === "van" ? "van" : "warehouse";
             await this.orm.write("shahtaj.mark.delivery.wizard", [this.state.deliveryWizardId], {
@@ -2679,6 +2705,8 @@ export class OperationsBase extends Component {
 
         } catch(error) {
             this.notification.add("Failed to confirm delivery: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isConfirmingDelivery = false;
         }
     }
 
@@ -3237,7 +3265,7 @@ export class OperationsBase extends Component {
     }
 
     async confirmAssign() {
-        if (!this.state.assignModal.wizardId) return;
+        if (!this.state.assignModal.wizardId || this.state.assignModal.saving) return;
         this.state.assignModal.saving = true;
         try {
             await this.persistAssignEdits();
@@ -3496,6 +3524,10 @@ export class OperationsBase extends Component {
     }
 
     async resetDmJobField(jobId) {
+        if (this.state.isResettingDmJob) {
+            return;
+        }
+        this.state.isResettingDmJob = true;
         try {
             await this.orm.call("shahtaj.dm.delivery", "action_field_reset_pending", [[jobId]]);
             this.notification.add(
@@ -3508,14 +3540,17 @@ export class OperationsBase extends Component {
             }
         } catch (error) {
             this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.isResettingDmJob = false;
         }
     }
 
     async requestReturnDmJobWarehouse(job) {
         const jobId = typeof job === "object" ? job?.id : job;
-        if (!jobId || !this.canMutate || !this.showDmOverwriteButtons) {
+        if (!jobId || !this.canMutate || !this.showDmOverwriteButtons || this.state.isReturningDmJob) {
             return;
         }
+        this.state.isReturningDmJob = true;
         try {
             const check = await this.orm.call(
                 "shahtaj.dm.delivery",
@@ -3543,13 +3578,16 @@ export class OperationsBase extends Component {
             );
         } catch (error) {
             this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.isReturningDmJob = false;
         }
     }
 
     async returnDmJobWarehouse(jobId) {
-        if (!jobId || !this.canMutate || !this.showDmOverwriteButtons) {
+        if (!jobId || !this.canMutate || !this.showDmOverwriteButtons || this.state.isReturningDmJob) {
             return;
         }
+        this.state.isReturningDmJob = true;
         try {
             await this.orm.call("shahtaj.dm.delivery", "action_return_to_warehouse", [[jobId]]);
             this.notification.add("Undelivered stock returned to warehouse.", { type: "success" });
@@ -3557,6 +3595,8 @@ export class OperationsBase extends Component {
             await this.fetchActiveList();
         } catch (error) {
             this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.isReturningDmJob = false;
         }
     }
 
@@ -3603,7 +3643,7 @@ export class OperationsBase extends Component {
     }
 
     async confirmPick() {
-        if (!this.state.pickModal.wizardId) return;
+        if (!this.state.pickModal.wizardId || this.state.pickModal.saving) return;
         this.state.pickModal.saving = true;
         try {
             for (const line of this.state.pickModal.lines) {
@@ -3698,12 +3738,18 @@ export class OperationsBase extends Component {
     }
 
     async resetSession(id) {
+        if (this.state.isResettingSession) {
+            return;
+        }
+        this.state.isResettingSession = true;
         try {
             await this.orm.call("shahtaj.dm.day.session", "action_reset_office", [[id]]);
             this.notification.add("Session reset to office.", { type: "success" });
             await this.fetchActiveList();
         } catch (error) {
             this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.isResettingSession = false;
         }
     }
 
@@ -3915,7 +3961,7 @@ export class OperationsBase extends Component {
     }
 
     async confirmSettle() {
-        if (!this.canSettleWallet) {
+        if (!this.canSettleWallet || this.state.settleModal.saving) {
             return;
         }
         const dmId = parseInt(this.state.settleModal.dmId, 10);
@@ -4385,6 +4431,9 @@ export class OperationsBase extends Component {
     }
 
     async saveSaleOrder() {
+        if (this.state.isSavingSaleOrder) {
+            return;
+        }
         const form = this.state.saleOrderForm;
         if (!form.partner_id) {
             this.notification.add("Please select a shop.", { type: "warning" });
@@ -4586,8 +4635,11 @@ export class OperationsBase extends Component {
             title,
             message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                if (onConfirmCallback) await onConfirmCallback();
+                try {
+                    if (onConfirmCallback) await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }

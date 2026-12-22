@@ -1168,6 +1168,22 @@ class ResCompany(models.Model):
         if managers:
             managers.write({'company_ids': [(4, self.id)]})
 
+    @api.model
+    def _shahtaj_link_hq_managers_to_all_distributors(self):
+        """Keep Settings admins and HQ users on every active Dist company.
+
+        Create Distributor used to link only Manufacturer users and the creator.
+        Administrator then lacked Dist companies, so Dist company contacts
+        raised a multi-company AccessError on Users / Companies.
+        Archived Dist companies stay detached until restore.
+        """
+        distributors = self.sudo().search(
+            self._shahtaj_removable_distributor_domain() + [('active', '=', True)]
+        )
+        for company in distributors:
+            company._shahtaj_relink_hq_distributor_managers()
+        return True
+
     def action_shahtaj_restore_distributor(self):
         """Native HQ: restore an archived distributor company."""
         self.ensure_one()

@@ -40,8 +40,25 @@ class ResPartner(models.Model):
             return result
         return super().name_get()
 
+    def _shahtaj_settings_admin_partner_access(self):
+        """Settings admins manage every tenant, including Dist company contacts."""
+        return (
+            not self.env.su
+            and self.env.user.has_group('base.group_system')
+        )
+
     def _check_access(self, operation):
-        """Let Dist/Manager/KPO read company partners required by accounting screens."""
+        """Let Dist/Manager/KPO read company partners required by accounting screens.
+
+        Settings Administrator is not a superuser. Dist company contacts are
+        share partners stamped with the Dist company, so the global partner
+        rule hides them unless that company is allowed. Administrators must
+        still open Users, Companies, and Contacts without that block.
+        """
+        if self._shahtaj_settings_admin_partner_access():
+            Access = self.env['ir.model.access']
+            if Access.check(self._name, operation, raise_exception=False):
+                return None
         result = super()._check_access(operation)
         if (
             result is not None
@@ -62,6 +79,33 @@ class ResPartner(models.Model):
                 return None
             return forbidden, make_error
         return result
+
+    @api.model
+    def _search(
+        self,
+        domain,
+        offset=0,
+        limit=None,
+        order=None,
+        *,
+        active_test=True,
+        bypass_access=False,
+    ):
+        """Keep Settings admin contact search aligned with the read bypass."""
+        if (
+            not bypass_access
+            and self._shahtaj_settings_admin_partner_access()
+        ):
+            self.browse().check_access('read')
+            bypass_access = True
+        return super()._search(
+            domain,
+            offset=offset,
+            limit=limit,
+            order=order,
+            active_test=active_test,
+            bypass_access=bypass_access,
+        )
 
     # --- Shop identity and territory (one shop → one route) ---
     credit_limit = fields.Float(groups=_SHAHTAJ_CREDIT_GROUPS)

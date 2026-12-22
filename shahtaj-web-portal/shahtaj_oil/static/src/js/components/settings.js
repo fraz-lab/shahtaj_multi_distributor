@@ -111,8 +111,11 @@ export class PortalSettings extends Component {
             cancelLabel: options.cancelLabel || "Discard",
             confirmClass: options.confirmClass || "btn btn-danger ms-2 fw-bold px-4",
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }
@@ -371,6 +374,9 @@ export class PortalSettings extends Component {
     }
 
     async saveGpsSettings() {
+        if (this.state.isSavingGps) {
+            return;
+        }
         const minM = parseFloat(this.state.gpsForm.min_m);
         const maxM = parseFloat(this.state.gpsForm.max_m);
         if (Number.isNaN(minM) || Number.isNaN(maxM)) {
@@ -414,6 +420,9 @@ export class PortalSettings extends Component {
     }
 
     async saveCompanySettings() {
+        if (this.state.isSavingCompany) {
+            return;
+        }
         const name = (this.state.companyForm.name || "").trim();
         if (!name) {
             this.notification.add("Company name is required.", { type: "warning" });

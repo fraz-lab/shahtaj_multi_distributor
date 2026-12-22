@@ -618,8 +618,11 @@ export class InvoiceManagement extends Component {
             title: title,
             message: message,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                if (onConfirmCallback) await onConfirmCallback();
+                try {
+                    if (onConfirmCallback) await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             }
         };
     }
@@ -807,6 +810,9 @@ export class InvoiceManagement extends Component {
     viewShop(shop) { this.state.selectedShop = { ...shop }; }
 
     async triggerCreateInvoice(order) {
+        if (this.state.isCreatingInvoice) {
+            return;
+        }
         this.state.isCreatingInvoice = true;
         try {
             const invoiceIds = await this.orm.call("sale.order", "action_shahtaj_create_and_post_invoice", [[order.id]]);
@@ -828,6 +834,9 @@ export class InvoiceManagement extends Component {
     }
 
     async actionConfirmInvoice(invoice) {
+        if (this.state.isConfirming) {
+            return;
+        }
         this.state.isConfirming = true;
         try {
             await this.orm.call("account.move", "action_post", [[invoice.id]]);
@@ -838,6 +847,9 @@ export class InvoiceManagement extends Component {
     }
 
     async actionResetToDraft(invoice) {
+        if (this.state.isResetting) {
+            return;
+        }
         this.state.isResetting = true;
         try {
             await this.orm.call("account.move", "button_draft", [[invoice.id]]);
@@ -934,6 +946,9 @@ export class InvoiceManagement extends Component {
     }
 
     async saveInvoiceEdits() {
+        if (this.state.isSavingInvoice) {
+            return;
+        }
         this.state.isSavingInvoice = true;
         try {
             const commands = [];
@@ -1162,6 +1177,9 @@ export class InvoiceManagement extends Component {
     }
 
     async processRefund() {
+        if (this.state.isRefunding) {
+            return;
+        }
         if (!this._validateRefundForm()) {
             return;
         }
@@ -1391,7 +1409,7 @@ export class InvoiceManagement extends Component {
     }
 
     async confirmCollect() {
-        if (!this.state.collectModal.wizardId) return;
+        if (!this.state.collectModal.wizardId || this.state.collectModal.loading) return;
         this.state.collectModal.loading = true;
         try {
             for (const line of this.state.collectModal.lines) {
@@ -1414,6 +1432,9 @@ export class InvoiceManagement extends Component {
     }
 
     async processPayment() {
+        if (this.state.isPaying) {
+            return;
+        }
         this.state.isPaying = true;
         try {
             const form = this.state.paymentForm;

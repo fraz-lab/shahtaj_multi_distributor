@@ -224,8 +224,9 @@
                                         <option value="cash">Cash</option>
                                         <option value="credit">Credit</option>
                                     </select>
-                                    <button class="btn btn-sm btn-primary fw-bold" t-on-click="saveShopCategory" title="Save changes to shop category">
-                                        Save Category
+                                    <button class="btn btn-sm btn-primary fw-bold" t-on-click="saveShopCategory" t-att-disabled="this.state.isSavingShopCategory" title="Save changes to shop category">
+                                        <t t-if="this.state.isSavingShopCategory"><span class="spinner-border spinner-border-sm me-1"/> Saving...</t>
+                                        <t t-else="">Save Category</t>
                                     </button>
                                 </div>
                             </div>

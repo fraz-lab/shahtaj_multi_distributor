@@ -83,6 +83,11 @@ export class TerritoryBase extends Component {
                 secondaryLabel: '',
             },
             isLoading: false,
+            isSavingArea: false,
+            isSavingRoute: false,
+            isSavingRouteZone: false,
+            isSavingShopCategory: false,
+            isTogglingArchive: false,
 
             areaForm: { name: '', is_active: true },
             routeForm: { name: '', zone_id: '', is_active: true }, 
@@ -520,13 +525,19 @@ export class TerritoryBase extends Component {
             secondaryLabel: options.secondaryLabel || '',
             onSecondary: options.onSecondary
                 ? async () => {
-                    this.state.confirmModal.isOpen = false;
-                    await options.onSecondary();
+                    try {
+                        await options.onSecondary();
+                    } finally {
+                        this.state.confirmModal.isOpen = false;
+                    }
                 }
                 : null,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }
@@ -576,13 +587,19 @@ export class TerritoryBase extends Component {
             secondaryLabel: options.secondaryLabel || '',
             onSecondary: options.onSecondary
                 ? async () => {
-                    this.state.confirmModal.isOpen = false;
-                    await options.onSecondary();
+                    try {
+                        await options.onSecondary();
+                    } finally {
+                        this.state.confirmModal.isOpen = false;
+                    }
                 }
                 : null,
             onConfirm: async () => {
-                this.state.confirmModal.isOpen = false;
-                await onConfirmCallback();
+                try {
+                    await onConfirmCallback();
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
             },
         };
     }
@@ -665,6 +682,9 @@ export class TerritoryBase extends Component {
     }
 
     async saveRouteZone() {
+        if (this.state.isSavingRouteZone || !this.state.selectedRouteDetails) {
+            return;
+        }
         const zoneId = parseInt(this.state.selectedRouteDetails.edit_zone_id, 10);
         const zone = this.state.areas.find((a) => a.id === zoneId);
         if (!zone || !zone.active) {
@@ -674,6 +694,7 @@ export class TerritoryBase extends Component {
             );
             return;
         }
+        this.state.isSavingRouteZone = true;
         try {
             await this.orm.write("shahtaj.route", [this.state.selectedRouteDetails.id], {
                 zone_id: zoneId
@@ -685,6 +706,8 @@ export class TerritoryBase extends Component {
             this.state.selectedRouteDetails.zone_id = [zone.id, zone.name];
         } catch (error) {
             this.notification.add("Failed to update route: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingRouteZone = false;
         }
     }
 
@@ -846,6 +869,9 @@ export class TerritoryBase extends Component {
     }
 
     async confirmAddSelectedShops() {
+        if (this.state.isAddingShops) {
+            return;
+        }
         const routeId = this.state.selectedRouteDetails && this.state.selectedRouteDetails.id;
         const shopIds = Object.keys(this.state.addShopSelectedIds)
             .filter((id) => this.state.addShopSelectedIds[id])
@@ -889,7 +915,6 @@ export class TerritoryBase extends Component {
             title: 'Remove shop from route',
             message: `Remove "${shop.name}" from ${routeName}? The shop stays on any other routes.`,
             onConfirm: async () => {
-                this.closeConfirm();
                 try {
                     await this.orm.write('res.partner', [shop.id], {
                         route_ids: [[3, routeId]],
@@ -902,6 +927,8 @@ export class TerritoryBase extends Component {
                         "Failed to remove shop: " + (error.data?.message || error.message),
                         { type: "danger" },
                     );
+                } finally {
+                    this.closeConfirm();
                 }
             },
         };
@@ -1092,6 +1119,9 @@ export class TerritoryBase extends Component {
     }
 
     async confirmAddSelectedRoutes() {
+        if (this.state.isAddingRoutes) {
+            return;
+        }
         const shop = this.state.selectedShopDetails;
         const routeIds = Object.keys(this.state.addRouteSelectedIds)
             .filter((id) => this.state.addRouteSelectedIds[id])
@@ -1131,7 +1161,6 @@ export class TerritoryBase extends Component {
             title: 'Remove shop from route',
             message: `Remove this shop from "${line.route_name}"? The shop stays on any other routes.`,
             onConfirm: async () => {
-                this.closeConfirm();
                 try {
                     await this.orm.write('res.partner', [shop.id], {
                         route_ids: [[3, line.route_id]],
@@ -1143,6 +1172,8 @@ export class TerritoryBase extends Component {
                         "Failed to remove route: " + (error.data?.message || error.message),
                         { type: "danger" },
                     );
+                } finally {
+                    this.closeConfirm();
                 }
             },
         };
@@ -1209,26 +1240,32 @@ export class TerritoryBase extends Component {
     }
     // --- Archive Logic & Getters ---
     async toggleArchive(model, id, makeActive) {
-        if (makeActive) {
-            if (model === 'shahtaj.route') {
-                try {
+        if (this.state.isTogglingArchive) {
+            return;
+        }
+        this.state.isTogglingArchive = true;
+        try {
+            if (makeActive) {
+                if (model === 'shahtaj.route') {
                     const impact = await this.orm.call('shahtaj.route', 'get_restore_impact', [[id]]);
                     const message = this.buildRestoreMessage(model, impact);
                     this.showConfirm("Restore Route", message, () => this.executeToggleArchive(model, id, makeActive));
-                } catch (error) {
-                    this.notification.add("Could not load restore impact: " + (error.data?.message || error.message), { type: "danger" });
+                    return;
                 }
+                await this.executeToggleArchive(model, id, makeActive);
                 return;
             }
-            this.executeToggleArchive(model, id, makeActive);
-            return;
-        }
-        try {
             const impact = await this.getArchiveImpact(model, id);
             const message = this.buildArchiveMessage(model, impact);
             this.showConfirm("Archive Territory Item", message, () => this.executeToggleArchive(model, id, makeActive));
         } catch (error) {
-            this.notification.add("Could not load archive impact: " + (error.data?.message || error.message), { type: "danger" });
+            this.notification.add(
+                (makeActive ? "Could not load restore impact: " : "Could not load archive impact: ")
+                    + (error.data?.message || error.message),
+                { type: "danger" },
+            );
+        } finally {
+            this.state.isTogglingArchive = false;
         }
     }
 
@@ -1266,6 +1303,11 @@ export class TerritoryBase extends Component {
     }
 
  async executeToggleArchive(model, id, makeActive) {
+        if (this._archiveExecuting) {
+            return;
+        }
+        this._archiveExecuting = true;
+        this.state.isTogglingArchive = true;
         try {
             await this.orm.write(model, [id], { active: makeActive });
             await this.fetchDashboardData();
@@ -1276,6 +1318,9 @@ export class TerritoryBase extends Component {
             this.notification.add(`Item successfully ${makeActive ? 'restored' : 'archived'}.`, { type: "success" });
         } catch (error) {
             this.notification.add("Failed to update archive status: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this._archiveExecuting = false;
+            this.state.isTogglingArchive = false;
         }
     }
 
@@ -1608,8 +1653,9 @@ export class TerritoryBase extends Component {
     }
 
     async saveShopCategory() {
-        if (!this.state.selectedShopDetails) return;
+        if (!this.state.selectedShopDetails || this.state.isSavingShopCategory) return;
         const shopId = this.state.selectedShopDetails.id;
+        this.state.isSavingShopCategory = true;
         try {
             await this.orm.write("res.partner", [shopId], { shahtaj_shop_category: this.state.shopCategoryEdit });
             await this.viewShopDetails(shopId);
@@ -1617,10 +1663,15 @@ export class TerritoryBase extends Component {
             this.notification.add("Shop category updated.", { type: "success" });
         } catch (error) {
             this.notification.add("Failed to update shop category: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingShopCategory = false;
         }
     }
 
    async approveShop(shopId, invoiceDecision = null) {
+        if (this.state.isApprovingShop) {
+            return;
+        }
         this.state.isApprovingShop = true;
         try {
             const context = { shahtaj_legacy_invoice_silent: true };
@@ -1652,6 +1703,10 @@ export class TerritoryBase extends Component {
     }
 
     async confirmApproveShop(shopId) {
+        if (this.state.isApprovingShop) {
+            return;
+        }
+        this.state.isApprovingShop = true;
         try {
             const prompt = await this.orm.call(
                 "res.partner",
@@ -1683,11 +1738,16 @@ export class TerritoryBase extends Component {
                 "Could not check legacy invoice prompt: " + (error.data?.message || error.message),
                 { type: "warning" },
             );
+        } finally {
+            this.state.isApprovingShop = false;
         }
         await this.approveShop(shopId, 'no');
     }
 
     async rejectShop(shopId) {
+        if (this.state.isRejectingShop) {
+            return;
+        }
         this.state.isRejectingShop = true;
         try {
             await this.orm.call("res.partner", "action_reject_shop", [[shopId]]);
@@ -1752,6 +1812,9 @@ export class TerritoryBase extends Component {
     }
 
     async resetShopFieldVerification(shopId) {
+        if (this.state.isResettingShopVerification) {
+            return;
+        }
         this.state.isResettingShopVerification = true;
         this.closeShopActionMenu();
         try {
@@ -1837,6 +1900,9 @@ export class TerritoryBase extends Component {
     }
 
     async saveArea() {
+        if (this.state.isSavingArea) {
+            return;
+        }
         if (!this.state.areaForm.name) return;
 
         const payload = {
@@ -1844,18 +1910,28 @@ export class TerritoryBase extends Component {
             active: this.state.areaForm.is_active
         };
 
-        if (this.state.editingAreaId) {
-            await this.orm.write("shahtaj.zone", [this.state.editingAreaId], payload);
-        } else {
-            await this.orm.create("shahtaj.zone", [payload]);
-        }
+        this.state.isSavingArea = true;
+        try {
+            if (this.state.editingAreaId) {
+                await this.orm.write("shahtaj.zone", [this.state.editingAreaId], payload);
+            } else {
+                await this.orm.create("shahtaj.zone", [payload]);
+            }
 
-        this.cancelForms();
-        await this.fetchDashboardData(); 
-        await this.fetchActiveList(); // FIX: Refresh table immediately
+            this.cancelForms();
+            await this.fetchDashboardData();
+            await this.fetchActiveList(); // FIX: Refresh table immediately
+        } catch (error) {
+            this.notification.add("Failed to save zone: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingArea = false;
+        }
     }
 
    async saveRoute() {
+        if (this.state.isSavingRoute) {
+            return;
+        }
         if (!this.state.routeForm.name || !this.state.routeForm.zone_id) {
             this.notification.add("Route Name and Parent Zone are required.", { type: "warning" });
             return;
@@ -1876,6 +1952,7 @@ export class TerritoryBase extends Component {
             active: this.state.routeForm.is_active
         };
 
+        this.state.isSavingRoute = true;
         try {
             if (this.state.editingRouteId) {
                 await this.orm.write("shahtaj.route", [this.state.editingRouteId], payload);
@@ -1887,10 +1964,15 @@ export class TerritoryBase extends Component {
             await this.fetchActiveList(); // FIX: Refresh table immediately
         } catch (error) {
             this.notification.add("Failed to save route: " + (error.data?.message || error.message), { type: "danger" });
+        } finally {
+            this.state.isSavingRoute = false;
         }
     }
 
     async saveShop() {
+        if (this.state.isLoading) {
+            return;
+        }
         const phone = this.state.shopForm.owner_phone;
         const cnic = this.state.shopForm.owner_cnic_number;
 

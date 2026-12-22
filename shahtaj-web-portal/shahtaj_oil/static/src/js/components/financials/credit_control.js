@@ -29,6 +29,7 @@ export class CreditControl extends Component {
             },
             itemsPerPage: ITEMS_PER_PAGE,
             isLoadingList: false,
+            isSavingCreditLimit: false,
             isPrintingList: false,
             searchTimeout: null,
             pagination: {
@@ -415,9 +416,10 @@ export class CreditControl extends Component {
     }
 
     async saveShopBalanceLimit() {
-        if (!this.canMutate) {
+        if (!this.canMutate || this.state.isSavingCreditLimit) {
             return;
         }
+        this.state.isSavingCreditLimit = true;
         try {
             const shop = this.state.selectedShopBalance;
             await this.orm.write("res.partner", [shop.id], { credit_limit: parseFloat(shop.rawLimit) });
@@ -426,6 +428,8 @@ export class CreditControl extends Component {
             this.notification.add("Credit limit saved successfully.", { type: "success" });
         } catch (error) { 
             this.notification.add("Failed to save limit: " + (error.data?.message || error.message), { type: "danger" }); 
+        } finally {
+            this.state.isSavingCreditLimit = false;
         }
     }
     get sortedShopBalances() {

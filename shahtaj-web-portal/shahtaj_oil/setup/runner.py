@@ -71,6 +71,7 @@ def run_all_setup_checks(env):
     try:
         env['res.company']._shahtaj_fix_hq_distributor_flag()
         env['res.company']._shahtaj_backfill_company_ids()
+        env['res.company']._shahtaj_link_hq_managers_to_all_distributors()
         _logger.info("Shahtaj Setup: Distributor company_id backfill completed.")
     except Exception as e:
         _logger.error("Shahtaj Setup: Error during company_id backfill: %s", e)

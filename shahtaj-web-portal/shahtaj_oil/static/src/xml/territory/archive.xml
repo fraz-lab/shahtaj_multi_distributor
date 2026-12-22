@@ -30,7 +30,7 @@
                     <t t-foreach="this.archivedZones" t-as="area" t-key="area.id">
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <span><strong><t t-esc="area.name"/></strong> (ID: <t t-esc="area.id"/>)</span>
-                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('shahtaj.zone', area.id, true)">Restore</button>
+                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('shahtaj.zone', area.id, true)" t-att-disabled="this.state.isTogglingArchive">Restore</button>
                         </li>
                     </t>
                 </ul>
@@ -43,7 +43,7 @@
                     <t t-foreach="this.archivedRoutes" t-as="route" t-key="route.id">
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <span><strong><t t-esc="route.name"/></strong> (Zone: <t t-esc="route.zone_id ? route.zone_id[1] : 'Unassigned'"/>)</span>
-                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('shahtaj.route', route.id, true)">Restore</button>
+                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('shahtaj.route', route.id, true)" t-att-disabled="this.state.isTogglingArchive">Restore</button>
                         </li>
                     </t>
                 </ul>
@@ -56,7 +56,7 @@
                     <t t-foreach="this.archivedShops" t-as="shop" t-key="shop.id">
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <span><strong><t t-esc="shop.name"/></strong> - <t t-esc="shop.owner_name"/> (<t t-esc="this.formatShopRoutes(shop)"/>)</span>
-                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('res.partner', shop.id, true)">Restore</button>
+                            <button class="btn btn-sm btn-success fw-bold" t-on-click="() => this.toggleArchive('res.partner', shop.id, true)" t-att-disabled="this.state.isTogglingArchive">Restore</button>
                         </li>
                     </t>
                 </ul>

@@ -70,11 +70,14 @@
                                 </td>
                                 <td t-if="this.canMutate" class="text-end pe-4 text-nowrap">
                                     <button t-if="row.active" class="btn btn-sm btn-outline-warning fw-bold me-1"
-                                            t-on-click="() => this.askManage(row, 'archive')">Archive</button>
+                                            t-on-click="() => this.askManage(row, 'archive')"
+                                            t-att-disabled="this.state.isLoading">Archive</button>
                                     <button t-if="!row.active" class="btn btn-sm btn-outline-success fw-bold me-1"
-                                            t-on-click="() => this.askManage(row, 'restore')">Restore</button>
+                                            t-on-click="() => this.askManage(row, 'restore')"
+                                            t-att-disabled="this.state.isLoading">Restore</button>
                                     <button class="btn btn-sm btn-outline-danger fw-bold"
-                                            t-on-click="() => this.askManage(row, 'delete')">Delete</button>
+                                            t-on-click="() => this.askManage(row, 'delete')"
+                                            t-att-disabled="this.state.isLoading">Delete</button>
                                 </td>
                             </tr>
                         </t>
