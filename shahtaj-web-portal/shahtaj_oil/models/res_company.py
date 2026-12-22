@@ -869,12 +869,20 @@ class ResCompany(models.Model):
         return sale_account, purchase_account
 
     def _shahtaj_ensure_tax_group(self):
+        """Return a tax group for this company, creating one when none exists."""
         self.ensure_one()
         Group = self.env['account.tax.group'].sudo().with_company(self)
-        group = Group.search([('company_id', '=', self.id)], limit=1)
+        country = self.account_fiscal_country_id or self.partner_id.country_id
+        domain = [('company_id', '=', self.id)]
+        group = Group.browse()
+        if country:
+            group = Group.search(domain + [('country_id', '=', country.id)], limit=1)
+        if not group:
+            group = Group.search(domain + [('country_id', '=', False)], limit=1)
+        if not group:
+            group = Group.search(domain, limit=1)
         if group:
             return group
-        country = self.account_fiscal_country_id or self.partner_id.country_id
         return Group.create({
             'name': 'Taxes',
             'company_id': self.id,
@@ -936,6 +944,7 @@ class ResCompany(models.Model):
             if copy:
                 copy.write(vals)
             else:
+                tax_group = self._shahtaj_ensure_tax_group()
                 copy = Tax.with_company(self).create({
                     **vals,
                     'company_id': self.id,
@@ -943,6 +952,7 @@ class ResCompany(models.Model):
                         self.account_fiscal_country_id.id
                         or hq_tax.country_id.id
                     ),
+                    'tax_group_id': tax_group.id if tax_group else False,
                     'shahtaj_source_tax_id': hq_tax.id,
                 })
             self._shahtaj_bind_copied_tax_accounts(copy)
@@ -953,6 +963,9 @@ class ResCompany(models.Model):
     def _shahtaj_sync_all_distributor_taxes(self):
         """Upgrade/create: copy HQ taxes to every Dist and realign catalog taxes."""
         Company = self.sudo().with_context(active_test=False)
+        hq = self._shahtaj_main_company()
+        if hq:
+            hq._shahtaj_ensure_tax_group()
         for company in Company.search([('shahtaj_is_distributor_company', '=', True)]):
             company._shahtaj_ensure_distributor_taxes()
         self.env['product.template'].sudo()._shahtaj_realign_shared_product_taxes()

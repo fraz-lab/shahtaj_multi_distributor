@@ -35,20 +35,68 @@ class AccountTax(models.Model):
     def _shahtaj_is_syncing_taxes(self):
         return bool(self.env.context.get('shahtaj_syncing_distributor_taxes'))
 
+    def _shahtaj_company_from_vals(self, vals):
+        company_id = vals.get('company_id') or self.env.company.id
+        return self.env['res.company'].sudo().browse(company_id)
+
+    def _shahtaj_country_id_from_vals(self, vals, company):
+        if vals.get('country_id'):
+            return vals['country_id']
+        country = company.account_fiscal_country_id or company.partner_id.country_id
+        return country.id if country else False
+
+    def _shahtaj_tax_group_matches(self, group, company, country_id):
+        if not group or group.company_id != company:
+            return False
+        if country_id and group.country_id and group.country_id.id != country_id:
+            return False
+        return True
+
+    def _shahtaj_prepare_tax_vals(self, vals, force_hq=False):
+        """Fill company, country, and tax group so Odoo 19 can save the tax."""
+        vals = dict(vals)
+        if force_hq:
+            hq = self.env['res.company']._shahtaj_main_company()
+            if hq:
+                vals['company_id'] = hq.id
+        company = self._shahtaj_company_from_vals(vals)
+        if not company:
+            return vals
+        country_id = self._shahtaj_country_id_from_vals(vals, company)
+        if country_id and not vals.get('country_id'):
+            vals['country_id'] = country_id
+        current_group = self.env['account.tax.group']
+        if vals.get('tax_group_id'):
+            current_group = self.env['account.tax.group'].sudo().browse(
+                vals['tax_group_id']
+            )
+        if not self._shahtaj_tax_group_matches(current_group, company, country_id):
+            group = company._shahtaj_ensure_tax_group()
+            if group:
+                vals['tax_group_id'] = group.id
+        return vals
+
+    @api.depends('company_id', 'country_id')
+    def _compute_tax_group_id(self):
+        super()._compute_tax_group_id()
+        for tax in self:
+            if tax.tax_group_id or not tax.company_id:
+                continue
+            group = tax.company_id.sudo()._shahtaj_ensure_tax_group()
+            if group:
+                tax.tax_group_id = group
+
     @api.model_create_multi
     def create(self, vals_list):
-        if not self._shahtaj_is_syncing_taxes():
+        syncing = self._shahtaj_is_syncing_taxes()
+        if not syncing:
             self._shahtaj_assert_can_manage_tax_master()
-            hq = self.env['res.company']._shahtaj_main_company()
-            prepared = []
-            for vals in vals_list:
-                vals = dict(vals)
-                if hq:
-                    vals['company_id'] = hq.id
-                prepared.append(vals)
-            vals_list = prepared
+        vals_list = [
+            self._shahtaj_prepare_tax_vals(vals, force_hq=not syncing)
+            for vals in vals_list
+        ]
         taxes = super().create(vals_list)
-        if not self._shahtaj_is_syncing_taxes():
+        if not syncing:
             taxes._shahtaj_sync_copies_and_products()
         return taxes
 
@@ -61,6 +109,11 @@ class AccountTax(models.Model):
                     'Change the HQ tax instead.'
                 ))
         res = super().write(vals)
+        missing = self.filtered(lambda tax: not tax.tax_group_id and tax.company_id)
+        for tax in missing:
+            group = tax.company_id.sudo()._shahtaj_ensure_tax_group()
+            if group:
+                super(AccountTax, tax).write({'tax_group_id': group.id})
         if not self._shahtaj_is_syncing_taxes():
             self._shahtaj_sync_copies_and_products()
         return res
