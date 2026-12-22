@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajBookerDomain, shahtajLiquidityJournalDomain, shahtajShopDomain } from "../../shahtaj_access";
+import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajBookerDomain, shahtajFinancialListDomain, shahtajLiquidityJournalDomain, shahtajSharedOrOwnCompanyDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { ConfirmModal } from "../confirm_modal";
 import { formatDate, invalidateFinancialStats } from "./financials_cache";
 
@@ -255,6 +255,7 @@ export class Expenses extends Component {
             }
 
             this._applyInvoiceListFilters(domain, stateKey, filters);
+            domain = shahtajFinancialListDomain(stateKey, domain);
 
             // 4. FIRE DUAL QUERIES (Total Count + Paged Records)
             const queryContext = (stateKey === 'vendors' && this.state.vendorViewMode === 'archived') ? { active_test: false } : {};
@@ -545,7 +546,7 @@ export class Expenses extends Component {
 
     async loadExpenseLookups() {
         const [categories, journals, shops, bookers] = await Promise.all([
-            this.orm.searchRead('shahtaj.expense.category', [['active', '=', true]], ['id', 'name']),
+            this.orm.searchRead('shahtaj.expense.category', shahtajSharedOrOwnCompanyDomain([['active', '=', true]]), ['id', 'name']),
             this.orm.searchRead('account.journal', shahtajLiquidityJournalDomain({ excludeWallet: false }), ['id', 'name']),
             this.orm.searchRead('res.partner', shahtajShopDomain(), ['id', 'name']),
             this.orm.searchRead('res.users', shahtajBookerDomain(), ['partner_id', 'name'])

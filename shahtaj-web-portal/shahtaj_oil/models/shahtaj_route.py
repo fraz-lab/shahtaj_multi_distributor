@@ -31,7 +31,7 @@ class ShahtajRoute(models.Model):
         'route_id',
         'shop_id',
         string='Shops',
-        domain="[('is_shahtaj_shop', '=', True), ('company_id', 'in', [company_id, False])]",
+        domain="[('is_shahtaj_shop', '=', True), ('company_id', '=', company_id)]",
     )
     # UI checklist (real M2M so many2many_checkboxes works). Kept aligned with shop_ids.
     assign_shop_ids = fields.Many2many(
@@ -71,11 +71,7 @@ class ShahtajRoute(models.Model):
                 ('route_ids', '=', False),
             ]
             if route.company_id:
-                domain += [
-                    '|',
-                    ('company_id', '=', False),
-                    ('company_id', '=', route.company_id.id),
-                ]
+                domain.append(('company_id', '=', route.company_id.id))
             route.unassigned_shop_count = Partner.search_count(domain)
 
     def _shahtaj_candidate_shop_domain(self):
@@ -87,7 +83,7 @@ class ShahtajRoute(models.Model):
             ('shop_approval_state', '=', 'approved'),
         ]
         if self.company_id:
-            domain += ['|', ('company_id', '=', False), ('company_id', '=', self.company_id.id)]
+            domain.append(('company_id', '=', self.company_id.id))
         return domain
 
     def _shahtaj_align_checklist_to_shops(self):

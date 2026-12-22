@@ -45,6 +45,27 @@ export function shahtajCompanyDomain(domain = []) {
     return scoped;
 }
 
+/** Shared HQ rows (empty company) plus the logged-in company. Used for vendors, categories, and tags. */
+export function shahtajSharedOrOwnCompanyDomain(domain = []) {
+    const scoped = domain.slice();
+    const companyId = shahtajCurrentCompanyId();
+    if (companyId) {
+        scoped.push("|", ["company_id", "=", false], ["company_id", "=", companyId]);
+    }
+    return scoped;
+}
+
+/** Company-owned financial lists, with shared HQ vendors/categories kept visible. */
+export function shahtajFinancialListDomain(stateKey, domain = []) {
+    if (stateKey === "vendors" || stateKey === "expenseCategories") {
+        return shahtajSharedOrOwnCompanyDomain(domain);
+    }
+    if (stateKey === "credits") {
+        return domain.slice();
+    }
+    return shahtajCompanyDomain(domain);
+}
+
 export function shahtajBookerDomain({ activeOnly = false } = {}) {
     const domain = [["shahtaj_is_order_booker", "=", true]];
     if (activeOnly) {
@@ -108,6 +129,7 @@ const ROLE_ACCESS = {
             ["reports", "deliveries"],
             ["reports", "visits"],
             ["reports", "products"],
+            ["warehouse", "taxes"],
         ],
         canMutate: true,
         // Shared HQ catalog — Dist orders via Create PO, does not edit products.
@@ -125,6 +147,7 @@ const ROLE_ACCESS = {
             ["reports", "deliveries"],
             ["reports", "visits"],
             ["reports", "products"],
+            ["warehouse", "taxes"],
         ],
         hideCards: ["financials"],
         canMutate: true,

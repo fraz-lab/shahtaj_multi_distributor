@@ -17,6 +17,7 @@ import {
     firstAllowedSub,
     hasFinancialAccess,
     isManufacturerPortal,
+    shahtajCompanyDomain,
     loadPortalAccess,
     portalTitle,
     resetPortalBusy,
@@ -385,10 +386,10 @@ export class ShahtajDashboard extends Component {
             Object.assign(this.state.kpis, payload);
             if (this.canSeeCard("checkins") && opsDate === this.state.opsDate) {
                 const bounds = this._pktDateToUtcBounds(opsDate);
-                const shopVisits = await this.orm.searchCount("shahtaj.gps.attempt", [
+                const shopVisits = await this.orm.searchCount("shahtaj.gps.attempt", shahtajCompanyDomain([
                     ["create_date", ">=", bounds.start],
                     ["create_date", "<=", bounds.end],
-                ]);
+                ]));
                 if (token === this._kpiLoadToken && opsDate === this.state.opsDate) {
                     this.state.kpis.todayCheckins = shopVisits;
                 }

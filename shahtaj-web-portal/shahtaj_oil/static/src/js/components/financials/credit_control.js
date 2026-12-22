@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canMutate, canSee, hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajShopDomain } from "../../shahtaj_access";
+import { canMutate, canSee, hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy, shahtajFinancialListDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { invalidateFinancialStats } from "./financials_cache";
 
@@ -246,6 +246,7 @@ export class CreditControl extends Component {
             }
 
             this._applyInvoiceListFilters(domain, stateKey, filters);
+            domain = shahtajFinancialListDomain(stateKey, domain);
 
             // 4. FIRE DUAL QUERIES (Total Count + Paged Records)
             const queryContext = (stateKey === 'vendors' && this.state.vendorViewMode === 'archived') ? { active_test: false } : {};

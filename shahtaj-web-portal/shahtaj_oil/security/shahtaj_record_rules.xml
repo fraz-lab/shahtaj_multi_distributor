@@ -7,8 +7,11 @@
             <field name="name">Order Booker: assigned and own shops</field>
             <field name="model_id" ref="base.model_res_partner"/>
             <field name="domain_force">[
-                '|', '|', '|',
-                ('is_shahtaj_shop', '=', False),
+                '|', '|',
+                ('id', '=', user.partner_id.id),
+                '&amp;', ('is_shahtaj_shop', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('company_id', 'in', company_ids),
+                '|', '|',
                 ('registered_by_id', '=', user.id),
                 ('route_ids.weekly_schedule_ids.order_booker_id', '=', user.id),
                 ('shahtaj_visit_task_ids.order_booker_id', '=', user.id),

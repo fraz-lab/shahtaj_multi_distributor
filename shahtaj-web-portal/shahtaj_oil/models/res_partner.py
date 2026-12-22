@@ -67,6 +67,7 @@ class ResPartner(models.Model):
             and (
                 self.env.user.has_group('shahtaj_oil.group_shahtaj_office_ops')
                 or self.env.user.has_group('shahtaj_oil.group_shahtaj_kpo')
+                or self.env.user.has_group('shahtaj_oil.group_shahtaj_warehouse')
             )
         ):
             forbidden, make_error = result
@@ -639,6 +640,11 @@ class ResPartner(models.Model):
         vals = dict(vals)
         if self.env.context.get('res_partner_search_mode') == 'supplier':
             vals['is_shahtaj_shop'] = False
+            if (
+                not vals.get('company_id')
+                and self.env.company.shahtaj_is_distributor_company
+            ):
+                vals['company_id'] = self.env.company.id
             return vals
         is_shop_create = (
             vals.get('is_shahtaj_shop')

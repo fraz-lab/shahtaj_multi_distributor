@@ -241,7 +241,7 @@ export class BankTransactions extends Component {
         if (filters.dateTo) {
             domain.push(["settlement_date", "<=", filters.dateTo]);
         }
-        return domain;
+        return shahtajCompanyDomain(domain);
     }
 
     // --- THE MASTER DATA ENGINE ---

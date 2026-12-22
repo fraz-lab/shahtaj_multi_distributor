@@ -79,7 +79,8 @@ access_account_tax_repartition_line_shahtaj_distributor,account.tax.repartition.
 access_sale_advance_payment_inv_shahtaj_distributor,sale.advance.payment.inv.shahtaj.distributor,sale.model_sale_advance_payment_inv,group_shahtaj_distributor_financial,1,1,1,0
 access_product_template_shahtaj_distributor_financial,product.template.shahtaj.distributor.financial,product.model_product_template,group_shahtaj_distributor_financial,1,0,0,0
 access_product_product_shahtaj_distributor_financial,product.product.shahtaj.distributor.financial,product.model_product_product,group_shahtaj_distributor_financial,1,0,0,0
-access_account_tax_shahtaj_distributor,account.tax.shahtaj.distributor,account.model_account_tax,group_shahtaj_distributor_financial,1,1,1,0
+access_account_tax_shahtaj_distributor,account.tax.shahtaj.distributor,account.model_account_tax,group_shahtaj_distributor_financial,1,0,0,0
+access_account_tax_group_shahtaj_distributor,account.tax.group.shahtaj.distributor,account.model_account_tax_group,group_shahtaj_distributor_financial,1,0,0,0
 access_shahtaj_activity_log_admin,shahtaj.activity.log.admin,model_shahtaj_activity_log,base.group_system,1,0,0,1
 access_shahtaj_storage_purge_log_admin,shahtaj.storage.purge.log.admin,model_shahtaj_storage_purge_log,base.group_system,1,1,1,1
 access_shahtaj_tax_ledger_distributor,shahtaj.tax.ledger.distributor,model_shahtaj_tax_ledger,group_shahtaj_distributor_financial,1,1,1,1
@@ -248,6 +249,7 @@ access_account_journal_shahtaj_kpo_acl,account.journal.shahtaj.kpo.acl,account.m
 access_account_account_shahtaj_kpo_acl,account.account.shahtaj.kpo.acl,account.model_account_account,group_shahtaj_kpo_acl,1,0,0,0
 access_account_payment_method_line_shahtaj_kpo_acl,account.payment.method.line.shahtaj.kpo.acl,account.model_account_payment_method_line,group_shahtaj_kpo_acl,1,0,0,0
 access_account_tax_shahtaj_kpo_acl,account.tax.shahtaj.kpo.acl,account.model_account_tax,group_shahtaj_kpo_acl,1,0,0,0
+access_account_tax_group_shahtaj_kpo_acl,account.tax.group.shahtaj.kpo.acl,account.model_account_tax_group,group_shahtaj_kpo_acl,1,0,0,0
 access_account_tax_repartition_line_shahtaj_kpo_acl,account.tax.repartition.line.shahtaj.kpo.acl,account.model_account_tax_repartition_line,group_shahtaj_kpo_acl,1,0,0,0
 access_account_partial_reconcile_shahtaj_kpo_acl,account.partial.reconcile.shahtaj.kpo.acl,account.model_account_partial_reconcile,group_shahtaj_kpo_acl,1,1,0,0
 access_account_full_reconcile_shahtaj_kpo_acl,account.full.reconcile.shahtaj.kpo.acl,account.model_account_full_reconcile,group_shahtaj_kpo_acl,1,1,0,0

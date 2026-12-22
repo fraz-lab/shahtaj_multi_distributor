@@ -51,6 +51,9 @@ _MANAGER_PARTNER_READ_DOMAIN = """[
 
 _VENDOR_READ_DOMAIN = "['&', ('supplier_rank', '>', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
 
+# Same leaves as Dist office read: own Dist shops/staff/walk-ins + shared HQ vendor.
+_DESK_PARTNER_DOMAIN = _DISTRIBUTOR_PARTNER_READ_DOMAIN
+
 _BOOKER_SHOP_DOMAIN = """[
     '|', '|',
     ('id', '=', user.partner_id.id),
@@ -168,6 +171,36 @@ def sync_distributor_partner_rules(env):
     booker_rule = env.ref('shahtaj_oil.rule_shahtaj_shop_booker_own', raise_if_not_found=False)
     if booker_rule:
         booker_rule.write({'domain_force': _BOOKER_SHOP_DOMAIN})
+
+    kpo_rule = env.ref('shahtaj_oil.rule_shahtaj_kpo_partner', raise_if_not_found=False)
+    kpo_acl = env.ref('shahtaj_oil.group_shahtaj_kpo_acl', raise_if_not_found=False)
+    if kpo_rule and kpo_acl:
+        kpo_rule.write({
+            'name': 'KPO: shops, staff, and vendors in own companies',
+            'domain_force': _DESK_PARTNER_DOMAIN,
+            'groups': [(6, 0, [kpo_acl.id])],
+            'perm_read': True,
+            'perm_write': True,
+            'perm_create': True,
+            'perm_unlink': False,
+            'active': True,
+        })
+
+    warehouse_rule = env.ref('shahtaj_oil.rule_shahtaj_warehouse_partner', raise_if_not_found=False)
+    warehouse_acl = env.ref('shahtaj_oil.group_shahtaj_warehouse_acl', raise_if_not_found=False)
+    if warehouse_rule and warehouse_acl:
+        warehouse_rule.write({
+            'name': 'Warehouse: shops and staff contacts in own companies',
+            'domain_force': _DESK_PARTNER_DOMAIN,
+            'groups': [(6, 0, [warehouse_acl.id])],
+            'perm_read': True,
+            'perm_write': False,
+            'perm_create': False,
+            'perm_unlink': False,
+            'active': True,
+        })
+
+    env['res.users'].sudo()._shahtaj_bind_desk_users_to_distributor_company_all()
 
 
 def sync_distributor_booker_user_rule(env):

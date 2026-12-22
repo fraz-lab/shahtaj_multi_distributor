@@ -13,6 +13,7 @@ import {
     loadPortalAccess,
     openPortalBusy,
     releaseOwnerPortalBusy,
+    shahtajSharedOrOwnCompanyDomain,
     showPrices,
 } from "../shahtaj_access";
 import { filterOptionValue, setFilterField } from "../shahtaj_filter_ui";
@@ -227,7 +228,7 @@ export class WarehouseInventory extends Component {
         try {
             this.state.allVendors = await this.orm.searchRead(
                 "res.partner",
-                [['supplier_rank', '>', 0], ['is_shahtaj_shop', '=', false]],
+                shahtajSharedOrOwnCompanyDomain([['supplier_rank', '>', 0], ['is_shahtaj_shop', '=', false]]),
                 ["id", "name"]
             );
         } catch (e) {
@@ -483,8 +484,9 @@ export class WarehouseInventory extends Component {
         if (!taxIds || !taxIds.length) {
             return 'No tax';
         }
-        const primaryTaxId = taxIds[0];
-        const tax = this.state.saleTaxes.find((t) => t.id === primaryTaxId);
+        const tax = (taxIds || [])
+            .map((id) => this.state.saleTaxes.find((row) => Number(row.id) === Number(id)))
+            .find(Boolean);
         return tax ? tax.label : 'No tax';
     }
     onSaleUomChange(formTarget) {

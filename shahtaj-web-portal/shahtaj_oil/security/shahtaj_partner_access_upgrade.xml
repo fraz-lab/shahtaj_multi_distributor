@@ -42,6 +42,56 @@
             <field name="perm_unlink" eval="False"/>
         </record>
 
+        <!-- KPO has partner ACL but not Dist office_ops. Without this rule the
+             global partner rule exposes every internal contact across distributors. -->
+        <record id="rule_shahtaj_kpo_partner" model="ir.rule">
+            <field name="name">KPO: shops, staff, and vendors in own companies</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="domain_force">[
+                '|', '|', '|', '|', '|', '|', '|', '|', '|', '|',
+                ('id', '=', user.partner_id.id),
+                ('id', '=', user.company_id.partner_id.id),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('customer_rank', '&gt;', 0), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_order_booker', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_delivery_man', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('supplier_rank', '&gt;', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('shahtaj_is_walk_in', '=', True), ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(6, 0, [ref('group_shahtaj_kpo_acl')])]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_shahtaj_warehouse_partner" model="ir.rule">
+            <field name="name">Warehouse: shops and staff contacts in own companies</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="domain_force">[
+                '|', '|', '|', '|', '|', '|', '|', '|', '|', '|',
+                ('id', '=', user.partner_id.id),
+                ('id', '=', user.company_id.partner_id.id),
+                '&amp;', ('is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('parent_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('commercial_partner_id.is_shahtaj_shop', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('partner_share', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('customer_rank', '&gt;', 0), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_order_booker', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('user_ids.shahtaj_is_delivery_man', '=', True), ('company_id', 'in', company_ids),
+                '&amp;', ('supplier_rank', '&gt;', 0), '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+                '&amp;', ('shahtaj_is_walk_in', '=', True), ('company_id', 'in', company_ids),
+            ]</field>
+            <field name="groups" eval="[(6, 0, [ref('group_shahtaj_warehouse_acl')])]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
         <record id="rule_shahtaj_manager_partner_read" model="ir.rule">
             <field name="name">Manager: read shops and customers</field>
             <field name="model_id" ref="base.model_res_partner"/>

@@ -7,7 +7,15 @@ let lookupsPromise = null;
 let stats = null;
 let statsPromise = null;
 
-function mapProducts(prodData) {
+function pickCompanyTaxId(taxIds, taxes) {
+    const allowed = new Set((taxes || []).map((tax) => Number(tax.id)));
+    const match = (taxIds || [])
+        .map((id) => Number(Array.isArray(id) ? id[0] : id))
+        .find((id) => allowed.has(id));
+    return match || "";
+}
+
+function mapProducts(prodData, purchaseTaxes) {
     return (prodData || []).map((p) => {
         let vendorId = false;
         if (p.shahtaj_vendor_id) {
@@ -18,7 +26,7 @@ function mapProducts(prodData) {
             name: p.display_name || p.name,
             uom_po_id: p.uom_id ? p.uom_id[0] : false,
             standard_price: p.standard_price || 0,
-            supplier_tax_id: (p.supplier_taxes_id && p.supplier_taxes_id[0]) || '',
+            supplier_tax_id: pickCompanyTaxId(p.supplier_taxes_id, purchaseTaxes),
             product_tmpl_id: p.product_tmpl_id ? p.product_tmpl_id[0] : false,
             vendor_id: vendorId,
         };
@@ -29,8 +37,8 @@ async function fetchLookups(orm) {
     const productDomain = ["|", ["sale_ok", "=", true], ["purchase_ok", "=", true], ["active", "=", true], ["product_tmpl_id.active", "=", true]];
     // Singular manufacturer: only HQ company is a vendor.
     const [taxesData, purchaseTaxesData, prodData, journalsData, hqVendor] = await Promise.all([
-        orm.searchRead("account.tax", [["type_tax_use", "=", "sale"], ["active", "=", true]], ["id", "name", "amount"]),
-        orm.searchRead("account.tax", [["type_tax_use", "=", "purchase"], ["active", "=", true]], ["id", "name", "amount"]),
+        orm.searchRead("account.tax", shahtajCompanyDomain([["type_tax_use", "=", "sale"], ["active", "=", true]]), ["id", "name", "amount"]),
+        orm.searchRead("account.tax", shahtajCompanyDomain([["type_tax_use", "=", "purchase"], ["active", "=", true]]), ["id", "name", "amount"]),
         orm.searchRead("product.product", productDomain, ["id", "name", "display_name", "uom_id", "standard_price", "supplier_taxes_id", "product_tmpl_id", "shahtaj_vendor_id"]),
         orm.searchRead("account.journal", shahtajLiquidityJournalDomain(), ["name", "type", "code"]),
         orm.call("res.company", "shahtaj_get_hq_vendor", []),
@@ -45,7 +53,7 @@ async function fetchLookups(orm) {
     } catch (_error) {
         hqPrices = {};
     }
-    const products = mapProducts(prodData).map((p) => {
+    const products = mapProducts(prodData, purchaseTaxesData).map((p) => {
         const hqPrice = hqPrices[String(p.id)];
         if (hqPrice !== undefined && hqPrice !== null) {
             return { ...p, standard_price: hqPrice };

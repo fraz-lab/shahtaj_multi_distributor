@@ -16,6 +16,7 @@ import {
     loadPortalAccess,
     openPortalBusy,
     releaseOwnerPortalBusy,
+    shahtajCompanyDomain,
     shahtajLiquidityJournalDomain,
     showPrices,
 } from "../../shahtaj_access";
@@ -1855,7 +1856,7 @@ export class OperationsBase extends Component {
             if (filters.booker !== 'all') domain.push(['order_booker_id', '=', parseInt(filters.booker)]);
             if (filters.type !== 'all') domain.push(['target_type', '=', filters.type]);
         }
-        return { model, domain, fields, targetState, order, context };
+        return { model, domain: shahtajCompanyDomain(domain), fields, targetState, order, context };
     }
 
     // --- THE MASTER DATA ENGINE ---
@@ -2082,11 +2083,11 @@ export class OperationsBase extends Component {
                     this.state.verificationCount = total;
                 } else {
                     try {
-                        this.state.verificationCount = await this.orm.searchCount('sale.order', [
+                        this.state.verificationCount = await this.orm.searchCount('sale.order', shahtajCompanyDomain([
                             '|', ['shahtaj_visit_id', '!=', false], ['partner_id.is_shahtaj_shop', '=', true],
                             ['shahtaj_approval_state', '=', 'to_approve'],
                             ['state', 'in', ['draft', 'sent']],
-                        ]);
+                        ]));
                     } catch (error) {
                         this.state.verificationCount = 0;
                     }
@@ -2194,6 +2195,14 @@ export class OperationsBase extends Component {
             await this.loadTaxAndProductData();
             this._catalogsLoaded = true;
         }
+    }
+
+    _pickCompanyTaxId(taxIds) {
+        const allowed = new Set((this.state.saleTaxes || []).map((tax) => Number(tax.id)));
+        const match = (taxIds || [])
+            .map((id) => Number(Array.isArray(id) ? id[0] : id))
+            .find((id) => allowed.has(id));
+        return match ? String(match) : "";
     }
 
     _taxLabels(taxIds) {
@@ -2380,7 +2389,7 @@ export class OperationsBase extends Component {
                     delivered: l.qty_delivered,
                     invoiced: l.qty_invoiced,
                     price: l.price_unit,
-                    tax_id: taxIds.length > 0 ? taxIds[0] : "", // Internal state reference
+                    tax_id: this._pickCompanyTaxId(taxIds),
                     taxes: taxNames || 'None',
                     subtotal: l.price_subtotal
                 };
@@ -4568,7 +4577,7 @@ export class OperationsBase extends Component {
             await this._loadMissingTaxNames(lines.flatMap((line) => line.tax_ids || []));
             const formLines = lines.filter((line) => line.product_id).map((line) => {
                 const product = this.state.saleProducts.find((row) => row.id === line.product_id[0]);
-                const taxId = (line.tax_ids && line.tax_ids[0]) || "";
+                const taxId = this._pickCompanyTaxId(line.tax_ids);
                 return {
                     id: `line_${line.id}`,
                     line_id: line.id,

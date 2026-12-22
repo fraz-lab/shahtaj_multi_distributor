@@ -679,7 +679,7 @@ class ShahtajDmApiService(models.AbstractModel):
                 ('shahtaj_is_walk_in', '=', True),
                 ('is_shahtaj_shop', '=', False),
                 ('phone', '=', phone_clean),
-                ('company_id', 'in', [False, self.env.company.id]),
+                ('company_id', '=', self.env.company.id),
             ], limit=1)
         if partner:
             partner.write({

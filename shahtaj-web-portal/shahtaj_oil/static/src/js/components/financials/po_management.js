@@ -2,7 +2,7 @@
 
 import { Component, useState, onMounted, onWillUpdateProps, onWillUnmount, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canSee, hasFinancialAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajShopDomain } from "../../shahtaj_access";
+import { canSee, hasFinancialAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajFinancialListDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { filterOptionValue, setFilterField } from "../../shahtaj_filter_ui";
 import { ConfirmModal } from "../confirm_modal";
@@ -349,7 +349,7 @@ export class PoManagement extends Component {
             }
         }
         this._applyInvoiceListFilters(domain, stateKey, filters);
-        return domain;
+        return shahtajFinancialListDomain(stateKey, domain);
     }
 
     async ensureInvoiceShopLookup() {}
@@ -880,10 +880,19 @@ export class PoManagement extends Component {
         return map[status] || "border-secondary";
     }
 
+    _pickPurchaseTaxId(taxIds) {
+        const taxes = [...(this.state.availablePurchaseTaxes || []), ...(this.state.availableTaxes || [])];
+        const allowed = new Set(taxes.map((tax) => Number(tax.id)));
+        const match = (taxIds || [])
+            .map((id) => Number(Array.isArray(id) ? id[0] : id))
+            .find((id) => allowed.has(id));
+        return match || "";
+    }
+
     _taxLabel(taxIds) {
         const taxes = [...(this.state.availablePurchaseTaxes || []), ...(this.state.availableTaxes || [])];
         const names = (taxIds || []).map((id) => {
-            const tax = taxes.find((t) => t.id === id);
+            const tax = taxes.find((t) => Number(t.id) === Number(id));
             return tax ? tax.name : "Tax";
         }).filter(Boolean);
         return names.join(", ") || "None";
@@ -1166,7 +1175,7 @@ export class PoManagement extends Component {
                     received: line.qty_received,
                     billed: line.qty_invoiced,
                     price: line.price_unit,
-                    tax_id: taxIds.length ? taxIds[0] : "",
+                    tax_id: this._pickPurchaseTaxId(taxIds),
                     taxes: this._taxLabel(taxIds),
                     taxAmount: line.price_tax || 0,
                     subtotal: line.price_subtotal,
@@ -1229,7 +1238,7 @@ export class PoManagement extends Component {
                     product_id: line.product_id ? line.product_id[0] : "",
                     qty: line.quantity,
                     price: line.price_unit,
-                    tax_id: taxIds.length ? taxIds[0] : "",
+                    tax_id: this._pickPurchaseTaxId(taxIds),
                     taxes: this._taxLabel(taxIds),
                     subtotal: line.price_subtotal,
                 };
@@ -1314,7 +1323,7 @@ export class PoManagement extends Component {
             name: p.display_name || p.name,
             uom_po_id: p.uom_id ? p.uom_id[0] : false,
             standard_price: p.standard_price || 0,
-            supplier_tax_id: (p.supplier_taxes_id && p.supplier_taxes_id[0]) || '',
+            supplier_tax_id: this._pickPurchaseTaxId(p.supplier_taxes_id),
             product_tmpl_id: p.product_tmpl_id ? p.product_tmpl_id[0] : false,
             vendor_id: vendorId,
         };

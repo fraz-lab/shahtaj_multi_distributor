@@ -21,7 +21,7 @@
                             <i t-else="" class="fa fa-refresh me-1"></i> Refresh
                         </button>
                         <div class="vr mx-1"></div>
-                        <button class="btn btn-sm btn-outline-primary fw-bold shadow-sm bg-white" t-on-click="() => this.requestTabSwitch('warehouse', 'taxes')" title="Create or update global tax definitions">
+                        <button t-if="this.canManageTaxes" class="btn btn-sm btn-outline-primary fw-bold shadow-sm bg-white" t-on-click="() => this.requestTabSwitch('warehouse', 'taxes')" title="Create or update global tax definitions">
                             <i class="fa fa-percent me-1"></i> Manage &amp; Create Taxes
                         </button>
                        <button class="btn btn-sm btn-outline-secondary fw-bold shadow-sm bg-white" t-on-click="() => this.requestTabSwitch('financials', 'customer_invoices')" title="Open the customer invoices list to view specific documents">

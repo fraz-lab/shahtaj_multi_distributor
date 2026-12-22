@@ -12,7 +12,6 @@ const PRODUCT_FIELDS = [
     "shahtaj_sale_uom",
     "shahtaj_kg_per_unit",
     "shahtaj_vendor_id",
-    "qty_available",
     "active",
     "barcode",
     "taxes_id",
@@ -35,8 +34,12 @@ export class HqCatalog extends Component {
             search: "",
             showArchived: false,
             showForm: false,
+            showTaxForm: false,
             editingId: null,
+            editingTaxId: null,
+            isSavingTax: false,
             form: this._emptyForm(),
+            taxForm: this._emptyTaxForm(),
             confirmModal: {
                 isOpen: false,
                 title: "",
@@ -80,6 +83,13 @@ export class HqCatalog extends Component {
             barcode: "",
             tax_id: "",
             track_inventory: true,
+        };
+    }
+
+    _emptyTaxForm() {
+        return {
+            name: "",
+            amount: 0,
         };
     }
 
@@ -173,8 +183,10 @@ export class HqCatalog extends Component {
             ? String(this.state.hqVendor.id)
             : "";
         let taxId = "";
-        if (row.taxes_id && row.taxes_id.length) {
-            taxId = String(row.taxes_id[0]);
+        const taxIds = (row.taxes_id || []).map((id) => Number(id));
+        const matchedTax = (this.state.taxes || []).find((tax) => taxIds.includes(Number(tax.id)));
+        if (matchedTax) {
+            taxId = String(matchedTax.id);
         }
         this.state.editingId = row.id;
         this.state.form = {
@@ -291,6 +303,115 @@ export class HqCatalog extends Component {
 
     closeConfirm() {
         this.state.confirmModal.isOpen = false;
+    }
+
+    openTaxCreate() {
+        if (!this.canManage || this.state.isSavingTax) {
+            return;
+        }
+        this.state.editingTaxId = null;
+        this.state.taxForm = this._emptyTaxForm();
+        this.state.showTaxForm = true;
+    }
+
+    openTaxEdit(tax) {
+        if (!this.canManage || !tax) {
+            return;
+        }
+        this.state.editingTaxId = tax.id;
+        this.state.taxForm = {
+            name: tax.name || "",
+            amount: tax.amount || 0,
+        };
+        this.state.showTaxForm = true;
+    }
+
+    closeTaxForm() {
+        this.state.showTaxForm = false;
+        this.state.editingTaxId = null;
+        this.state.taxForm = this._emptyTaxForm();
+    }
+
+    async saveTax() {
+        if (!this.canManage || this.state.isSavingTax) {
+            return;
+        }
+        const name = (this.state.taxForm.name || "").trim();
+        if (!name) {
+            this.notification.add("Tax name is required.", { type: "warning" });
+            return;
+        }
+        const amount = parseFloat(this.state.taxForm.amount || 0);
+        if (Number.isNaN(amount) || amount < 0) {
+            this.notification.add("Enter a valid tax rate.", { type: "warning" });
+            return;
+        }
+        this.state.isSavingTax = true;
+        openPortalBusy(this);
+        try {
+            if (this.state.editingTaxId) {
+                await this.orm.write("account.tax", [this.state.editingTaxId], {
+                    name,
+                    amount,
+                });
+                this.notification.add("Tax updated.", { type: "success" });
+            } else {
+                await this.orm.create("account.tax", [{
+                    name,
+                    amount,
+                    type_tax_use: "sale",
+                    amount_type: "percent",
+                    active: true,
+                }]);
+                this.notification.add("Tax created.", { type: "success" });
+            }
+            this.closeTaxForm();
+            await this.loadLookups();
+        } catch (error) {
+            this.notification.add(
+                error?.data?.message || error.message || "Tax save failed.",
+                { type: "danger" },
+            );
+        } finally {
+            this.state.isSavingTax = false;
+            releaseOwnerPortalBusy(this);
+        }
+    }
+
+    askArchiveTax(tax) {
+        if (!this.canManage || !tax || this.state.isSavingTax) {
+            return;
+        }
+        this.state.confirmModal = {
+            isOpen: true,
+            title: "Archive tax",
+            message: `Archive "${tax.name}"? Distributors will no longer pick this tax on new orders.`,
+            onConfirm: async () => {
+                try {
+                    await this._archiveTax(tax.id);
+                } finally {
+                    this.state.confirmModal.isOpen = false;
+                }
+            },
+        };
+    }
+
+    async _archiveTax(id) {
+        this.state.isSavingTax = true;
+        openPortalBusy(this);
+        try {
+            await this.orm.write("account.tax", [id], { active: false });
+            this.notification.add("Tax archived.", { type: "success" });
+            await this.loadLookups();
+        } catch (error) {
+            this.notification.add(
+                error?.data?.message || error.message || "Tax archive failed.",
+                { type: "danger" },
+            );
+        } finally {
+            this.state.isSavingTax = false;
+            releaseOwnerPortalBusy(this);
+        }
     }
 
     async _setActive(id, active) {

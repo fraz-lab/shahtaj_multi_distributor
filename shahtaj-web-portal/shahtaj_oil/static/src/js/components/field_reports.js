@@ -4,7 +4,7 @@ import { Component, useState, onWillStart, useRef } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { rpc } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
-import { shahtajBookerDomain, shahtajDeliveryManDomain } from "../shahtaj_access";
+import { shahtajBookerDomain, shahtajCompanyDomain, shahtajDeliveryManDomain, shahtajSharedOrOwnCompanyDomain } from "../shahtaj_access";
 
 const ODOO_COLORS = [
     "#E2E8F0",
@@ -257,7 +257,7 @@ export class FieldReports extends Component {
     async loadTags() {
         this.state.tags = await this.orm.searchRead(
             "shahtaj.field.report.tag",
-            [["active", "=", true]],
+            shahtajSharedOrOwnCompanyDomain([["active", "=", true]]),
             ["name", "code", "kind", "color", "sequence"],
             { order: "kind, sequence, name, id" }
         );
@@ -298,11 +298,12 @@ export class FieldReports extends Component {
                 domain.push(["create_date", "<=", this._pktDateToUtcBounds(this.state.filters.dateTo).end]);
             }
             const offset = (this.state.page - 1) * this.state.pageSize;
+            const scopedDomain = shahtajCompanyDomain(domain);
             const [total, rows] = await Promise.all([
-                this.orm.searchCount("shahtaj.field.report", domain),
+                this.orm.searchCount("shahtaj.field.report", scopedDomain),
                 this.orm.searchRead(
                     "shahtaj.field.report",
-                    domain,
+                    scopedDomain,
                     ["name", "subject", "tag_ids", "user_id", "reporter_role", "state", "create_date"],
                     { limit: this.state.pageSize, offset, order: "create_date desc, id desc" }
                 ),
@@ -626,7 +627,7 @@ export class FieldReports extends Component {
         let code = base;
         let suffix = 2;
         while (true) {
-            const domain = [["code", "=", code]];
+            const domain = shahtajSharedOrOwnCompanyDomain([["code", "=", code]]);
             if (ignoreId) {
                 domain.push(["id", "!=", ignoreId]);
             }

@@ -335,11 +335,11 @@ class ProductTemplate(models.Model):
     @api.model
     def _get_shahtaj_default_sale_taxes(self):
         company = self.env.company
-        if company.account_sale_tax_id:
+        if company.account_sale_tax_id and company.account_sale_tax_id.company_id == company:
             return company.account_sale_tax_id
         return self.env['account.tax'].search([
             ('type_tax_use', '=', 'sale'),
-            ('company_id', 'parent_of', company.id),
+            ('company_id', '=', company.id),
             ('active', '=', True),
         ], limit=1)
 
@@ -353,7 +353,7 @@ class ProductTemplate(models.Model):
         """Sale tax choices for distributor product forms."""
         taxes = self.env['account.tax'].search([
             ('type_tax_use', '=', 'sale'),
-            ('company_id', 'parent_of', self.env.company.id),
+            ('company_id', '=', self.env.company.id),
             ('active', '=', True),
         ], order='sequence, name')
         default_tax = self._get_shahtaj_default_sale_taxes()
@@ -474,7 +474,60 @@ class ProductTemplate(models.Model):
                 inactive_variants.write({'active': True})
         if 'shahtaj_vendor_id' in vals or 'standard_price' in vals:
             self._sync_shahtaj_supplierinfo()
+        if (
+            not self.env.context.get('shahtaj_skip_tax_realign')
+            and ({'taxes_id', 'supplier_taxes_id'} & set(vals))
+        ):
+            self._shahtaj_realign_shared_product_taxes()
         return res
+    def _shahtaj_realign_shared_product_taxes(self):
+        """Keep HQ taxes on shared products and attach each Dist company copy.
+
+        Dist sales can only use Dist-company taxes. HQ catalog edits still pick
+        the HQ tax; this adds the matching Dist copies without dropping HQ.
+        """
+        if self.env.context.get('shahtaj_skip_tax_realign'):
+            return
+        hq = self.env['res.company']._shahtaj_main_company()
+        if not hq:
+            return
+        Tax = self.env['account.tax'].sudo().with_context(active_test=False)
+        products = (self or self.sudo().search([
+            ('company_id', '=', False),
+            '|', ('sale_ok', '=', True), ('purchase_ok', '=', True),
+        ])).sudo().with_context(active_test=False)
+        for product in products:
+            sale_hq = product.taxes_id.filtered(lambda tax: tax.company_id.id == hq.id)
+            if not sale_hq:
+                sale_hq = product.taxes_id.mapped('shahtaj_source_tax_id').filtered(
+                    lambda tax: tax.company_id.id == hq.id
+                )
+            purchase_hq = product.supplier_taxes_id.filtered(
+                lambda tax: tax.company_id.id == hq.id
+            )
+            if not purchase_hq:
+                purchase_hq = product.supplier_taxes_id.mapped(
+                    'shahtaj_source_tax_id'
+                ).filtered(lambda tax: tax.company_id.id == hq.id)
+            sale_copies = Tax.search([
+                ('shahtaj_source_tax_id', 'in', sale_hq.ids),
+            ]) if sale_hq else Tax.browse()
+            purchase_copies = Tax.search([
+                ('shahtaj_source_tax_id', 'in', purchase_hq.ids),
+            ]) if purchase_hq else Tax.browse()
+            sale_ids = (sale_hq | sale_copies).ids
+            purchase_ids = (purchase_hq | purchase_copies).ids
+            vals = {}
+            if set(product.taxes_id.ids) != set(sale_ids):
+                vals['taxes_id'] = [(6, 0, sale_ids)]
+            if set(product.supplier_taxes_id.ids) != set(purchase_ids):
+                vals['supplier_taxes_id'] = [(6, 0, purchase_ids)]
+            if vals:
+                product.with_context(
+                    shahtaj_skip_tax_realign=True,
+                    shahtaj_skip_catalog_guard=True,
+                ).write(vals)
+
     def _shahtaj_assert_can_manage_catalog(self):
         """HQ / Admin own product master data. Dist may only read and raise POs."""
         user = self.env.user
@@ -597,6 +650,7 @@ class ProductTemplate(models.Model):
         else:
             products = super().create(vals_list)
         products._sync_shahtaj_supplierinfo()
+        products._shahtaj_realign_shared_product_taxes()
         # Portal create passes opening qty in context so stock is set in the same
         # request (avoids a fragile follow-up RPC after create).
         initial_qty = self.env.context.get('shahtaj_initial_on_hand')

@@ -2,7 +2,7 @@
 
 import { Component, useState, onMounted, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { canMutate, canSee, hasFinancialAccess, loadPortalAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajDeliveryManDomain, shahtajShopDomain } from "../../shahtaj_access";
+import { canMutate, canSee, hasFinancialAccess, loadPortalAccess, openPortalBusy, portalAccessState, releaseOwnerPortalBusy, shahtajDeliveryManDomain, shahtajFinancialListDomain, shahtajShopDomain } from "../../shahtaj_access";
 import { printFilter, printListPdf } from "../../shahtaj_list_export";
 import { ConfirmModal } from "../confirm_modal";
 import { ShopFilter } from "./shop_filter";
@@ -160,6 +160,14 @@ export class InvoiceManagement extends Component {
 
     get canMutate() {
         return canMutate();
+    }
+
+    _pickCompanyTaxId(taxIds) {
+        const allowed = new Set((this.state.availableTaxes || []).map((tax) => Number(tax.id)));
+        const match = (taxIds || [])
+            .map((id) => Number(Array.isArray(id) ? id[0] : id))
+            .find((id) => allowed.has(id));
+        return match || "";
     }
 
     get isKpo() {
@@ -417,7 +425,7 @@ export class InvoiceManagement extends Component {
             }
         }
         this._applyInvoiceListFilters(domain, stateKey, filters);
-        return domain;
+        return shahtajFinancialListDomain(stateKey, domain);
     }
 
     async fetchActiveList() {
@@ -779,7 +787,7 @@ export class InvoiceManagement extends Component {
                     product: l.name,
                     qty: l.quantity,
                     price: l.price_unit,
-                    tax_id: taxIds.length > 0 ? taxIds[0] : "", 
+                    tax_id: this._pickCompanyTaxId(taxIds),
                     taxes: taxNames || 'None',
                     subtotal: l.price_subtotal
                 };

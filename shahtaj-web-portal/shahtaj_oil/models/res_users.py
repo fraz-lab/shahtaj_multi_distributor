@@ -502,14 +502,83 @@ class ResUsers(models.Model):
                 pakistan = self.env.ref('base.pk', raise_if_not_found=False)
                 if pakistan:
                     vals['country_id'] = pakistan.id
+            is_desk = (
+                self._shahtaj_vals_include_group(vals, 'shahtaj_oil.group_shahtaj_kpo')
+                or self._shahtaj_vals_include_group(vals, 'shahtaj_oil.group_shahtaj_warehouse')
+            )
+            if is_desk and self.env.company.shahtaj_is_distributor_company:
+                vals['company_id'] = self.env.company.id
+                vals['company_ids'] = [(6, 0, [self.env.company.id])]
             prepared.append(vals)
         users = super().create(prepared)
         users._sync_shahtaj_ui_groups()
         users._sync_shahtaj_financial_group()
         users._shahtaj_ensure_new_dm_van_locations()
         users._shahtaj_ensure_hq_distributor_company_links()
+        users._shahtaj_bind_desk_users_to_distributor_company()
         users._shahtaj_stamp_distributor_partner_company()
         return users
+
+    def _shahtaj_is_desk_user(self):
+        self.ensure_one()
+        return (
+            self.has_group('shahtaj_oil.group_shahtaj_kpo')
+            or self.has_group('shahtaj_oil.group_shahtaj_warehouse')
+        ) and not (
+            self.has_group('base.group_system')
+            or self.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+            or self.has_group('shahtaj_oil.group_shahtaj_distributor')
+        )
+
+    def _shahtaj_desk_distributor_company(self):
+        """Find the Dist tenant for a KPO / Warehouse user without guessing across tenants."""
+        self.ensure_one()
+        if self.company_id.shahtaj_is_distributor_company:
+            return self.company_id
+        dist_companies = self.company_ids.filtered('shahtaj_is_distributor_company')
+        if len(dist_companies) == 1:
+            return dist_companies
+        creator_company = self.create_uid.company_id
+        if creator_company.shahtaj_is_distributor_company:
+            return creator_company
+        if self.env.company.shahtaj_is_distributor_company:
+            return self.env.company
+        login = (self.login or '').lower()
+        matches = self.env['res.company'].sudo().search([
+            ('shahtaj_is_distributor_company', '=', True),
+            ('shahtaj_distributor_code', '!=', False),
+        ]).filtered(
+            lambda company: company.shahtaj_distributor_code and (
+                login.startswith('d' + company.shahtaj_distributor_code.lower())
+                or login.startswith('dis' + company.shahtaj_distributor_code.lower())
+            )
+        )
+        return matches if len(matches) == 1 else self.env['res.company']
+
+    def _shahtaj_bind_desk_users_to_distributor_company(self):
+        """Keep KPO and Warehouse on one Dist company so their desk stays isolated."""
+        if self.env.context.get('shahtaj_skip_desk_company_bind'):
+            return
+        for user in self.sudo().with_context(active_test=False):
+            if not user._shahtaj_is_desk_user():
+                continue
+            company = user._shahtaj_desk_distributor_company()
+            if not company:
+                continue
+            vals = {}
+            if user.company_id != company:
+                vals['company_id'] = company.id
+            if set(user.company_ids.ids) != {company.id}:
+                vals['company_ids'] = [(6, 0, [company.id])]
+            if vals:
+                user.with_context(
+                    shahtaj_skip_ui_sync=True,
+                    shahtaj_skip_desk_company_bind=True,
+                ).write(vals)
+
+    @api.model
+    def _shahtaj_bind_desk_users_to_distributor_company_all(self):
+        self.sudo().with_context(active_test=False).search([])._shahtaj_bind_desk_users_to_distributor_company()
 
     def _shahtaj_stamp_distributor_partner_company(self):
         """Keep Dist staff contacts on the Dist company.
@@ -594,6 +663,7 @@ class ResUsers(models.Model):
                     self._sync_shahtaj_ui_groups()
                     self._sync_shahtaj_financial_group()
                 self._shahtaj_ensure_hq_distributor_company_links()
+                self._shahtaj_bind_desk_users_to_distributor_company()
                 self._shahtaj_stamp_distributor_partner_company()
                 return res
 
@@ -612,6 +682,8 @@ class ResUsers(models.Model):
             self._sync_shahtaj_financial_group()
         if 'group_ids' in vals:
             self._shahtaj_ensure_hq_distributor_company_links()
+        if {'group_ids', 'company_id', 'company_ids', 'login'} & set(vals):
+            self._shahtaj_bind_desk_users_to_distributor_company()
         self._shahtaj_stamp_distributor_partner_company()
         return res
 

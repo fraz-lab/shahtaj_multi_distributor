@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillUpdateProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { hasFinancialAccess } from "../../shahtaj_access";
+import { canSee, hasFinancialAccess } from "../../shahtaj_access";
 import { formatDate, requestFinancialTabSwitch } from "./financials_cache";
 
 export class TaxLedger extends Component {
@@ -40,6 +40,10 @@ export class TaxLedger extends Component {
 
     requestTabSwitch(tabName, subTabName) {
         requestFinancialTabSwitch(tabName, subTabName);
+    }
+
+    get canManageTaxes() {
+        return canSee("warehouse", "taxes");
     }
 
     get paginatedTaxHistory() {

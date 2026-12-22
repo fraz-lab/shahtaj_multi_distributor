@@ -3,9 +3,18 @@
 import {
     hasFinancialAccess,
     shahtajBookerDomain,
+    shahtajCompanyDomain,
     shahtajDeliveryManDomain,
     shahtajShopDomain,
 } from "../../shahtaj_access";
+
+function pickCompanyTaxId(taxIds, saleTaxes) {
+    const allowed = new Set((saleTaxes || []).map((tax) => Number(tax.id)));
+    const match = (taxIds || [])
+        .map((id) => Number(Array.isArray(id) ? id[0] : id))
+        .find((id) => allowed.has(id));
+    return match ? String(match) : "";
+}
 
 let lookups = null;
 let lookupsPromise = null;
@@ -70,7 +79,7 @@ async function fetchCatalogs(orm) {
             ["id", "name", "display_name", "list_price", "taxes_id", "uom_id", "qty_available"],
         ),
         hasFinancialAccess()
-            ? orm.searchRead("account.tax", [["type_tax_use", "=", "sale"], ["active", "=", true]], ["id", "name", "amount"])
+            ? orm.searchRead("account.tax", shahtajCompanyDomain([["type_tax_use", "=", "sale"], ["active", "=", true]]), ["id", "name", "amount"])
             : Promise.resolve([]),
     ]);
     return {
@@ -79,7 +88,7 @@ async function fetchCatalogs(orm) {
             id: p.id,
             name: p.display_name || p.name,
             list_price: p.list_price || 0,
-            tax_id: (p.taxes_id && p.taxes_id[0]) || "",
+            tax_id: pickCompanyTaxId(p.taxes_id, taxes),
             uom_id: p.uom_id ? p.uom_id[0] : false,
             uom_name: p.uom_id ? p.uom_id[1] : "",
             qty_available: p.qty_available || 0,
@@ -92,7 +101,7 @@ async function fetchTaxCatalog(orm) {
     const [taxes, prods] = await Promise.all([
         orm.searchRead(
             "account.tax",
-            [["type_tax_use", "=", "sale"], ["active", "=", true]],
+            shahtajCompanyDomain([["type_tax_use", "=", "sale"], ["active", "=", true]]),
             ["id", "name", "amount"],
         ),
         orm.searchRead("product.template", [

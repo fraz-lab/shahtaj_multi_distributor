@@ -44,14 +44,13 @@
                             <th>Unit</th>
                             <th class="text-end">Price</th>
                             <th>Vendor</th>
-                            <th class="text-end">On Hand*</th>
                             <th t-if="this.canManage" class="text-end pe-4">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <t t-if="!this.filteredRows.length">
                             <tr>
-                                <td t-att-colspan="this.canManage ? 6 : 5" class="text-center py-5 text-muted fw-bold">
+                                <td t-att-colspan="this.canManage ? 5 : 4" class="text-center py-5 text-muted fw-bold">
                                     Catalog is empty. Add the first shared product.
                                 </td>
                             </tr>
@@ -65,7 +64,6 @@
                                 <td><t t-esc="row.shahtaj_sale_uom || '—'"/></td>
                                 <td class="text-end fw-bold text-dark">Rs. <t t-esc="(row.standard_price || 0).toLocaleString()"/></td>
                                 <td><t t-esc="this.vendorLabel(row)"/></td>
-                                <td class="text-end"><t t-esc="row.qty_available || 0"/></td>
                                 <td t-if="this.canManage" class="text-end pe-4 text-nowrap">
                                     <button class="btn btn-sm btn-light border fw-bold text-primary me-1"
                                             t-on-click="() => this.openEdit(row)">Edit</button>
@@ -81,8 +79,48 @@
                     </tbody>
                 </table>
             </div>
-            <div class="p-3 border-top small text-muted">
-                * On-hand is for the current company context. Shared catalog products are visible to all Dist.
+        </div>
+
+        <div t-if="this.canManage" class="card border-0 shadow-sm bg-white rounded-3 mt-4">
+            <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
+                <div>
+                    <h2 class="h4 fw-bold text-dark mb-0">Sales Taxes</h2>
+                    <small class="text-muted">HQ defines taxes. Distributors use these rates on orders and invoices.</small>
+                </div>
+                <button class="btn btn-dark fw-bold shadow-sm" t-on-click="openTaxCreate" t-att-disabled="this.state.isSavingTax">
+                    <i class="fa fa-plus me-1"/> New Tax
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                        <tr>
+                            <th class="ps-4">Tax</th>
+                            <th class="text-end">Rate</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-if="!this.state.taxes.length">
+                            <tr>
+                                <td colspan="3" class="text-center py-4 text-muted fw-bold">No sales taxes yet.</td>
+                            </tr>
+                        </t>
+                        <t t-foreach="this.state.taxes" t-as="tax" t-key="tax.id">
+                            <tr>
+                                <td class="ps-4 fw-bold text-dark"><t t-esc="tax.name"/></td>
+                                <td class="text-end"><t t-esc="tax.amount"/>%</td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <button class="btn btn-sm btn-light border fw-bold text-primary me-1"
+                                            t-on-click="() => this.openTaxEdit(tax)">Edit</button>
+                                    <button class="btn btn-sm btn-outline-danger fw-bold"
+                                            t-on-click="() => this.askArchiveTax(tax)"
+                                            t-att-disabled="this.state.isSavingTax">Archive</button>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -154,6 +192,36 @@
                         <button class="btn btn-dark fw-bold" t-on-click="submitForm" t-att-disabled="this.state.isLoading">
                             <t t-if="this.state.editingId">Save Changes</t>
                             <t t-else="">Add Product</t>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </t>
+
+        <t t-if="this.state.showTaxForm">
+            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center"
+                 style="background-color: rgba(0,0,0,0.55); z-index: 1050; padding: 1rem;">
+                <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 480px; max-width: 96%;">
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                        <h5 class="fw-bold mb-0">
+                            <t t-if="this.state.editingTaxId">Edit Sales Tax</t>
+                            <t t-else="">New Sales Tax</t>
+                        </h5>
+                        <button class="btn btn-sm btn-close" t-on-click="closeTaxForm"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold">Tax Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control shadow-sm" t-model="this.state.taxForm.name" placeholder="e.g. GST 17%"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold">Tax Rate (%)</label>
+                        <input type="number" class="form-control shadow-sm" t-model="this.state.taxForm.amount" min="0" step="0.01"/>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <button class="btn btn-light border fw-bold" t-on-click="closeTaxForm">Cancel</button>
+                        <button class="btn btn-dark fw-bold" t-on-click="saveTax" t-att-disabled="this.state.isSavingTax">
+                            <t t-if="this.state.isSavingTax">Saving...</t>
+                            <t t-else="">Save Tax</t>
                         </button>
                     </div>
                 </div>

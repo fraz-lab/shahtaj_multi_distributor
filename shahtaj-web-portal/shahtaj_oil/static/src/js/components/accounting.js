@@ -618,7 +618,7 @@ export class Accounting extends Component {
                 safeRead("res.currency", [["active", "=", true]], ["id", "name", "symbol"]),
                 safeRead("res.bank", [], ["id", "name"], { limit: 500, order: "name" }),
                 safeRead("res.partner.bank", partnerBankDomain, ["id", "acc_number", "bank_id", "partner_id"], { limit: 500, order: "acc_number" }),
-                safeRead("account.tax", [["active", "=", true]], ["id", "name", "type_tax_use"]),
+                safeRead("account.tax", this._currentCompanyId() ? [["active", "=", true], ["company_id", "=", this._currentCompanyId()]] : [["active", "=", true]], ["id", "name", "type_tax_use"]),
                 safeRead("account.account.tag", [], ["id", "name"], { limit: 500 }),
                 safeRead("account.payment.method", [], ["id", "name", "code", "payment_type"]),
                 this.orm.call("account.journal", "fields_get", [[

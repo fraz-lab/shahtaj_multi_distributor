@@ -42,10 +42,23 @@ class ShahtajExpenseCategory(models.Model):
         help='Empty means a shared HQ category. Dist companies keep their own extra categories.',
     )
 
-    _name_uniq = models.Constraint(
-        'unique(name)',
-        'Expense category name must be unique.',
+    _name_company_uniq = models.Constraint(
+        'unique(name, company_id)',
+        'Expense category name must be unique per company.',
     )
+
+    @api.constrains('name', 'company_id')
+    def _check_shahtaj_category_name_company(self):
+        for rec in self:
+            domain = [('name', '=', rec.name), ('id', '!=', rec.id)]
+            if rec.company_id:
+                domain.append(('company_id', '=', rec.company_id.id))
+            else:
+                domain.append(('company_id', '=', False))
+            if self.search_count(domain):
+                raise ValidationError(_(
+                    'Expense category name must be unique per company.'
+                ))
 
     def _shahtaj_assert_catalog_edit(self):
         user = self.env.user

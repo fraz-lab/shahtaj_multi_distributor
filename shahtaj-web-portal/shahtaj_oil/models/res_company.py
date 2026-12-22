@@ -854,6 +854,108 @@ class ResCompany(models.Model):
         self._shahtaj_ensure_hq_vendor_stock_locations()
         self._shahtaj_ensure_dm_van_parent()
         self._shahtaj_rehome_distributor_dm_vans()
+        self._shahtaj_ensure_distributor_taxes()
+        return True
+
+    def _shahtaj_ensure_tax_accounts(self):
+        """Dist needs tax accounts so copied HQ taxes can post on Dist invoices."""
+        self.ensure_one()
+        sale_account = self._shahtaj_ensure_account(
+            '252000', 'Tax Received', 'liability_current',
+        )
+        purchase_account = self._shahtaj_ensure_account(
+            '142000', 'Tax Paid', 'asset_current',
+        )
+        return sale_account, purchase_account
+
+    def _shahtaj_ensure_tax_group(self):
+        self.ensure_one()
+        Group = self.env['account.tax.group'].sudo().with_company(self)
+        group = Group.search([('company_id', '=', self.id)], limit=1)
+        if group:
+            return group
+        country = self.account_fiscal_country_id or self.partner_id.country_id
+        return Group.create({
+            'name': 'Taxes',
+            'company_id': self.id,
+            'country_id': country.id if country else False,
+        })
+
+    def _shahtaj_bind_copied_tax_accounts(self, tax):
+        """Point Dist tax repartition lines at this company's tax accounts."""
+        self.ensure_one()
+        sale_account, purchase_account = self._shahtaj_ensure_tax_accounts()
+        if tax.type_tax_use == 'purchase':
+            account = purchase_account
+        elif tax.type_tax_use == 'sale':
+            account = sale_account
+        else:
+            return
+        if not account:
+            return
+        lines = (
+            tax.invoice_repartition_line_ids | tax.refund_repartition_line_ids
+        ).filtered(lambda line: line.repartition_type == 'tax')
+        if lines:
+            lines.sudo().write({'account_id': account.id})
+
+    def _shahtaj_ensure_distributor_taxes(self):
+        """Copy HQ tax definitions onto this Dist company so orders can use them.
+
+        Dist companies are independent of HQ, so HQ taxes cannot be applied on
+        Dist sales. Each Dist keeps a matching copy and can still change the
+        tax on an order or invoice.
+        """
+        self.ensure_one()
+        if not self.shahtaj_is_distributor_company:
+            return self.env['account.tax']
+        hq = self._shahtaj_main_company()
+        if not hq:
+            return self.env['account.tax']
+        self._shahtaj_ensure_tax_group()
+        self._shahtaj_ensure_tax_accounts()
+        Tax = self.env['account.tax'].sudo().with_context(
+            active_test=False,
+            shahtaj_syncing_distributor_taxes=True,
+        )
+        copies = Tax.browse()
+        for hq_tax in Tax._shahtaj_hq_taxes():
+            copy = Tax.search([
+                ('company_id', '=', self.id),
+                ('shahtaj_source_tax_id', '=', hq_tax.id),
+            ], limit=1)
+            vals = {
+                'name': hq_tax.name,
+                'amount': hq_tax.amount,
+                'amount_type': hq_tax.amount_type,
+                'type_tax_use': hq_tax.type_tax_use,
+                'active': hq_tax.active,
+                'price_include_override': hq_tax.price_include_override,
+                'tax_scope': hq_tax.tax_scope,
+            }
+            if copy:
+                copy.write(vals)
+            else:
+                copy = Tax.with_company(self).create({
+                    **vals,
+                    'company_id': self.id,
+                    'country_id': (
+                        self.account_fiscal_country_id.id
+                        or hq_tax.country_id.id
+                    ),
+                    'shahtaj_source_tax_id': hq_tax.id,
+                })
+            self._shahtaj_bind_copied_tax_accounts(copy)
+            copies |= copy
+        return copies
+
+    @api.model
+    def _shahtaj_sync_all_distributor_taxes(self):
+        """Upgrade/create: copy HQ taxes to every Dist and realign catalog taxes."""
+        Company = self.sudo().with_context(active_test=False)
+        for company in Company.search([('shahtaj_is_distributor_company', '=', True)]):
+            company._shahtaj_ensure_distributor_taxes()
+        self.env['product.template'].sudo()._shahtaj_realign_shared_product_taxes()
         return True
 
     def _shahtaj_ensure_dm_van_parent(self):
@@ -1574,14 +1676,23 @@ class ResCompany(models.Model):
             ('is_shahtaj_shop', '=', True),
             ('company_id', '=', False),
         ])
-        if shops:
-            shops.write({'company_id': main.id})
+        for shop in shops:
+            company = shop.zone_id.company_id
+            if not company and shop.route_ids:
+                company = shop.route_ids[:1].company_id
+            if not company and shop.registered_by_id.company_id.shahtaj_is_distributor_company:
+                company = shop.registered_by_id.company_id
+            shop.write({'company_id': (company or main).id})
         walk_ins = Partner.search([
             ('shahtaj_is_walk_in', '=', True),
             ('company_id', '=', False),
         ])
-        if walk_ins:
-            walk_ins.write({'company_id': main.id})
+        for walk_in in walk_ins:
+            company = walk_in.create_uid.company_id
+            if company and company.shahtaj_is_distributor_company:
+                walk_in.write({'company_id': company.id})
+            else:
+                walk_in.write({'company_id': main.id})
 
         staff = self.env['res.users'].sudo().with_context(active_test=False).search([
             ('company_id.shahtaj_is_distributor_company', '=', True),

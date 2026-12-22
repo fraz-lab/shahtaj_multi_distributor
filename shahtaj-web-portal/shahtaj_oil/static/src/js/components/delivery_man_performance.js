@@ -2,7 +2,7 @@
 
 import { Component, useState, onWillStart, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { openPortalBusy, releaseOwnerPortalBusy, shahtajDeliveryManDomain } from "../shahtaj_access";
+import { openPortalBusy, releaseOwnerPortalBusy, shahtajCompanyDomain, shahtajDeliveryManDomain } from "../shahtaj_access";
 import { printListPdf } from "../shahtaj_list_export";
 
 const DONE_STATES = ["delivered", "returned"];
@@ -83,10 +83,10 @@ export class DeliveryManPerformance extends Component {
     async _jobStats(userIds) {
         const stats = {};
         if (!userIds.length) return stats;
-        const domain = [
+        const domain = shahtajCompanyDomain([
             ["delivery_man_id", "in", userIds],
             ...this.dateDomain("scheduled_date"),
-        ];
+        ]);
         const groupBy = ["delivery_man_id"];
         const [assignedGroups, doneGroups] = await Promise.all([
             this.orm.call("shahtaj.dm.delivery", "read_group", [domain, ["delivery_man_id"], groupBy]),
@@ -190,10 +190,10 @@ export class DeliveryManPerformance extends Component {
         try {
             const jobs = await this.orm.searchRead(
                 "shahtaj.dm.delivery",
-                [
+                shahtajCompanyDomain([
                     ["delivery_man_id", "=", this.state.selectedDm.id],
                     ...this.dateDomain("scheduled_date"),
-                ],
+                ]),
                 ["id", "sale_order_id", "partner_id", "scheduled_date", "state", "field_state", "is_walk_in"],
                 { order: "scheduled_date desc, id desc", limit: 200 },
             );
@@ -220,7 +220,7 @@ export class DeliveryManPerformance extends Component {
         try {
             const jobs = await this.orm.searchRead(
                 "shahtaj.dm.delivery",
-                [["delivery_man_id", "=", this.state.selectedDm.id]],
+                shahtajCompanyDomain([["delivery_man_id", "=", this.state.selectedDm.id]]),
                 ["id", "write_date", "sale_order_id", "partner_id", "state"],
                 { order: "write_date desc, id desc", limit: 30 },
             );

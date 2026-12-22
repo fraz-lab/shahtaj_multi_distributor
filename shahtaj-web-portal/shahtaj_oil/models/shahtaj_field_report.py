@@ -5,7 +5,7 @@ Office (distributor / admin) reviews in native Odoo UI with chatter trail.
 Mobile apps use dedicated report APIs only — no change to existing flows.
 """
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from odoo.addons.shahtaj_oil.api.image_utils import normalize_image_b64
 
@@ -55,10 +55,23 @@ class ShahtajFieldReportTag(models.Model):
         help='Empty means a shared HQ tag. Dist companies keep their own extra tags.',
     )
 
-    _code_uniq = models.Constraint(
-        'unique(code)',
-        'Report tag code must be unique.',
+    _code_company_uniq = models.Constraint(
+        'unique(code, company_id)',
+        'Report tag code must be unique per company.',
     )
+
+    @api.constrains('code', 'company_id')
+    def _check_shahtaj_tag_code_company(self):
+        for rec in self:
+            domain = [('code', '=', rec.code), ('id', '!=', rec.id)]
+            if rec.company_id:
+                domain.append(('company_id', '=', rec.company_id.id))
+            else:
+                domain.append(('company_id', '=', False))
+            if self.search_count(domain):
+                raise ValidationError(_(
+                    'Report tag code must be unique per company.'
+                ))
 
     def _shahtaj_assert_catalog_edit(self):
         user = self.env.user
@@ -342,7 +355,12 @@ class ShahtajFieldReport(models.Model):
 
     @api.model
     def shahtaj_api_list_tags(self):
-        tags = self.env['shahtaj.field.report.tag'].search([('active', '=', True)])
+        tags = self.env['shahtaj.field.report.tag'].search([
+            ('active', '=', True),
+            '|',
+            ('company_id', '=', False),
+            ('company_id', '=', self.env.company.id),
+        ])
         return {'tags': [self._shahtaj_api_tag_brief(t) for t in tags]}
 
     def _shahtaj_api_message_rows(self, limit=50):
@@ -410,11 +428,22 @@ class ShahtajFieldReport(models.Model):
 
         Tag = self.env['shahtaj.field.report.tag']
         tags = Tag.browse()
+        company_domain = [
+            '|',
+            ('company_id', '=', False),
+            ('company_id', '=', self.env.company.id),
+        ]
         if tag_ids:
-            tags = Tag.browse([int(x) for x in tag_ids]).exists()
+            tags = Tag.browse([int(x) for x in tag_ids]).exists().filtered_domain(company_domain)
         elif tag_codes:
             codes = [str(c).strip() for c in tag_codes if c]
-            tags = Tag.search([('code', 'in', codes), ('active', '=', True)])
+            tags = Tag.search([('code', 'in', codes), ('active', '=', True)] + company_domain)
+            preferred = {}
+            for tag in tags:
+                current = preferred.get(tag.code)
+                if not current or (tag.company_id and not current.company_id):
+                    preferred[tag.code] = tag
+            tags = Tag.browse([tag.id for tag in preferred.values()])
         if not tags:
             raise UserError(_('At least one valid tag is required (tag_ids or tag_codes).'))
 

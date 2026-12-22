@@ -64,7 +64,7 @@
         <field name="name">Sales Taxes</field>
         <field name="res_model">account.tax</field>
         <field name="view_mode">list,form</field>
-        <field name="domain">[('type_tax_use', '=', 'sale')]</field>
+        <field name="domain">[('type_tax_use', '=', 'sale'), ('shahtaj_source_tax_id', '=', False)]</field>
         <field name="context">{
             'default_type_tax_use': 'sale',
             'default_amount_type': 'percent',
