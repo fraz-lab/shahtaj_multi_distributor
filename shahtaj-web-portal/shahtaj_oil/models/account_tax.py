@@ -39,16 +39,19 @@ class AccountTax(models.Model):
         company_id = vals.get('company_id') or self.env.company.id
         return self.env['res.company'].sudo().browse(company_id)
 
+    def _shahtaj_company_country(self, company):
+        return company.account_fiscal_country_id or company.partner_id.country_id or company.country_id
+
     def _shahtaj_country_id_from_vals(self, vals, company):
-        if vals.get('country_id'):
-            return vals['country_id']
-        country = company.account_fiscal_country_id or company.partner_id.country_id
-        return country.id if country else False
+        company_country = self._shahtaj_company_country(company)
+        if company_country:
+            return company_country.id
+        return vals.get('country_id') or False
 
     def _shahtaj_tax_group_matches(self, group, company, country_id):
         if not group or group.company_id != company:
             return False
-        if country_id and group.country_id and group.country_id.id != country_id:
+        if country_id and group.country_id.id != country_id:
             return False
         return True
 
@@ -63,28 +66,35 @@ class AccountTax(models.Model):
         if not company:
             return vals
         country_id = self._shahtaj_country_id_from_vals(vals, company)
-        if country_id and not vals.get('country_id'):
+        if country_id:
             vals['country_id'] = country_id
+        country = self.env['res.country'].browse(country_id) if country_id else self.env['res.country']
         current_group = self.env['account.tax.group']
         if vals.get('tax_group_id'):
             current_group = self.env['account.tax.group'].sudo().browse(
                 vals['tax_group_id']
             )
         if not self._shahtaj_tax_group_matches(current_group, company, country_id):
-            group = company._shahtaj_ensure_tax_group()
+            group = company._shahtaj_ensure_tax_group(country)
             if group:
                 vals['tax_group_id'] = group.id
         return vals
 
+    def _shahtaj_align_tax_group(self):
+        for tax in self:
+            if not tax.company_id:
+                continue
+            country = tax.country_id or self._shahtaj_company_country(tax.company_id)
+            if self._shahtaj_tax_group_matches(tax.tax_group_id, tax.company_id, country.id if country else False):
+                continue
+            group = tax.company_id.sudo()._shahtaj_ensure_tax_group(country)
+            if group:
+                tax.tax_group_id = group
+
     @api.depends('company_id', 'country_id')
     def _compute_tax_group_id(self):
         super()._compute_tax_group_id()
-        for tax in self:
-            if tax.tax_group_id or not tax.company_id:
-                continue
-            group = tax.company_id.sudo()._shahtaj_ensure_tax_group()
-            if group:
-                tax.tax_group_id = group
+        self._shahtaj_align_tax_group()
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -109,9 +119,13 @@ class AccountTax(models.Model):
                     'Change the HQ tax instead.'
                 ))
         res = super().write(vals)
-        missing = self.filtered(lambda tax: not tax.tax_group_id and tax.company_id)
-        for tax in missing:
-            group = tax.company_id.sudo()._shahtaj_ensure_tax_group()
+        for tax in self:
+            country = tax.country_id or self._shahtaj_company_country(tax.company_id)
+            if self._shahtaj_tax_group_matches(
+                tax.tax_group_id, tax.company_id, country.id if country else False
+            ):
+                continue
+            group = tax.company_id.sudo()._shahtaj_ensure_tax_group(country)
             if group:
                 super(AccountTax, tax).write({'tax_group_id': group.id})
         if not self._shahtaj_is_syncing_taxes():

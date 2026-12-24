@@ -868,19 +868,19 @@ class ResCompany(models.Model):
         )
         return sale_account, purchase_account
 
-    def _shahtaj_ensure_tax_group(self):
-        """Return a tax group for this company, creating one when none exists."""
+    def _shahtaj_ensure_tax_group(self, country=None):
+        """Return a tax group for this company and country, creating one when needed."""
         self.ensure_one()
         Group = self.env['account.tax.group'].sudo().with_company(self)
-        country = self.account_fiscal_country_id or self.partner_id.country_id
+        country = country or self.account_fiscal_country_id or self.partner_id.country_id or self.country_id
         domain = [('company_id', '=', self.id)]
         group = Group.browse()
         if country:
             group = Group.search(domain + [('country_id', '=', country.id)], limit=1)
         if not group:
             group = Group.search(domain + [('country_id', '=', False)], limit=1)
-        if not group:
-            group = Group.search(domain, limit=1)
+            if group and country:
+                group.write({'country_id': country.id})
         if group:
             return group
         return Group.create({
@@ -944,14 +944,16 @@ class ResCompany(models.Model):
             if copy:
                 copy.write(vals)
             else:
-                tax_group = self._shahtaj_ensure_tax_group()
+                country = (
+                    self.account_fiscal_country_id
+                    or self.partner_id.country_id
+                    or hq_tax.country_id
+                )
+                tax_group = self._shahtaj_ensure_tax_group(country)
                 copy = Tax.with_company(self).create({
                     **vals,
                     'company_id': self.id,
-                    'country_id': (
-                        self.account_fiscal_country_id.id
-                        or hq_tax.country_id.id
-                    ),
+                    'country_id': country.id if country else hq_tax.country_id.id,
                     'tax_group_id': tax_group.id if tax_group else False,
                     'shahtaj_source_tax_id': hq_tax.id,
                 })
