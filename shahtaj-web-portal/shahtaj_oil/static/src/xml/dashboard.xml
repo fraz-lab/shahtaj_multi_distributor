@@ -217,6 +217,8 @@
                 color: #1e3a8a;
                 line-height: 1.2;
                 letter-spacing: -0.03em;
+                overflow-wrap: anywhere;
+                word-break: break-word;
             }
             .so-ov-finance-value.so-ov-finance-value--neg {
                 color: #b45309;
@@ -244,9 +246,22 @@
             }
             .so-ov-chart {
                 position: relative;
-                height: 240px;
+                height: clamp(210px, 28vw, 280px);
                 z-index: 1;
                 margin-top: 8px;
+            }
+            .so-ov-chart-hint {
+                position: relative;
+                z-index: 1;
+                margin-top: 6px;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1e3a8a;
+            }
+            @media (max-width: 767.98px) {
+                .so-ov-chart {
+                    height: 210px;
+                }
             }
             .so-ov-loading {
                 position: absolute;
@@ -896,12 +911,12 @@
                                                 </span>
                                             </div>
                                         </div>
-                                        <div class="so-ov-ops-group" t-if="this.canSeeCard('checkins') or this.canSeeCard('orders')">
+                                        <div class="so-ov-ops-group" t-if="this.showObOps">
                                             <div class="so-ov-group-title">OB Operations</div>
                                             <div class="row g-2">
                                                 <div t-att-class="this.obMetricColClass" t-if="this.canSeeCard('checkins')">
-                                                    <div class="so-ov-metric" t-on-click="() => this.openTodayCheckins()">
-                                                        <div class="so-ov-metric-label">Shop Visits</div>
+                                                    <div class="so-ov-metric" t-on-click="() => this.openObCheckins()">
+                                                        <div class="so-ov-metric-label">OB Shop Visits</div>
                                                         <div class="so-ov-metric-value" t-esc="this.state.kpis.todayCheckins"/>
                                                     </div>
                                                 </div>
@@ -913,9 +928,15 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="so-ov-ops-group mt-3" t-if="this.canSeeCard('dispatch') or this.canSeeCard('deliveryJobs')">
+                                        <div class="so-ov-ops-group mt-3" t-if="this.showDmOps">
                                             <div class="so-ov-group-title">DM Operations</div>
                                             <div class="row g-2">
+                                                <div t-att-class="this.dmMetricColClass" t-if="this.showDmVisits">
+                                                    <div class="so-ov-metric" t-on-click="() => this.openDmCheckins()">
+                                                        <div class="so-ov-metric-label">DM Shop Visits</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.dmShopVisits"/>
+                                                    </div>
+                                                </div>
                                                 <div t-att-class="this.dmMetricColClass" t-if="this.canSeeCard('dispatch')">
                                                     <div t-attf-class="so-ov-metric #{this.state.kpis.todayDeliveries > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="openToDispatch">
                                                         <div class="so-ov-metric-label">To Dispatch</div>
@@ -932,6 +953,12 @@
                                                     <div t-attf-class="so-ov-metric #{this.state.kpis.todayInTransit > 0 ? 'so-ov-metric--warn' : ''}" t-on-click="() => this.openDmJobs({ dmFieldState: 'in_transit' })">
                                                         <div class="so-ov-metric-label">In Transit</div>
                                                         <div class="so-ov-metric-value" t-esc="this.state.kpis.todayInTransit"/>
+                                                    </div>
+                                                </div>
+                                                <div t-att-class="this.dmMetricColClass" t-if="this.canSeeCard('deliveryJobs')">
+                                                    <div class="so-ov-metric" t-on-click="() => this.openDmJobs({ dmState: 'delivered' })">
+                                                        <div class="so-ov-metric-label">Delivered</div>
+                                                        <div class="so-ov-metric-value" t-esc="this.state.kpis.todayDelivered"/>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1101,31 +1128,32 @@
                                                 <div class="col-6 col-lg-3">
                                                     <div class="so-ov-finance-metric" t-on-click="() => this.openCash('inbound')">
                                                         <div class="so-ov-finance-label">Cash in</div>
-                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.cashIn)"/>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatCompactRs(this.state.kpis.cashIn)"/>
                                                     </div>
                                                 </div>
                                                 <div class="col-6 col-lg-3">
                                                     <div class="so-ov-finance-metric" t-on-click="() => this.openCash('outbound')">
                                                         <div class="so-ov-finance-label">Cash out</div>
-                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.cashOut)"/>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatCompactRs(this.state.kpis.cashOut)"/>
                                                     </div>
                                                 </div>
                                                 <div class="col-6 col-lg-3">
                                                     <div class="so-ov-finance-metric" t-on-click="() => this.switchTab('financials', 'money')">
                                                         <div class="so-ov-finance-label">Net cash</div>
-                                                        <div t-attf-class="so-ov-finance-value #{this.state.kpis.netCash &lt; 0 ? 'so-ov-finance-value--neg' : ''}" t-esc="this.formatMoney(this.state.kpis.netCash)"/>
+                                                        <div t-attf-class="so-ov-finance-value #{this.state.kpis.netCash &lt; 0 ? 'so-ov-finance-value--neg' : ''}" t-esc="this.formatCompactRs(this.state.kpis.netCash)"/>
                                                     </div>
                                                 </div>
                                                 <div class="col-6 col-lg-3">
                                                     <div class="so-ov-finance-metric" t-on-click="() => this.switchTab('financials', 'credit')">
                                                         <div class="so-ov-finance-label">Still owed</div>
-                                                        <div class="so-ov-finance-value" t-esc="this.formatMoney(this.state.kpis.stillOwed)"/>
+                                                        <div class="so-ov-finance-value" t-esc="this.formatCompactRs(this.state.kpis.stillOwed)"/>
                                                     </div>
                                                 </div>
                                             </div>
                                             <div class="so-ov-chart">
                                                 <canvas t-ref="cashChart"/>
                                             </div>
+                                            <div class="so-ov-chart-hint">Hover a day for cash in and cash out. Click a day to open cash activity.</div>
                                             <div t-if="this.state.isLoadingCash" class="so-ov-loading">
                                                 <span class="spinner-border text-primary" role="status"></span>
                                                 <span class="small fw-bold" style="color: #1e3a8a;">Loading financials...</span>

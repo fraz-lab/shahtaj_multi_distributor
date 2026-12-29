@@ -245,7 +245,7 @@
         <div class="d-flex align-items-center gap-2">
             <button class="btn btn-sm btn-outline-secondary fw-bold"
                     t-on-click="printScheduleVisits"
-                    t-att-disabled="this.state.isPrintingList or this.state.scheduleVisitsLoading"
+                    t-att-disabled="this.state.isPrintingList or this.state.scheduleVisitsLoading or this.state.bookerDayOrdersLoading"
                     title="Print the shop visits that match the current filters">
                 <i class="fa fa-print me-1"/> Print
             </button>
@@ -330,6 +330,213 @@
                 </tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<div class="card p-4 shadow-sm border-0 mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h5 class="text-dark fw-bold mb-1">Daily Orders</h5>
+            <small class="text-muted">
+                All orders credited to
+                <t t-esc="this.state.selectedSchedule.bookerName"/>
+                on
+                <t t-esc="this.formatScheduleVisitDate(this.state.selectedSchedule.visitDate)"/>
+                · includes shop visits and distributor entries for this booker
+            </small>
+        </div>
+        <span class="badge bg-light text-dark border px-3 py-2">
+            <t t-esc="this.state.bookerDayOrders.length"/> orders
+        </span>
+    </div>
+    <div class="position-relative">
+        <t t-if="this.state.bookerDayOrdersLoading">
+            <div class="d-flex justify-content-center align-items-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+            </div>
+        </t>
+        <t t-else="">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light text-uppercase small fw-bold text-muted">
+                        <tr>
+                            <th class="ps-3">Order</th>
+                            <th>Shop</th>
+                            <th>Source</th>
+                            <th>Status</th>
+                            <th class="text-end">Order Value</th>
+                            <th class="text-end pe-3">Weight</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-if="this.state.bookerDayOrders.length === 0">
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    No orders credited to this booker on this date.
+                                </td>
+                            </tr>
+                        </t>
+                        <t t-foreach="this.state.bookerDayOrders" t-as="ord" t-key="ord.id">
+                            <tr>
+                                <td class="ps-3 text-nowrap">
+                                    <div class="fw-bold text-dark"><t t-esc="ord.name"/></div>
+                                    <small class="text-muted"><t t-esc="ord.dateLabel"/></small>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
+                                        <t t-esc="ord.shop"/>
+                                        <span t-if="ord.isWalkIn" class="badge bg-warning text-dark">Walk-in</span>
+                                    </div>
+                                    <small t-if="ord.enteredBy" class="text-muted">Entered by: <t t-esc="ord.enteredBy"/></small>
+                                </td>
+                                <td class="small text-nowrap"><t t-esc="ord.sourceLabel"/></td>
+                                <td>
+                                    <span t-attf-class="badge #{this.bookerDayOrderStateClass(ord.state)} px-2 py-1">
+                                        <t t-esc="ord.stateLabel"/>
+                                    </span>
+                                </td>
+                                <td class="text-end fw-bold text-nowrap"><t t-esc="ord.amountLabel"/></td>
+                                <td class="text-end pe-3 fw-bold text-nowrap"><t t-esc="ord.weightLabel"/></td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+            </div>
+            <div t-if="this.state.bookerDayOrders.length" class="row g-3 mt-3 pt-3 border-top">
+                <div class="col-md-6">
+                    <div class="border rounded-3 bg-light p-3 h-100">
+                        <div class="small text-muted text-uppercase fw-bold mb-1">Total Order Value (Rs.)</div>
+                        <div class="fw-bold fs-4 text-dark"><t t-esc="this._formatRs(this.state.bookerDayTotalValue)"/></div>
+                        <small class="text-muted"><t t-esc="this.state.bookerDayOrders.length"/> order(s) · counted once each</small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="border rounded-3 bg-light p-3 h-100">
+                        <div class="small text-muted text-uppercase fw-bold mb-1">Total Order Weight (KG)</div>
+                        <div class="fw-bold fs-4 text-dark"><t t-esc="this.formatBookerDayWeight(this.state.bookerDayTotalWeightKg)"/></div>
+                        <small class="text-muted">Using product kg-per-unit rules</small>
+                    </div>
+                </div>
+            </div>
+
+            <div t-if="this.state.bookerDayOrders.length" class="mt-3 pt-3 border-top">
+                <button type="button"
+                        class="btn btn-light border w-100 d-flex justify-content-between align-items-center fw-bold text-dark px-3 py-2"
+                        t-on-click="toggleBookerDayProducts">
+                    <span>
+                        Products sold
+                        <small class="text-muted fw-normal ms-2">
+                            <t t-esc="this.state.bookerDayPartyCount"/> parties ·
+                            <t t-esc="this.state.bookerDayProductCount"/> products
+                        </small>
+                    </span>
+                    <i t-attf-class="fa #{this.state.bookerDayProductsOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-muted"/>
+                </button>
+                <div t-if="this.state.bookerDayProductsOpen" class="mt-3">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button"
+                                t-att-class="this.state.bookerDayProductView === 'party' ? 'btn btn-sm btn-dark fw-bold' : 'btn btn-sm btn-light border fw-bold text-dark'"
+                                t-on-click="() => this.setBookerDayProductView('party')">
+                            By party
+                        </button>
+                        <button type="button"
+                                t-att-class="this.state.bookerDayProductView === 'product' ? 'btn btn-sm btn-dark fw-bold' : 'btn btn-sm btn-light border fw-bold text-dark'"
+                                t-on-click="() => this.setBookerDayProductView('product')">
+                            By product
+                        </button>
+                    </div>
+                    <t t-if="this.state.bookerDayPartyCount === 0">
+                        <div class="text-muted small py-3">No sellable products on these orders.</div>
+                    </t>
+                    <t t-elif="this.state.bookerDayProductView === 'party'">
+                        <div class="d-flex flex-column gap-2">
+                            <t t-foreach="this.state.bookerDayParties" t-as="party" t-key="party.shopId or party.shop">
+                                <div class="border rounded-3">
+                                    <button type="button"
+                                            class="btn btn-light w-100 d-flex justify-content-between align-items-center text-start px-3 py-2"
+                                            t-on-click="() => this.toggleBookerDayParty(party.shopId)">
+                                        <span>
+                                            <span class="fw-bold text-dark"><t t-esc="party.shop"/></span>
+                                            <span t-if="party.isWalkIn" class="badge bg-warning text-dark ms-2">Walk-in</span>
+                                            <small class="text-muted d-block">
+                                                <t t-esc="party.orderCount"/> order(s) ·
+                                                <t t-esc="party.productCount"/> product(s) ·
+                                                <t t-esc="party.weightLabel"/>
+                                            </small>
+                                        </span>
+                                        <i t-attf-class="fa #{this.isBookerDayPartyOpen(party.shopId) ? 'fa-chevron-up' : 'fa-chevron-down'} text-muted"/>
+                                    </button>
+                                    <div t-if="this.isBookerDayPartyOpen(party.shopId)" class="table-responsive border-top">
+                                        <table class="table table-sm align-middle mb-0">
+                                            <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                                <tr>
+                                                    <th class="ps-3">Product</th>
+                                                    <th class="text-end">Qty</th>
+                                                    <th class="text-end pe-3">Weight</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-foreach="party.products" t-as="prod" t-key="prod.productId">
+                                                    <tr>
+                                                        <td class="ps-3"><t t-esc="prod.product"/></td>
+                                                        <td class="text-end text-nowrap"><t t-esc="prod.qtyLabel"/></td>
+                                                        <td class="text-end pe-3 text-nowrap"><t t-esc="prod.weightLabel"/></td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <div class="d-flex flex-column gap-2">
+                            <t t-foreach="this.state.bookerDayProducts" t-as="prod" t-key="prod.productId">
+                                <div class="border rounded-3">
+                                    <button type="button"
+                                            class="btn btn-light w-100 d-flex justify-content-between align-items-center text-start px-3 py-2"
+                                            t-on-click="() => this.toggleBookerDayProduct(prod.productId)">
+                                        <span>
+                                            <span class="fw-bold text-dark"><t t-esc="prod.product"/></span>
+                                            <small class="text-muted d-block">
+                                                <t t-esc="prod.qtyLabel"/> ·
+                                                <t t-esc="prod.partyCount"/> party(s) ·
+                                                <t t-esc="prod.weightLabel"/>
+                                            </small>
+                                        </span>
+                                        <i t-attf-class="fa #{this.isBookerDayProductOpen(prod.productId) ? 'fa-chevron-up' : 'fa-chevron-down'} text-muted"/>
+                                    </button>
+                                    <div t-if="this.isBookerDayProductOpen(prod.productId)" class="table-responsive border-top">
+                                        <table class="table table-sm align-middle mb-0">
+                                            <thead class="bg-light text-uppercase small fw-bold text-muted">
+                                                <tr>
+                                                    <th class="ps-3">Party</th>
+                                                    <th class="text-end">Qty</th>
+                                                    <th class="text-end pe-3">Weight</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <t t-foreach="prod.parties" t-as="party" t-key="party.shopId or party.shop">
+                                                    <tr>
+                                                        <td class="ps-3">
+                                                            <t t-esc="party.shop"/>
+                                                            <span t-if="party.isWalkIn" class="badge bg-warning text-dark ms-2">Walk-in</span>
+                                                        </td>
+                                                        <td class="text-end text-nowrap"><t t-esc="party.qtyLabel"/></td>
+                                                        <td class="text-end pe-3 text-nowrap"><t t-esc="party.weightLabel"/></td>
+                                                    </tr>
+                                                </t>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </t>
     </div>
 </div>
 </div>

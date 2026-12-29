@@ -19,7 +19,9 @@ export function hasFinancialAccess() {
 }
 
 export function shahtajCurrentCompanyId() {
-    return session.user_companies?.current_company || false;
+    // Odoo 19 copies session.user_companies onto `user` and then deletes it
+    // from the session object. Portal domains must use the live company.
+    return user.activeCompany?.id || session.user_companies?.current_company || false;
 }
 
 /** Bank/cash journals for the logged-in company. Wallet journal is excluded by default. */
@@ -98,7 +100,7 @@ export function shahtajShopDomain(extra = []) {
  * hideCards: overview cards to remove (the cash "Financials" card is "financials").
  * canMutate: false means view and print only.
  * KPO and Warehouse can mutate every tab they are allowed to open.
- * canApproveOrders: false means Needs Verification is view-only (no approve/reject).
+ * canApproveOrders: false means Needs Verification is view-only (no approve/reject/edit).
  * showPrices: false hides product and stock price columns.
  */
 const ROLE_ACCESS = {
@@ -423,13 +425,18 @@ export function canMutate() {
     return currentConfig().canMutate !== false;
 }
 
-/** Approve / reject Needs Verification orders (Dist + Manager). KPO is view-only. */
+/** Approve / reject / edit Needs Verification orders (Dist + Manager). KPO is view-only. */
 export function canApproveOrders() {
     const config = currentConfig();
     if (config.canApproveOrders === false) {
         return false;
     }
     return canMutate();
+}
+
+/** Dist + Manager may edit a pending verification quotation before Approve / Reject. */
+export function canEditVerificationOrders() {
+    return canApproveOrders();
 }
 
 export function canSettleWallet() {

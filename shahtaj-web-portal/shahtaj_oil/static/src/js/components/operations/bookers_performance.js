@@ -33,7 +33,20 @@ export class BookersPerformance extends OperationsBase {
         this.state.scheduleVisits = [];
         this.state.scheduleVisitsLoading = false;
         this.state.scheduleVisitFilters = { completion: "all", outcome: "all" };
+        this.state.bookerDayOrders = [];
+        this.state.bookerDayOrdersLoading = false;
+        this.state.bookerDayTotalValue = 0;
+        this.state.bookerDayTotalWeightKg = 0;
+        this.state.bookerDayParties = [];
+        this.state.bookerDayProducts = [];
+        this.state.bookerDayPartyCount = 0;
+        this.state.bookerDayProductCount = 0;
+        this.state.bookerDayProductsOpen = false;
+        this.state.bookerDayProductView = "party";
+        this.state.bookerDayExpandedParties = {};
+        this.state.bookerDayExpandedProducts = {};
         this._scheduleVisitLoad = 0;
+        this._bookerDayOrderLoad = 0;
     }
 
     scheduleVisitCompletionFilters() {
@@ -48,23 +61,120 @@ export class BookersPerformance extends OperationsBase {
         const visitDate = this._resolveScheduleVisitDate(sched);
         this.state.scheduleVisitFilters = { completion: "all", outcome: "all" };
         this.state.scheduleVisits = [];
+        this._resetBookerDayOrders();
         this.state.selectedSchedule = {
             ...sched,
             visitDate,
             visitDateIsInferred: !sched.occurrenceDate,
         };
         this.loadScheduleVisits(this.state.selectedSchedule);
+        this.loadBookerDayOrders(this.state.selectedSchedule);
     }
 
     closeSchedule() {
         this._scheduleVisitLoad += 1;
+        this._bookerDayOrderLoad += 1;
         this.state.selectedSchedule = null;
         this.state.scheduleVisits = [];
         this.state.scheduleVisitsLoading = false;
+        this._resetBookerDayOrders();
+    }
+
+    _resetBookerDayOrders() {
+        this.state.bookerDayOrders = [];
+        this.state.bookerDayOrdersLoading = false;
+        this.state.bookerDayTotalValue = 0;
+        this.state.bookerDayTotalWeightKg = 0;
+        this.state.bookerDayParties = [];
+        this.state.bookerDayProducts = [];
+        this.state.bookerDayPartyCount = 0;
+        this.state.bookerDayProductCount = 0;
+        this.state.bookerDayProductsOpen = false;
+        this.state.bookerDayProductView = "party";
+        this.state.bookerDayExpandedParties = {};
+        this.state.bookerDayExpandedProducts = {};
+    }
+
+    formatBookerDayWeight(kg) {
+        const value = Number(kg) || 0;
+        return `${value.toLocaleString(undefined, {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+        })} kg`;
+    }
+
+    formatBookerDayDate(value) {
+        const date = this._parseOdooUtc(value);
+        if (!date) return value ? String(value) : "—";
+        const day = date.toLocaleDateString("en-GB", {
+            timeZone: "Asia/Karachi",
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+        const time = date.toLocaleTimeString("en-GB", {
+            timeZone: "Asia/Karachi",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+        });
+        return `${day} · ${time} PKT`;
+    }
+
+    formatBookerDayQty(qty, uom) {
+        const qtyLabel = this._formatQty(qty);
+        return uom ? `${qtyLabel} ${uom}` : qtyLabel;
+    }
+
+    bookerDayOrderStateLabel(state) {
+        return ({
+            draft: "Draft",
+            sent: "Quotation",
+            sale: "Confirmed",
+            done: "Done",
+        })[state] || state || "—";
+    }
+
+    bookerDayOrderStateClass(state) {
+        if (state === "sale" || state === "done") return "bg-success text-white";
+        if (state === "draft" || state === "sent") return "bg-secondary text-dark";
+        return "bg-light text-dark border";
+    }
+
+    toggleBookerDayProducts() {
+        this.state.bookerDayProductsOpen = !this.state.bookerDayProductsOpen;
+    }
+
+    setBookerDayProductView(view) {
+        this.state.bookerDayProductView = view === "product" ? "product" : "party";
+    }
+
+    toggleBookerDayParty(shopId) {
+        const key = String(shopId || "none");
+        this.state.bookerDayExpandedParties = {
+            ...this.state.bookerDayExpandedParties,
+            [key]: !this.state.bookerDayExpandedParties[key],
+        };
+    }
+
+    isBookerDayPartyOpen(shopId) {
+        return !!this.state.bookerDayExpandedParties[String(shopId || "none")];
+    }
+
+    toggleBookerDayProduct(productId) {
+        const key = String(productId || "none");
+        this.state.bookerDayExpandedProducts = {
+            ...this.state.bookerDayExpandedProducts,
+            [key]: !this.state.bookerDayExpandedProducts[key],
+        };
+    }
+
+    isBookerDayProductOpen(productId) {
+        return !!this.state.bookerDayExpandedProducts[String(productId || "none")];
     }
 
     async printScheduleVisits() {
-        if (this.state.isPrintingList || this.state.scheduleVisitsLoading) return;
+        if (this.state.isPrintingList || this.state.scheduleVisitsLoading || this.state.bookerDayOrdersLoading) return;
         const sched = this.state.selectedSchedule;
         if (!sched) return;
         this.state.isPrintingList = true;
@@ -96,6 +206,51 @@ export class BookersPerformance extends OperationsBase {
                     row.notes || "",
                 ]),
             );
+            const dayOrders = this.state.bookerDayOrders || [];
+            if (dayOrders.length) {
+                await this._openListPrint(
+                    "Booker Performance — Daily Orders",
+                    [
+                        this._printFilter("Booker", sched.bookerName),
+                        this._printFilter("Date", this.formatScheduleVisitDate(sched.visitDate)),
+                        this._printFilter("Total Order Value (Rs.)", this._formatRs(this.state.bookerDayTotalValue)),
+                        this._printFilter("Total Order Weight (KG)", this.formatBookerDayWeight(this.state.bookerDayTotalWeightKg)),
+                    ],
+                    ["Order", "Shop", "Source", "Status", "Order Value", "Weight", "Entered by"],
+                    dayOrders.map((row) => [
+                        row.name || "",
+                        row.shop || "",
+                        row.sourceLabel || "",
+                        row.stateLabel || "",
+                        row.amountLabel || "",
+                        row.weightLabel || "",
+                        row.enteredBy || "",
+                    ]),
+                );
+            }
+            const parties = this.state.bookerDayParties || [];
+            if (parties.length) {
+                const productRows = [];
+                parties.forEach((party) => {
+                    (party.products || []).forEach((product) => {
+                        productRows.push([
+                            party.shop || "",
+                            product.product || "",
+                            product.qtyLabel || "",
+                            product.weightLabel || "",
+                        ]);
+                    });
+                });
+                await this._openListPrint(
+                    "Booker Performance — Products by Party",
+                    [
+                        this._printFilter("Booker", sched.bookerName),
+                        this._printFilter("Date", this.formatScheduleVisitDate(sched.visitDate)),
+                    ],
+                    ["Party", "Product", "Qty", "Weight"],
+                    productRows,
+                );
+            }
         } catch (error) {
             this.notification.add(error?.data?.message || error?.message || "Print failed.", { type: "danger" });
         } finally {
@@ -291,6 +446,98 @@ export class BookersPerformance extends OperationsBase {
         } finally {
             if (token === this._scheduleVisitLoad) {
                 this.state.scheduleVisitsLoading = false;
+            }
+        }
+    }
+
+    async loadBookerDayOrders(sched) {
+        const token = ++this._bookerDayOrderLoad;
+        this.state.bookerDayOrdersLoading = true;
+        this.state.bookerDayOrders = [];
+        this.state.bookerDayTotalValue = 0;
+        this.state.bookerDayTotalWeightKg = 0;
+        this.state.bookerDayParties = [];
+        this.state.bookerDayProducts = [];
+        this.state.bookerDayPartyCount = 0;
+        this.state.bookerDayProductCount = 0;
+        try {
+            if (!sched || !sched.bookerId || !sched.visitDate) {
+                return;
+            }
+            const summary = await this.orm.call(
+                "sale.order",
+                "shahtaj_booker_day_order_summary",
+                [sched.bookerId, sched.visitDate],
+            );
+            if (token !== this._bookerDayOrderLoad) return;
+            if (!this.state.selectedSchedule || this.state.selectedSchedule.id !== sched.id) return;
+            const orders = (summary && summary.orders) || [];
+            this.state.bookerDayOrders = orders.map((row) => ({
+                id: row.id,
+                name: row.name || "",
+                shop: row.shop || "—",
+                shopId: row.shop_id || false,
+                dateLabel: row.date_order ? this.formatBookerDayDate(row.date_order) : "—",
+                state: row.state || "",
+                stateLabel: this.bookerDayOrderStateLabel(row.state),
+                amount: row.amount_total || 0,
+                amountLabel: this._formatRs(row.amount_total || 0),
+                weightKg: row.weight_kg || 0,
+                weightLabel: this.formatBookerDayWeight(row.weight_kg || 0),
+                source: row.source || "",
+                sourceLabel: row.source_label || "—",
+                isWalkIn: !!row.is_walk_in,
+                enteredBy: row.entered_by || "",
+            }));
+            this.state.bookerDayTotalValue = summary.total_value || 0;
+            this.state.bookerDayTotalWeightKg = summary.total_weight_kg || 0;
+            this.state.bookerDayParties = ((summary && summary.parties) || []).map((party) => ({
+                shopId: party.shop_id || false,
+                shop: party.shop || "—",
+                isWalkIn: !!party.is_walk_in,
+                orderCount: party.order_count || 0,
+                productCount: party.product_count || 0,
+                weightKg: party.weight_kg || 0,
+                weightLabel: this.formatBookerDayWeight(party.weight_kg || 0),
+                products: (party.products || []).map((product) => ({
+                    productId: product.product_id,
+                    product: product.product || "—",
+                    qty: product.qty || 0,
+                    uom: product.uom || "",
+                    qtyLabel: this.formatBookerDayQty(product.qty || 0, product.uom || ""),
+                    weightKg: product.weight_kg || 0,
+                    weightLabel: this.formatBookerDayWeight(product.weight_kg || 0),
+                })),
+            }));
+            this.state.bookerDayProducts = ((summary && summary.products) || []).map((product) => ({
+                productId: product.product_id,
+                product: product.product || "—",
+                qty: product.qty || 0,
+                uom: product.uom || "",
+                qtyLabel: this.formatBookerDayQty(product.qty || 0, product.uom || ""),
+                weightKg: product.weight_kg || 0,
+                weightLabel: this.formatBookerDayWeight(product.weight_kg || 0),
+                partyCount: product.party_count || 0,
+                parties: (product.parties || []).map((party) => ({
+                    shopId: party.shop_id || false,
+                    shop: party.shop || "—",
+                    isWalkIn: !!party.is_walk_in,
+                    qty: party.qty || 0,
+                    qtyLabel: this.formatBookerDayQty(party.qty || 0, product.uom || ""),
+                    weightLabel: this.formatBookerDayWeight(party.weight_kg || 0),
+                })),
+            }));
+            this.state.bookerDayPartyCount = summary.party_count || this.state.bookerDayParties.length;
+            this.state.bookerDayProductCount = summary.product_count || this.state.bookerDayProducts.length;
+        } catch (error) {
+            if (token !== this._bookerDayOrderLoad) return;
+            this.notification.add(
+                "Failed to load daily orders: " + (error.data?.message || error.message),
+                { type: "danger" },
+            );
+        } finally {
+            if (token === this._bookerDayOrderLoad) {
+                this.state.bookerDayOrdersLoading = false;
             }
         }
     }

@@ -70,11 +70,18 @@ class SaleOrderLine(models.Model):
         return user.has_group('shahtaj_oil.group_shahtaj_office_ops')
 
     _SHAHTAJ_DISCOUNT_LINE_FIELDS = frozenset({
-        'price_unit', 'product_id', 'product_uom_qty', 'discount',
+        'price_unit', 'product_id', 'product_uom_qty', 'discount', 'tax_ids',
     })
+
+    def _shahtaj_assert_verification_line_edit(self, orders=None):
+        orders = orders if orders is not None else self.order_id
+        orders._shahtaj_assert_verification_line_edit()
 
     @api.model_create_multi
     def create(self, vals_list):
+        order_ids = [vals.get('order_id') for vals in vals_list if vals.get('order_id')]
+        if order_ids:
+            self.env['sale.order'].browse(order_ids)._shahtaj_assert_verification_line_edit()
         if self._shahtaj_distributor_needs_stock_sudo():
             self.check_access('create')
             lines = super(SaleOrderLine, self.sudo()).create(vals_list)
@@ -88,6 +95,7 @@ class SaleOrderLine(models.Model):
 
     def write(self, vals):
         orders_before = self.order_id
+        self._shahtaj_assert_verification_line_edit(orders_before)
         if self._shahtaj_distributor_needs_stock_sudo():
             self.check_access('write')
             res = super(SaleOrderLine, self.sudo()).write(vals)
@@ -98,11 +106,13 @@ class SaleOrderLine(models.Model):
             orders._shahtaj_recompute_visit_targets()
             orders._shahtaj_check_bookable_qty()
         if self._SHAHTAJ_DISCOUNT_LINE_FIELDS.intersection(vals):
+            # Queue orders stay to_approve; sync is a no-op until Approve / Reject.
             orders._shahtaj_sync_approval_state_from_lines()
         return res
 
     def unlink(self):
         orders = self.order_id
+        self._shahtaj_assert_verification_line_edit(orders)
         if self._shahtaj_distributor_needs_stock_sudo():
             self.check_access('unlink')
             res = super(SaleOrderLine, self.sudo()).unlink()

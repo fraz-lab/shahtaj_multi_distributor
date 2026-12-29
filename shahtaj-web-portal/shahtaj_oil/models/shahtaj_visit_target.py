@@ -253,8 +253,10 @@ class ShahtajVisitTarget(models.Model):
     def _booker_order_domain(self, booker, date_start, date_end):
         """Orders credited to this booker in the period.
 
-        Prefer visit booker / salesperson (`shahtaj_order_booker_id`, `user_id`)
-        over `create_uid` (visit place-order often creates via sudo).
+        Prefer credited booker / salesperson (`shahtaj_order_booker_id`, `user_id`)
+        over `create_uid` (portal entry stays the distributor who typed the order).
+        Distributor-generated orders set `user_id` to the distributor, so they do
+        not count on any booker target.
         """
         start_dt, end_dt = self._period_datetime_bounds(date_start, date_end)
         return [

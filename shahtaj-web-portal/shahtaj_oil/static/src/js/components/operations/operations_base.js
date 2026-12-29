@@ -7,6 +7,7 @@ import {
     canDispatchOrders,
     canEditDispatchDetails,
     canMutate,
+    canEditVerificationOrders,
     canResetOrderToDraft,
     canSettleWallet,
     canSee,
@@ -16,8 +17,10 @@ import {
     loadPortalAccess,
     openPortalBusy,
     releaseOwnerPortalBusy,
+    shahtajBookerDomain,
     shahtajCompanyDomain,
     shahtajLiquidityJournalDomain,
+    shahtajShopDomain,
     showPrices,
 } from "../../shahtaj_access";
 import { ConfirmModal } from "../confirm_modal";
@@ -52,6 +55,10 @@ export class OperationsBase extends Component {
     setup() {
         onWillDestroy(() => {
             this._destroyCheckinMap();
+            if (this.state) {
+                this._resetShopSearchModal();
+                this._resetBookerSearchModal();
+            }
             releaseOwnerPortalBusy(this);
         });
         this.orm = useService("orm");
@@ -150,6 +157,32 @@ export class OperationsBase extends Component {
             isRejectingOrder: false,
             showRejectModal: false,
             rejectReason: '',
+            shopSearchModal: {
+                open: false,
+                query: '',
+                results: [],
+                loading: false,
+                searched: false,
+                error: '',
+                highlightId: null,
+            },
+            _shopSearchToken: 0,
+            _shopSearchTimer: null,
+            bookerSearchModal: {
+                open: false,
+                query: '',
+                results: [],
+                loading: false,
+                searched: false,
+                error: '',
+                highlightId: null,
+            },
+            _bookerSearchToken: 0,
+            _bookerSearchTimer: null,
+            newOrderSetupModal: {
+                open: false,
+                error: '',
+            },
             showCreditOverride: false,
             creditOverride: {
                 orderId: null,
@@ -372,10 +405,96 @@ export class OperationsBase extends Component {
             order_name: '',
             partner_id: '',
             partner_name: '',
+            partner_location: '',
             date_order: this.todayStr,
+            attribution: '',
+            order_booker_id: '',
+            order_booker_name: '',
+            visit_id: false,
             lines: [this._emptySaleOrderLine()],
             removed_line_ids: [],
+            fromVerification: false,
         };
+    }
+
+    saleOrderAttributionLocked() {
+        const form = this.state.saleOrderForm;
+        return !!(form && (form.fromVerification || form.visit_id));
+    }
+
+    /** Dist/Manager with approve access may edit Needs Verification quotations. */
+    canEditVerificationOrder(row) {
+        if (!canEditVerificationOrders() || !row || !row.odoo_id) {
+            return false;
+        }
+        if (row.status !== "Needs Verification") {
+            return false;
+        }
+        return ["draft", "sent"].includes(row.orderState) || !row.orderState;
+    }
+
+    canEditSaleOrder(row) {
+        if (!row) {
+            return false;
+        }
+        if (row.status === "Draft" && canResetOrderToDraft()) {
+            return true;
+        }
+        return this.canEditVerificationOrder(row);
+    }
+
+    onSaleOrderAttributionChange(ev) {
+        const value = ev.target.value || '';
+        this.state.saleOrderForm.attribution = value;
+        if (value !== 'order_booker') {
+            this.state.saleOrderForm.order_booker_id = '';
+            this.state.saleOrderForm.order_booker_name = '';
+        }
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+    }
+
+    saleOrderBookerLabel() {
+        const selected = this.optionId(this.state.saleOrderForm.order_booker_id);
+        if (!selected) return '';
+        if (this.state.saleOrderForm.order_booker_name) {
+            return this.state.saleOrderForm.order_booker_name;
+        }
+        const match = (this.state.lookupBookers || []).find(
+            (b) => this.optionId(b.id) === selected,
+        );
+        return (match && match.name) || selected;
+    }
+
+    saleOrderAttributionLabel(form = this.state.saleOrderForm) {
+        if (!form) return '';
+        if (form.attribution === 'distributor') {
+            return 'Distributor-generated';
+        }
+        if (form.attribution === 'order_booker') {
+            const name = this.saleOrderBookerLabel();
+            return name ? `Order Booker: ${name}` : 'Order Booker';
+        }
+        return '';
+    }
+
+    _validateSaleOrderAttribution(form) {
+        if (!form.attribution) {
+            this.notification.add(
+                'Select sales attribution: Order Booker or Distributor-generated.',
+                { type: 'warning' },
+            );
+            return false;
+        }
+        if (form.attribution === 'order_booker' && !form.order_booker_id) {
+            this.notification.add(
+                'Select the Order Booker this sale should be credited to.',
+                { type: 'warning' },
+            );
+            return false;
+        }
+        return true;
     }
     // --- UNIVERSAL PAGINATION HANDLERS ---
     onSearchInput(ev, tabName) {
@@ -1530,10 +1649,29 @@ export class OperationsBase extends Component {
         else if (o.state === 'sale') status = o.invoice_status === 'invoiced' ? 'Invoiced' : 'To Invoice';
         else if (o.state === 'done') status = 'Delivered';
         else if (o.state === 'cancel') status = 'Cancelled';
+        const attribution = o.shahtaj_attribution || '';
+        let booker = 'Unknown';
+        let bookerId = false;
+        if (attribution === 'distributor') {
+            booker = 'Distributor-generated';
+            bookerId = false;
+        } else if (o.shahtaj_order_booker_id) {
+            booker = o.shahtaj_order_booker_id[1];
+            bookerId = o.shahtaj_order_booker_id[0];
+        } else if (o.user_id) {
+            booker = o.user_id[1];
+            bookerId = o.user_id[0];
+        }
+        const enteredBy = o.create_uid ? o.create_uid[1] : '';
+        const enteredById = o.create_uid ? o.create_uid[0] : false;
+        const visitId = o.shahtaj_visit_id ? o.shahtaj_visit_id[0] : false;
         return {
             odoo_id: o.id, id: o.name, shop: o.partner_id ? o.partner_id[1] : 'Unknown', partner_id: o.partner_id,
             shopId: o.partner_id ? o.partner_id[0] : false,
-            booker: o.user_id ? o.user_id[1] : 'Unknown', bookerId: o.user_id ? o.user_id[0] : false,
+            booker, bookerId,
+            attribution,
+            visitId,
+            enteredBy, enteredById,
             date: o.date_order ? String(o.date_order).split(" ")[0] : 'Unknown', items: (o.order_line || []).length,
             qtyOrdered: totalOrd,
             total: this._formatRs(o.amount_total),
@@ -1672,7 +1810,12 @@ export class OperationsBase extends Component {
         if (tab === 'deliveries' || tab === 'dispatch' || tab === 'orders' || tab === 'verification') {
             model = 'sale.order';
             targetState = tab === 'deliveries' ? 'tableDeliveries' : (tab === 'dispatch' ? 'tableDispatch' : (tab === 'verification' ? 'tableVerification' : 'tableOrders'));
-            fields = ["name", "partner_id", "user_id", "date_order", "amount_total", "amount_tax", "amount_untaxed", "state", "order_line", "invoice_status", "invoice_ids", "shahtaj_is_walk_in"];
+            fields = [
+                "name", "partner_id", "user_id", "create_uid", "date_order",
+                "amount_total", "amount_tax", "amount_untaxed", "state", "order_line",
+                "invoice_status", "invoice_ids", "shahtaj_is_walk_in",
+                "shahtaj_order_booker_id", "shahtaj_attribution", "shahtaj_visit_id",
+            ];
             if (tab === 'dispatch') {
                 fields.push("shahtaj_delivery_status", "shahtaj_qty_to_deliver", "shahtaj_dm_delivery_count");
             }
@@ -1715,8 +1858,29 @@ export class OperationsBase extends Component {
             if (tab === 'orders') {
                 domain.push(['shahtaj_approval_state', '!=', 'to_approve']);
             }
-            if (filters.search) domain.push('|', '|', ['name', 'ilike', filters.search], ['partner_id.name', 'ilike', filters.search], ['user_id.name', 'ilike', filters.search]);
-            if ((tab === 'orders' || tab === 'verification') && filters.booker && filters.booker !== 'all') domain.push(['user_id', '=', parseInt(filters.booker)]);
+            if (filters.search) {
+                domain.push(
+                    '|', '|', '|', '|',
+                    ['name', 'ilike', filters.search],
+                    ['partner_id.name', 'ilike', filters.search],
+                    ['user_id.name', 'ilike', filters.search],
+                    ['shahtaj_order_booker_id.name', 'ilike', filters.search],
+                    ['create_uid.name', 'ilike', filters.search],
+                );
+            }
+            if ((tab === 'orders' || tab === 'verification') && filters.booker && filters.booker !== 'all') {
+                if (filters.booker === 'distributor') {
+                    domain.push(['shahtaj_attribution', '=', 'distributor']);
+                } else {
+                    const bookerId = parseInt(filters.booker, 10);
+                    domain.push('|',
+                        ['shahtaj_order_booker_id', '=', bookerId],
+                        '&',
+                        ['shahtaj_order_booker_id', '=', false],
+                        ['user_id', '=', bookerId],
+                    );
+                }
+            }
             if (tab === 'orders') {
                 if (filters.dateFrom) domain.push(['date_order', '>=', this._pktDateToUtcBounds(filters.dateFrom).start]);
                 if (filters.dateTo) domain.push(['date_order', '<=', this._pktDateToUtcBounds(filters.dateTo).end]);
@@ -4345,13 +4509,64 @@ export class OperationsBase extends Component {
     async openSaleOrderForm() {
         this.state.selectedOrder = null;
         this.state.saleOrderForm = this._emptySaleOrderForm();
-        this.state.showSaleOrderForm = true;
+        this.state.showSaleOrderForm = false;
+        this._resetShopSearchModal();
+        this._resetBookerSearchModal();
+        this.state.newOrderSetupModal = { open: true, error: '' };
         await this.loadSaleOrderCatalog();
     }
 
-    closeSaleOrderForm() {
+    closeNewOrderSetupModal() {
+        this._resetShopSearchModal();
+        this._resetBookerSearchModal();
+        this.state.newOrderSetupModal = { open: false, error: '' };
+        if (!this.state.showSaleOrderForm) {
+            this.state.saleOrderForm = this._emptySaleOrderForm();
+        }
+    }
+
+    continueNewOrderSetup() {
+        const form = this.state.saleOrderForm;
+        if (!form.partner_id) {
+            this.state.newOrderSetupModal.error = 'Please search and select a shop.';
+            this.notification.add(this.state.newOrderSetupModal.error, { type: 'warning' });
+            return;
+        }
+        if (!form.attribution) {
+            this.state.newOrderSetupModal.error = 'Please choose sales attribution.';
+            this.notification.add(this.state.newOrderSetupModal.error, { type: 'warning' });
+            return;
+        }
+        if (form.attribution === 'order_booker' && !form.order_booker_id) {
+            this.state.newOrderSetupModal.error = 'Please search and select an order booker.';
+            this.notification.add(this.state.newOrderSetupModal.error, { type: 'warning' });
+            return;
+        }
+        if (!form.date_order) {
+            form.date_order = this.todayStr;
+        }
+        this._resetShopSearchModal();
+        this._resetBookerSearchModal();
+        this.state.newOrderSetupModal = { open: false, error: '' };
+        this.state.showSaleOrderForm = true;
+    }
+
+    closeSaleOrderForm(options = {}) {
+        const reopen = options.reopen !== false;
+        const fromVerification = !!(this.state.saleOrderForm && this.state.saleOrderForm.fromVerification);
+        const editedId = this.state.saleOrderForm && this.state.saleOrderForm.order_id;
+        this._resetShopSearchModal();
+        this._resetBookerSearchModal();
+        this.state.newOrderSetupModal = { open: false, error: '' };
         this.state.showSaleOrderForm = false;
         this.state.saleOrderForm = this._emptySaleOrderForm();
+        // X / cancel during verification edit: return to that order on Needs Verification.
+        if (reopen && fromVerification && editedId) {
+            this.state.ordersSubTab = "verification";
+            this._reopenOrderAfterEdit(editedId, { fromVerification: true }).catch(() => {
+                this.fetchActiveList();
+            });
+        }
     }
 
     saleOrderShopOptions() {
@@ -4367,8 +4582,327 @@ export class OperationsBase extends Component {
     saleOrderShopLabel() {
         const selected = this.optionId(this.state.saleOrderForm.partner_id);
         if (!selected) return "—";
+        if (this.state.saleOrderForm.partner_name) {
+            return this.state.saleOrderForm.partner_name;
+        }
         const match = (this.state.lookupShops || []).find((shop) => this.optionId(shop.id) === selected);
-        return (match && match.name) || this.state.saleOrderForm.partner_name || selected;
+        return (match && match.name) || selected;
+    }
+
+    saleOrderShopSecondaryLabel() {
+        return (this.state.saleOrderForm.partner_location || "").trim();
+    }
+
+    _resetShopSearchModal() {
+        if (this.state._shopSearchTimer) {
+            clearTimeout(this.state._shopSearchTimer);
+            this.state._shopSearchTimer = null;
+        }
+        this.state._shopSearchToken += 1;
+        this.state.shopSearchModal = {
+            open: false,
+            query: '',
+            results: [],
+            loading: false,
+            searched: false,
+            error: '',
+            highlightId: null,
+        };
+    }
+
+    openShopSearchModal() {
+        if (this.state.saleOrderForm.order_id) return;
+        this._resetBookerSearchModal();
+        if (this.state._shopSearchTimer) {
+            clearTimeout(this.state._shopSearchTimer);
+            this.state._shopSearchTimer = null;
+        }
+        this.state._shopSearchToken += 1;
+        this.state.shopSearchModal = {
+            open: true,
+            query: '',
+            results: [],
+            loading: false,
+            searched: false,
+            error: '',
+            highlightId: null,
+        };
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+    }
+
+    closeShopSearchModal() {
+        this._resetShopSearchModal();
+    }
+
+    onShopSearchQueryInput(ev) {
+        const query = (ev && ev.target && ev.target.value) || '';
+        this.state.shopSearchModal.query = query;
+        this.state.shopSearchModal.error = '';
+        this.state.shopSearchModal.highlightId = null;
+        if (this.state._shopSearchTimer) {
+            clearTimeout(this.state._shopSearchTimer);
+            this.state._shopSearchTimer = null;
+        }
+        const trimmed = query.trim();
+        if (trimmed.length < 2) {
+            this.state.shopSearchModal.results = [];
+            this.state.shopSearchModal.searched = false;
+            this.state.shopSearchModal.loading = false;
+            return;
+        }
+        this.state.shopSearchModal.loading = true;
+        this.state._shopSearchTimer = setTimeout(() => {
+            this.state._shopSearchTimer = null;
+            this._runShopSearch(trimmed);
+        }, 300);
+    }
+
+    async _runShopSearch(rawQuery) {
+        const query = (rawQuery || '').trim();
+        const token = ++this.state._shopSearchToken;
+        if (!this.state.shopSearchModal.open) return;
+        if (query.length < 2) {
+            this.state.shopSearchModal.loading = false;
+            this.state.shopSearchModal.searched = false;
+            this.state.shopSearchModal.results = [];
+            return;
+        }
+        this.state.shopSearchModal.loading = true;
+        this.state.shopSearchModal.error = '';
+        try {
+            const rows = await this.orm.searchRead(
+                "res.partner",
+                shahtajShopDomain([
+                    ["shop_approval_state", "=", "approved"],
+                    ["active", "=", true],
+                    "|",
+                    "|",
+                    "|",
+                    ["name", "ilike", query],
+                    ["owner_name", "ilike", query],
+                    ["zone_id.name", "ilike", query],
+                    ["street", "ilike", query],
+                ]),
+                [
+                    "id", "name", "owner_name", "zone_id",
+                    "shahtaj_routes_display", "street", "phone",
+                ],
+                { limit: 30, order: "name asc, id asc" },
+            );
+            if (token !== this.state._shopSearchToken || !this.state.shopSearchModal.open) return;
+            this.state.shopSearchModal.results = (rows || []).map((shop) => {
+                const zone = shop.zone_id ? shop.zone_id[1] : "";
+                const routes = (shop.shahtaj_routes_display || "").trim();
+                const street = (shop.street || "").trim();
+                const locationParts = [zone, routes || street].filter(Boolean);
+                return {
+                    id: shop.id,
+                    name: shop.name || "Shop",
+                    owner: shop.owner_name || "",
+                    phone: shop.phone || "",
+                    location: locationParts.join(" · "),
+                    zone,
+                };
+            });
+            this.state.shopSearchModal.searched = true;
+            this.state.shopSearchModal.highlightId = null;
+        } catch (error) {
+            if (token !== this.state._shopSearchToken || !this.state.shopSearchModal.open) return;
+            this.state.shopSearchModal.results = [];
+            this.state.shopSearchModal.searched = true;
+            this.state.shopSearchModal.highlightId = null;
+            this.state.shopSearchModal.error =
+                (error.data && error.data.message) || error.message || "Search failed. Try again.";
+        } finally {
+            if (token === this.state._shopSearchToken) {
+                this.state.shopSearchModal.loading = false;
+            }
+        }
+    }
+
+    highlightShopSearchResult(shopId) {
+        this.state.shopSearchModal.highlightId = this.optionId(shopId);
+    }
+
+    confirmShopSearchSelection() {
+        const modal = this.state.shopSearchModal;
+        const selectedId = this.optionId(modal.highlightId);
+        if (!selectedId) {
+            this.notification.add("Select a shop from the list before confirming.", { type: "warning" });
+            return;
+        }
+        const match = (modal.results || []).find((shop) => this.optionId(shop.id) === selectedId);
+        if (!match) {
+            this.notification.add("Select a shop from the list before confirming.", { type: "warning" });
+            return;
+        }
+        this.state.saleOrderForm.partner_id = selectedId;
+        this.state.saleOrderForm.partner_name = match.name || "";
+        this.state.saleOrderForm.partner_location = match.location || "";
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+        this.closeShopSearchModal();
+    }
+
+    clearSaleOrderShop() {
+        if (this.state.saleOrderForm.order_id) return;
+        this.state.saleOrderForm.partner_id = "";
+        this.state.saleOrderForm.partner_name = "";
+        this.state.saleOrderForm.partner_location = "";
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+    }
+
+    _resetBookerSearchModal() {
+        if (this.state._bookerSearchTimer) {
+            clearTimeout(this.state._bookerSearchTimer);
+            this.state._bookerSearchTimer = null;
+        }
+        this.state._bookerSearchToken += 1;
+        this.state.bookerSearchModal = {
+            open: false,
+            query: '',
+            results: [],
+            loading: false,
+            searched: false,
+            error: '',
+            highlightId: null,
+        };
+    }
+
+    openBookerSearchModal() {
+        if (this.saleOrderAttributionLocked()) return;
+        if (this.state.saleOrderForm.attribution !== 'order_booker') return;
+        this._resetShopSearchModal();
+        if (this.state._bookerSearchTimer) {
+            clearTimeout(this.state._bookerSearchTimer);
+            this.state._bookerSearchTimer = null;
+        }
+        this.state._bookerSearchToken += 1;
+        this.state.bookerSearchModal = {
+            open: true,
+            query: '',
+            results: [],
+            loading: false,
+            searched: false,
+            error: '',
+            highlightId: null,
+        };
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+    }
+
+    closeBookerSearchModal() {
+        this._resetBookerSearchModal();
+    }
+
+    onBookerSearchQueryInput(ev) {
+        const query = (ev && ev.target && ev.target.value) || '';
+        this.state.bookerSearchModal.query = query;
+        this.state.bookerSearchModal.error = '';
+        this.state.bookerSearchModal.highlightId = null;
+        if (this.state._bookerSearchTimer) {
+            clearTimeout(this.state._bookerSearchTimer);
+            this.state._bookerSearchTimer = null;
+        }
+        const trimmed = query.trim();
+        if (trimmed.length < 2) {
+            this.state.bookerSearchModal.results = [];
+            this.state.bookerSearchModal.searched = false;
+            this.state.bookerSearchModal.loading = false;
+            return;
+        }
+        this.state.bookerSearchModal.loading = true;
+        this.state._bookerSearchTimer = setTimeout(() => {
+            this.state._bookerSearchTimer = null;
+            this._runBookerSearch(trimmed);
+        }, 300);
+    }
+
+    async _runBookerSearch(rawQuery) {
+        const query = (rawQuery || '').trim();
+        const token = ++this.state._bookerSearchToken;
+        if (!this.state.bookerSearchModal.open) return;
+        if (query.length < 2) {
+            this.state.bookerSearchModal.loading = false;
+            this.state.bookerSearchModal.searched = false;
+            this.state.bookerSearchModal.results = [];
+            return;
+        }
+        this.state.bookerSearchModal.loading = true;
+        this.state.bookerSearchModal.error = '';
+        try {
+            const rows = await this.orm.searchRead(
+                "res.users",
+                [
+                    ...shahtajBookerDomain({ activeOnly: true }),
+                    "|",
+                    ["name", "ilike", query],
+                    ["login", "ilike", query],
+                ],
+                ["id", "name", "login", "shahtaj_employee_code"],
+                { limit: 30, order: "name asc, id asc" },
+            );
+            if (token !== this.state._bookerSearchToken || !this.state.bookerSearchModal.open) return;
+            this.state.bookerSearchModal.results = (rows || []).map((booker) => ({
+                id: booker.id,
+                name: booker.name || "Order Booker",
+                login: booker.login || "",
+                code: booker.shahtaj_employee_code || "",
+            }));
+            this.state.bookerSearchModal.searched = true;
+            this.state.bookerSearchModal.highlightId = null;
+        } catch (error) {
+            if (token !== this.state._bookerSearchToken || !this.state.bookerSearchModal.open) return;
+            this.state.bookerSearchModal.results = [];
+            this.state.bookerSearchModal.searched = true;
+            this.state.bookerSearchModal.highlightId = null;
+            this.state.bookerSearchModal.error =
+                (error.data && error.data.message) || error.message || "Search failed. Try again.";
+        } finally {
+            if (token === this.state._bookerSearchToken) {
+                this.state.bookerSearchModal.loading = false;
+            }
+        }
+    }
+
+    highlightBookerSearchResult(bookerId) {
+        this.state.bookerSearchModal.highlightId = this.optionId(bookerId);
+    }
+
+    confirmBookerSearchSelection() {
+        const modal = this.state.bookerSearchModal;
+        const selectedId = this.optionId(modal.highlightId);
+        if (!selectedId) {
+            this.notification.add("Select an order booker from the list before confirming.", { type: "warning" });
+            return;
+        }
+        const match = (modal.results || []).find((booker) => this.optionId(booker.id) === selectedId);
+        if (!match) {
+            this.notification.add("Select an order booker from the list before confirming.", { type: "warning" });
+            return;
+        }
+        this.state.saleOrderForm.attribution = 'order_booker';
+        this.state.saleOrderForm.order_booker_id = selectedId;
+        this.state.saleOrderForm.order_booker_name = match.name || "";
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
+        this.closeBookerSearchModal();
+    }
+
+    clearSaleOrderBooker() {
+        if (this.saleOrderAttributionLocked()) return;
+        this.state.saleOrderForm.order_booker_id = "";
+        this.state.saleOrderForm.order_booker_name = "";
+        if (this.state.newOrderSetupModal) {
+            this.state.newOrderSetupModal.error = '';
+        }
     }
 
     saleOrderProductOptions(line) {
@@ -4393,6 +4927,7 @@ export class OperationsBase extends Component {
             (shop) => this.optionId(shop.id) === this.state.saleOrderForm.partner_id
         );
         this.state.saleOrderForm.partner_name = match ? match.name : "";
+        this.state.saleOrderForm.partner_location = "";
     }
 
     addSaleOrderLine() {
@@ -4452,53 +4987,85 @@ export class OperationsBase extends Component {
             this.notification.add("Please add at least one product line.", { type: "warning" });
             return;
         }
+        // Direct distributor entry (not visit / verification) requires attribution.
+        if (!form.fromVerification && !form.visit_id && !this._validateSaleOrderAttribution(form)) {
+            return;
+        }
+
+        const requestedByProduct = {};
+        const orderLines = [];
+        for (const line of form.lines) {
+            if (!line.product_id) {
+                this.notification.add("Please select a product for every order line.", { type: "warning" });
+                return;
+            }
+            const product = this.saleOrderProductOptions(line).find(
+                (p) => this.optionId(p.id) === this.optionId(line.product_id)
+            );
+            const requested = parseFloat(line.qty) || 0;
+            const productKey = String(line.product_id);
+            requestedByProduct[productKey] = (requestedByProduct[productKey] || 0) + requested;
+            const onHand = product?.qty_available;
+            if (product && onHand != null && requestedByProduct[productKey] > onHand) {
+                this.notification.add(
+                    `Not enough stock for "${product.name}". On hand: ${this._formatQty(onHand)} ${product.uom_name || 'Units'}, requested: ${this._formatQty(requestedByProduct[productKey])}.`,
+                    { type: "danger" }
+                );
+                return;
+            }
+            const lineVals = {
+                product_id: parseInt(line.product_id, 10),
+                product_uom_qty: parseFloat(line.qty) || 1,
+                name: product?.name || 'Product',
+            };
+            if (hasFinancialAccess()) {
+                lineVals.price_unit = parseFloat(line.price) || 0;
+                lineVals.tax_ids = line.tax_id ? [[6, 0, [parseInt(line.tax_id, 10)]]] : [[5, 0, 0]];
+            }
+            orderLines.push(lineVals);
+        }
+
+        if (!form.order_id) {
+            const shopName = form.partner_name || this.saleOrderShopLabel() || 'shop';
+            const creditLabel = this.saleOrderAttributionLabel(form);
+            this.showConfirm(
+                'Create Sales Order',
+                `Create order for ${shopName}?\n\nSales attribution: ${creditLabel}.\nYou will remain the portal user who entered this order.`,
+                () => this._commitSaleOrder(form, orderLines),
+            );
+            return;
+        }
+        await this._commitSaleOrder(form, orderLines);
+    }
+
+    async _commitSaleOrder(form, orderLines) {
         this.state.isSavingSaleOrder = true;
         try {
-            const requestedByProduct = {};
-            const orderLines = [];
-            for (const line of form.lines) {
-                if (!line.product_id) {
-                    this.notification.add("Please select a product for every order line.", { type: "warning" });
-                    this.state.isSavingSaleOrder = false;
-                    return;
-                }
-                const product = this.saleOrderProductOptions(line).find(
-                    (p) => this.optionId(p.id) === this.optionId(line.product_id)
-                );
-                const requested = parseFloat(line.qty) || 0;
-                const productKey = String(line.product_id);
-                requestedByProduct[productKey] = (requestedByProduct[productKey] || 0) + requested;
-                const onHand = product?.qty_available;
-                if (product && onHand != null && requestedByProduct[productKey] > onHand) {
-                    this.notification.add(
-                        `Not enough stock for "${product.name}". On hand: ${this._formatQty(onHand)} ${product.uom_name || 'Units'}, requested: ${this._formatQty(requestedByProduct[productKey])}.`,
-                        { type: "danger" }
-                    );
-                    this.state.isSavingSaleOrder = false;
-                    return;
-                }
-                const lineVals = {
-                    product_id: parseInt(line.product_id, 10),
-                    product_uom_qty: parseFloat(line.qty) || 1,
-                    name: product?.name || 'Product',
-                };
-                if (hasFinancialAccess()) {
-                    lineVals.price_unit = parseFloat(line.price) || 0;
-                    lineVals.tax_ids = line.tax_id ? [[6, 0, [parseInt(line.tax_id, 10)]]] : [[5, 0, 0]];
-                }
-                orderLines.push(lineVals);
-            }
             if (form.order_id) {
-                if (!canResetOrderToDraft()) {
+                const fromVerification = !!form.fromVerification;
+                // Draft edit: Dist/Manager. Verification edit: approve access.
+                if (fromVerification) {
+                    if (!canEditVerificationOrders()) {
+                        this.notification.add("Only an order approver can edit a verification order.", { type: "warning" });
+                        return;
+                    }
+                } else if (!canResetOrderToDraft()) {
                     this.notification.add("Only a distributor or manager can edit a draft order.", { type: "warning" });
                     return;
                 }
                 if (form.removed_line_ids && form.removed_line_ids.length) {
                     await this.orm.unlink("sale.order.line", form.removed_line_ids);
                 }
-                await this.orm.write("sale.order", [form.order_id], {
+                const writeVals = {
                     date_order: form.date_order,
-                });
+                };
+                if (!fromVerification && !form.visit_id && form.attribution) {
+                    writeVals.shahtaj_attribution = form.attribution;
+                    writeVals.shahtaj_order_booker_id = form.attribution === 'order_booker'
+                        ? parseInt(form.order_booker_id, 10)
+                        : false;
+                }
+                await this.orm.write("sale.order", [form.order_id], writeVals);
                 for (const line of form.lines) {
                     const product = this.saleOrderProductOptions(line).find(
                         (p) => this.optionId(p.id) === this.optionId(line.product_id)
@@ -4520,21 +5087,29 @@ export class OperationsBase extends Component {
                     }
                 }
                 const editedId = form.order_id;
-                this.closeSaleOrderForm();
-                await this.fetchActiveList();
-                const fresh = (this.state.tableOrders || []).find((row) => row.odoo_id === editedId);
-                if (fresh) {
-                    await this.viewOrder(fresh);
+                this.closeSaleOrderForm({ reopen: false });
+                await this._reopenOrderAfterEdit(editedId, { fromVerification });
+                if (fromVerification) {
+                    this.notification.add(
+                        "Order updated. Original verification reasons stay until you Approve or Reject.",
+                        { type: "success" },
+                    );
+                } else {
+                    this.notification.add("Sales order updated.", { type: "success" });
                 }
-                this.notification.add("Sales order updated.", { type: "success" });
                 return;
             }
-            await this.orm.create("sale.order", [{
+            const createVals = {
                 partner_id: parseInt(form.partner_id, 10),
                 date_order: form.date_order,
                 origin: "Distributor Portal",
+                shahtaj_attribution: form.attribution,
+                shahtaj_order_booker_id: form.attribution === 'order_booker'
+                    ? parseInt(form.order_booker_id, 10)
+                    : false,
                 order_line: orderLines.map((lineVals) => [0, 0, lineVals]),
-            }]);
+            };
+            await this.orm.create("sale.order", [createVals]);
             this.closeSaleOrderForm();
             await this.fetchActiveList();
             this.notification.add("Sales order created successfully.", { type: "success" });
@@ -4565,7 +5140,12 @@ export class OperationsBase extends Component {
     }
 
     async openEditSaleOrder(order) {
-        if (!canResetOrderToDraft() || !order || order.status !== "Draft") return;
+        if (!this.canEditSaleOrder(order)) {
+            this.notification.add("You cannot edit this order.", { type: "warning" });
+            return;
+        }
+        const fromVerification = order.status === "Needs Verification"
+            || this.state.ordersSubTab === "verification";
         try {
             await this.loadSaleOrderCatalog();
             await this.ensureCatalogData();
@@ -4596,14 +5176,52 @@ export class OperationsBase extends Component {
                 order_name: order.id,
                 partner_id: order.partner_id ? String(order.partner_id[0]) : "",
                 partner_name: order.shop || (order.partner_id ? order.partner_id[1] : "") || "",
+                partner_location: "",
                 date_order: order.date && order.date !== "Unknown" ? order.date : this.todayStr,
+                attribution: order.attribution || (order.bookerId ? 'order_booker' : ''),
+                order_booker_id: order.bookerId ? String(order.bookerId) : '',
+                order_booker_name: order.booker || "",
+                visit_id: order.visitId || false,
                 lines: formLines.length ? formLines : [this._emptySaleOrderLine()],
                 removed_line_ids: [],
+                fromVerification,
             };
+            if (order.attribution === 'distributor') {
+                this.state.saleOrderForm.order_booker_id = '';
+                this.state.saleOrderForm.order_booker_name = '';
+            }
             this.state.showSaleOrderForm = true;
         } catch (error) {
             this.notification.add("Failed to open the order for editing: " + (error.data?.message || error.message), { type: "danger" });
         }
+    }
+
+    async _reopenOrderAfterEdit(orderId, { fromVerification = false } = {}) {
+        const fields = [
+            "name", "partner_id", "user_id", "create_uid", "date_order", "amount_total", "amount_tax",
+            "state", "order_line", "invoice_status", "invoice_ids", "shahtaj_is_walk_in",
+            "shahtaj_order_booker_id", "shahtaj_attribution", "shahtaj_visit_id",
+            "shahtaj_approval_state", "shahtaj_approval_reason_discount", "shahtaj_approval_reason_credit",
+            "shahtaj_approval_reasons_display", "shahtaj_catalog_amount_total", "shahtaj_total_discount_amount",
+            "shahtaj_discount_reasons", "shahtaj_verified_by_id", "shahtaj_verified_at",
+            "shahtaj_rejection_reason", "shahtaj_shop_category", "shahtaj_shop_credit_limit",
+            "shahtaj_shop_outstanding", "shahtaj_shop_credit_remaining", "shahtaj_shop_credit_shortfall",
+            "shahtaj_shop_past_discount_count",
+        ];
+        const rows = await this.orm.read("sale.order", [orderId], fields);
+        if (!rows || !rows.length) {
+            return null;
+        }
+        const mapped = this._mapSaleOrderRow(rows[0], []);
+        mapped.line_ids = rows[0].order_line || [];
+        mapped.lines = [];
+        // Dist verification edits keep the order in the queue with frozen entry reasons.
+        if (fromVerification) {
+            this.state.ordersSubTab = "verification";
+        }
+        await this.fetchActiveList();
+        await this.viewOrder(mapped);
+        return mapped;
     }
 
     requestResetOrderToDraft(row) {

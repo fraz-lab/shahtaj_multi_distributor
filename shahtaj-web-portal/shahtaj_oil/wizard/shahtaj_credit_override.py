@@ -118,6 +118,7 @@ class ShahtajCreditOverrideWizard(models.TransientModel):
 
     def action_proceed(self):
         self.ensure_one()
+        self.sale_order_id._shahtaj_assert_order_approver()
         if not self.sale_order_id:
             raise UserError(_('No sales order selected.'))
         self._apply_credit_limit_increase()

@@ -3,6 +3,7 @@
 import { Component, useState, onWillStart, onWillUpdateProps, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { session } from "@web/session";
+import { user } from "@web/core/user";
 import { ConfirmModal } from "./confirm_modal";
 import { hasFinancialAccess, openPortalBusy, releaseOwnerPortalBusy } from "../shahtaj_access";
 
@@ -330,7 +331,7 @@ export class Accounting extends Component {
     }
 
     _currentCompanyId() {
-        return session.user_companies?.current_company || false;
+        return user.activeCompany?.id || session.user_companies?.current_company || false;
     }
 
     _accountsForJournalField(kind) {

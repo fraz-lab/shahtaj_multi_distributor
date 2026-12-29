@@ -74,6 +74,39 @@ class ShahtajPortalRead(models.AbstractModel):
     def _count(self, model, domain, context=None):
         return self.env[model].with_context(context or {}).search_count(domain)
 
+    def _company_domain(self, domain):
+        """Keep Dist overview counts on the logged-in company, including new Dist tenants."""
+        scoped = list(domain or [])
+        company = self.env.company
+        if company:
+            scoped.append(('company_id', '=', company.id))
+        return scoped
+
+    def _ob_visit_domain(self, ops_start, ops_end):
+        return self._company_domain([
+            ('purpose', '=', 'check_in'),
+            ('create_date', '>=', ops_start),
+            ('create_date', '<=', ops_end),
+            '|',
+            ('role', '=', 'order_booker'),
+            '&',
+            ('role', '!=', 'delivery_man'),
+            ('user_id.shahtaj_is_order_booker', '=', True),
+        ])
+
+    def _dm_visit_domain(self, ops_start, ops_end):
+        # DM shop visits are logged as deliver GPS, with check-in kept as a fallback.
+        return self._company_domain([
+            ('purpose', 'in', ['check_in', 'deliver']),
+            ('create_date', '>=', ops_start),
+            ('create_date', '<=', ops_end),
+            '|',
+            ('role', '=', 'delivery_man'),
+            '&',
+            ('role', '!=', 'order_booker'),
+            ('user_id.shahtaj_is_delivery_man', '=', True),
+        ])
+
     def _page(self, page, limit):
         page = max(int(page or 1), 1)
         limit = max(int(limit or 50), 1)
@@ -100,12 +133,26 @@ class ShahtajPortalRead(models.AbstractModel):
         return '%s %s' % (day.day, MONTHS[day.month - 1])
 
     def _payment_domain(self, date_from, date_to):
-        return [
+        # Dist users stay on their own company, including tenants created later.
+        return self._company_domain([
             ('journal_id.type', 'in', ['bank', 'cash']),
             ('date', '>=', date_from),
             ('date', '<=', date_to),
             ('state', 'in', list(PAID_STATES)),
-        ]
+        ])
+
+    def _trend_day_key(self, group):
+        bounds = (group.get('__range') or {}).get('date:day') or {}
+        raw = str(bounds.get('from') or '')
+        if len(raw) >= 10 and raw[4:5] == '-' and raw[7:8] == '-':
+            return raw[:10]
+        label = group.get('date:day')
+        if isinstance(label, (list, tuple)) and label:
+            label = label[0]
+        text = str(label or '')
+        if len(text) >= 10 and text[4:5] == '-' and text[7:8] == '-':
+            return text[:10]
+        return ''
 
     def _cash_math(self, date_from, date_to, with_chart=False):
         domain = self._payment_domain(date_from, date_to)
@@ -125,18 +172,18 @@ class ShahtajPortalRead(models.AbstractModel):
             else:
                 cash_in += amount
                 count_in += count
-        shops = self.env['res.partner'].search([
+        shops = self.env['res.partner'].search(self._company_domain([
             ('is_shahtaj_shop', '=', True),
             ('shop_approval_state', '=', 'approved'),
-        ])
+        ]))
         still_owed = sum(shops.mapped('outstanding_balance'))
         invoice_rows = self.env['account.move'].read_group(
-            [
+            self._company_domain([
                 ('move_type', '=', 'out_invoice'),
                 ('partner_id.is_shahtaj_shop', '=', True),
                 ('state', '=', 'posted'),
                 ('payment_state', 'in', ['not_paid', 'partial']),
-            ],
+            ]),
             ['amount_residual:sum'],
             [],
         )
@@ -161,14 +208,14 @@ class ShahtajPortalRead(models.AbstractModel):
                     ['date:day'],
                 )
                 for group in daily:
-                    bounds = (group.get('__range') or {}).get('date:day') or {}
-                    day = str(bounds.get('from') or group.get('date:day') or '')[:10]
+                    day = self._trend_day_key(group)
                     bucket = by_day.get(day)
                     if bucket:
                         bucket[bucket_key] += group.get('amount') or 0.0
             keys = list(by_day)
             result['cashTrend'] = {
                 'labels': [self._day_label(key) for key in keys],
+                'days': keys,
                 'cashIn': [by_day[key]['cashIn'] for key in keys],
                 'cashOut': [by_day[key]['cashOut'] for key in keys],
             }
@@ -253,19 +300,23 @@ class ShahtajPortalRead(models.AbstractModel):
                 ]),
             })
         if 'checkins' in cards:
-            result['todayCheckins'] = self._count('shahtaj.gps.attempt', [
-                ('purpose', '=', 'check_in'),
-                ('create_date', '>=', ops_start),
-                ('create_date', '<=', ops_end),
-            ])
+            result['todayCheckins'] = self._count(
+                'shahtaj.gps.attempt',
+                self._ob_visit_domain(ops_start, ops_end),
+            )
+        if 'checkins' in cards or 'deliveryJobs' in cards:
+            result['dmShopVisits'] = self._count(
+                'shahtaj.gps.attempt',
+                self._dm_visit_domain(ops_start, ops_end),
+            )
         if 'orders' in cards:
-            result['todayOrders'] = self._count('sale.order', [
+            result['todayOrders'] = self._count('sale.order', self._company_domain([
                 ('shahtaj_visit_id', '!=', False),
                 ('date_order', '>=', ops_start),
                 ('date_order', '<=', ops_end),
-            ])
+            ]))
         if 'dispatch' in cards:
-            result['todayDeliveries'] = self._count('sale.order', [
+            result['todayDeliveries'] = self._count('sale.order', self._company_domain([
                 '|',
                 ('shahtaj_visit_id', '!=', False),
                 ('partner_id.is_shahtaj_shop', '=', True),
@@ -274,13 +325,13 @@ class ShahtajPortalRead(models.AbstractModel):
                 ('shahtaj_qty_to_deliver', '>', 0),
                 ('date_order', '>=', ops_start),
                 ('date_order', '<=', ops_end),
-            ])
-            result['ordersToDispatch'] = self._count('sale.order', [
+            ]))
+            result['ordersToDispatch'] = self._count('sale.order', self._company_domain([
                 ('state', 'in', ['sale', 'done']),
                 ('shahtaj_delivery_status', 'in', ['pending', 'partial']),
                 ('shahtaj_qty_to_deliver', '>', 0),
                 ('shahtaj_dm_delivery_ids', '=', False),
-            ])
+            ]))
         if 'warehouse' in cards:
             total_products, out_of_stock = self._stock_counts()
             result.update({
@@ -306,23 +357,27 @@ class ShahtajPortalRead(models.AbstractModel):
             })
         if 'deliveryJobs' in cards:
             result.update({
-                'dmJobsToday': self._count('shahtaj.dm.delivery', [
+                'dmJobsToday': self._count('shahtaj.dm.delivery', self._company_domain([
                     ('scheduled_date', '=', ops_date),
                     ('state', '!=', 'not_ready'),
-                ]),
-                'todayInTransit': self._count('shahtaj.dm.delivery', [
+                ])),
+                'todayInTransit': self._count('shahtaj.dm.delivery', self._company_domain([
                     ('scheduled_date', '=', ops_date),
                     ('field_state', '=', 'in_transit'),
-                ]),
-                'pendingDeliveries': self._count('shahtaj.dm.delivery', [
+                ])),
+                'todayDelivered': self._count('shahtaj.dm.delivery', self._company_domain([
+                    ('scheduled_date', '=', ops_date),
+                    ('state', '=', 'delivered'),
+                ])),
+                'pendingDeliveries': self._count('shahtaj.dm.delivery', self._company_domain([
                     ('field_state', '=', 'pending'),
-                ]),
-                'dmJobsActive': self._count('shahtaj.dm.delivery', [
+                ])),
+                'dmJobsActive': self._count('shahtaj.dm.delivery', self._company_domain([
                     ('state', 'in', ['ready', 'picked', 'partial']),
-                ]),
-                'dmInTransit': self._count('shahtaj.dm.delivery', [
+                ])),
+                'dmInTransit': self._count('shahtaj.dm.delivery', self._company_domain([
                     ('field_state', '=', 'in_transit'),
-                ]),
+                ])),
             })
         if 'invoices' in cards:
             result.update({

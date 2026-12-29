@@ -880,12 +880,15 @@ class ShahtajVisit(models.Model):
         # sudo: booker has no Sales app rights; order is linked to visit and booker.
         order = SaleOrder.sudo().with_context(
             shahtaj_skip_approval_sync=True,
+            shahtaj_skip_attribution_check=True,
         ).create({
             'partner_id': self.shop_id.id,
             'user_id': self.order_booker_id.id,
             'origin': _('Shop visit %s', self.display_name),
             'shahtaj_visit_id': self.id,
             'shahtaj_visit_task_id': self.visit_task_id.id,
+            'shahtaj_order_booker_id': self.order_booker_id.id,
+            'shahtaj_attribution': 'order_booker',
             'shahtaj_approval_state': approval_req['approval_state'],
             'shahtaj_approval_reason_discount': approval_req['needs_discount'],
             'shahtaj_approval_reason_credit': approval_req['needs_credit'],
