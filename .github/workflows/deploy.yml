@@ -1,0 +1,57 @@
+name: Manual Odoo Module Deploy
+run-name: Deploy to ${{ inputs.environment }}
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Environment'
+        required: true
+        type: choice
+        options:
+          - staging
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Odoo Module via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          ENV_CHOICE: ${{ github.event.inputs.environment }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.ACTION_SSH_PRIVATE_KEY }}
+          envs: ENV_CHOICE
+          script: |
+            # Abort immediately if ANY command fails (prevents restarting on a broken upgrade)
+            set -e
+
+            case "$ENV_CHOICE" in
+              "staging")
+                TARGET_DIR="/opt/odoo/multi-dist-staging/custom_modules"
+                DOCKER_CMD="docker compose"
+                UPGRADE_CMD="docker compose run --rm -T web odoo -c /etc/odoo/odoo.conf -d multi-dist-staging-db -u shahtaj_oil --stop-after-init"
+                ;;
+              *)
+                echo "Unknown environment: $ENV_CHOICE"
+                exit 1
+                ;;
+            esac
+
+            echo "=== Deploying to $ENV_CHOICE ==="
+            cd "$TARGET_DIR"
+
+            echo ">>> Pulling latest code from main branch..."
+            git pull origin main
+
+            # route to docker-compose.yml in the parent folder (e.g., /opt/odoo/multi-dist-staging)
+            cd ..
+
+            echo ">>> Running Odoo module upgrade..."
+            $UPGRADE_CMD
+
+            echo ">>> Upgrade succeeded. Restarting web container..."
+            $DOCKER_CMD restart web
+
+            echo "=== Deployment to $ENV_CHOICE complete ==="

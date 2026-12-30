@@ -30,6 +30,8 @@ temp/
 # --- Whitelist: root only allows these paths ---
 /*
 !/.gitignore
+!/.github/
+!/.github/**
 !/.vscode/
 !/.vscode/**
 !/shahtaj-web-portal/
