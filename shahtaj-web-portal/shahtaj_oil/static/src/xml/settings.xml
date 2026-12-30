@@ -235,7 +235,7 @@
                 <div class="border rounded-3 p-3 bg-light">
                     <div class="d-flex align-items-center justify-content-between gap-3 mb-2">
                         <div>
-                            <div class="small fw-bold text-uppercase text-muted">Connection</div>
+                            <div class="small fw-bold text-uppercase text-muted">Connections</div>
                             <div class="small text-muted">Link is the path to the server. Server is the slowest portal request in the last few seconds.</div>
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-shrink-0">
