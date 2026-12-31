@@ -72,6 +72,13 @@
               sequence="50"
               groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
 
+    <menuitem id="menu_shahtaj_hq_field_network"
+              name="Field Network"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_hq_field_network"
+              sequence="55"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
     <!-- ── 3. Order Booker Operations (UI pack: ob_ops) ── -->
     <menuitem id="menu_shahtaj_order_booker_ops"
               name="3. Order Booker"

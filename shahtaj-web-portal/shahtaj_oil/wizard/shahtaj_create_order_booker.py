@@ -19,25 +19,29 @@ class ShahtajCreateOrderBookerWizard(models.TransientModel):
 
     @api.constrains('login')
     def _check_login_unique(self):
+        Users = self.env['res.users']
         for wizard in self:
-            if self.env['res.users'].sudo().search_count([
-                ('login', '=ilike', wizard.login),
-            ]):
+            login = Users._shahtaj_normalize_login(wizard.login)
+            if login and Users._shahtaj_login_conflict(login):
                 raise UserError(_('Login "%s" is already used.', wizard.login))
 
     def action_create_booker(self):
         self.ensure_one()
         booker_group = self.env.ref('shahtaj_oil.group_shahtaj_order_booker')
-        existing = self.env['res.users'].sudo().search([
-            ('login', '=ilike', self.login),
-        ], limit=1)
-        if existing:
+        login = self.env['res.users']._shahtaj_normalize_login(self.login)
+        if self.env['res.users']._shahtaj_login_conflict(login):
             raise UserError(_('Login "%s" is already used.', self.login))
 
         company = self.env.company
+        if not company.shahtaj_is_distributor_company:
+            raise UserError(_(
+                'Create order bookers from a distributor company, or use HQ Field Network and pick a distributor.'
+            ))
+        if not company.active:
+            raise UserError(_('This distributor company is archived.'))
         user = self.env['res.users'].sudo().create({
             'name': self.name,
-            'login': self.login,
+            'login': login,
             'password': self.password,
             'shahtaj_employee_code': self.shahtaj_employee_code,
             'company_id': company.id,

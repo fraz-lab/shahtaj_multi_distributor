@@ -75,6 +75,18 @@ def gps_criteria(env):
     }
 
 
+def company_brief(user):
+    """Distributor tenant for the logged-in field worker."""
+    company = user._shahtaj_field_distributor_company().sudo()
+    if not company:
+        return False
+    return {
+        'id': company.id,
+        'name': company.name or '',
+        'code': company.shahtaj_distributor_code or '',
+    }
+
+
 def user_brief(user):
     last_seen = user.shahtaj_last_seen_at
     return {

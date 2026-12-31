@@ -108,6 +108,7 @@ const ROLE_ACCESS = {
         allow: [
             ["distributors"],
             ["catalog"],
+            ["field_network"],
             ["reports", "orders"],
             ["reports", "shops"],
             ["reports", "deliveries"],
@@ -115,7 +116,7 @@ const ROLE_ACCESS = {
             ["reports", "products"],
             ["settings"],
         ],
-        cards: ["distributors", "catalog"],
+        cards: ["distributors", "catalog", "field_network"],
         canMutate: true,
         canManageProducts: true,
         showPrices: true,
@@ -126,6 +127,7 @@ const ROLE_ACCESS = {
         deny: [
             ["distributors"],
             ["catalog"],
+            ["field_network"],
             ["reports", "orders"],
             ["reports", "shops"],
             ["reports", "deliveries"],
@@ -144,6 +146,7 @@ const ROLE_ACCESS = {
             ["financials", "cash"],
             ["distributors"],
             ["catalog"],
+            ["field_network"],
             ["reports", "orders"],
             ["reports", "shops"],
             ["reports", "deliveries"],
@@ -218,6 +221,7 @@ const FINANCIAL_WAREHOUSE_SUBS = new Set(["inventory", "taxes", "archive"]);
 const MENU_SUBS = {
     distributors: [],
     catalog: [],
+    field_network: [],
     territory: ["areas", "routes", "shops"],
     warehouse: ["inventory", "management", "taxes"],
     operations: ["orders", "deliveries", "checkins", "performance", "dm_performance"],

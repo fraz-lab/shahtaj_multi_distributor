@@ -25,6 +25,16 @@ def api_success(data):
     return {'ok': True, 'data': data}
 
 
+def pin_field_api_company(user):
+    """Run the request in the field worker's single distributor company."""
+    company = user._shahtaj_assert_field_distributor_company()
+    request.update_env(context=dict(
+        request.env.context,
+        allowed_company_ids=[company.id],
+    ))
+    return company
+
+
 def ensure_order_booker():
     """Reject non-booker users (distributors, admins, public)."""
     user = request.env.user
@@ -40,6 +50,7 @@ def ensure_order_booker():
         raise AccessError(_(
             'Administrator accounts cannot use the booker API. Log in as an order booker.'
         ))
+    pin_field_api_company(user)
 
 
 def visit_for_booker(visit_id):

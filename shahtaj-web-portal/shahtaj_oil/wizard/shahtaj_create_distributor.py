@@ -51,9 +51,10 @@ class ShahtajCreateDistributorWizard(models.TransientModel):
 
     @api.constrains('admin_login')
     def _check_admin_login_unique(self):
-        Users = self.env['res.users'].sudo()
+        Users = self.env['res.users']
         for wizard in self:
-            if Users.search_count([('login', '=ilike', wizard.admin_login)]):
+            login = Users._shahtaj_normalize_login(wizard.admin_login)
+            if login and Users._shahtaj_login_conflict(login):
                 raise ValidationError(_(
                     'Login "%s" is already used.', wizard.admin_login,
                 ))
@@ -76,11 +77,10 @@ class ShahtajCreateDistributorWizard(models.TransientModel):
         self.ensure_one()
         self._shahtaj_assert_can_create_distributor()
 
-        login = (self.admin_login or '').strip()
+        login = self.env['res.users']._shahtaj_normalize_login(self.admin_login)
         if not login:
             raise UserError(_('Admin login is required.'))
-        Users = self.env['res.users'].sudo()
-        if Users.search_count([('login', '=ilike', login)]):
+        if self.env['res.users']._shahtaj_login_conflict(login):
             raise UserError(_('Login "%s" is already used.', login))
 
         # Read HQ defaults with sudo so Manufacturer never hits company ACL gaps.

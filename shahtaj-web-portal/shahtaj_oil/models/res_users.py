@@ -482,6 +482,8 @@ class ResUsers(models.Model):
         prepared = []
         for vals in vals_list:
             vals = dict(vals)
+            if vals.get('login'):
+                vals['login'] = self._shahtaj_normalize_login(vals.get('login'))
             is_distributor = self._shahtaj_vals_include_group(
                 vals, 'shahtaj_oil.group_shahtaj_distributor',
             )
@@ -641,7 +643,47 @@ class ResUsers(models.Model):
                 return super(ResUsers, managed).check_access('read')
         return super().check_access(operation)
 
+    @api.model
+    def _shahtaj_normalize_login(self, login):
+        return (login or '').strip()
+
+    @api.model
+    def _shahtaj_login_conflict(self, login, exclude_ids=None):
+        """Return one user whose login matches ignoring case and surrounding spaces."""
+        login = self._shahtaj_normalize_login(login)
+        if not login:
+            return self.browse()
+        exclude_ids = [int(user_id) for user_id in (exclude_ids or []) if user_id]
+        query = """
+            SELECT id
+              FROM res_users
+             WHERE lower(btrim(COALESCE(login, ''))) = lower(%s)
+        """
+        params = [login]
+        if exclude_ids:
+            query += " AND id NOT IN %s"
+            params.append(tuple(exclude_ids))
+        query += " LIMIT 1"
+        self.env.cr.execute(query, params)
+        row = self.env.cr.fetchone()
+        return self.sudo().with_context(active_test=False).browse(row[0]) if row else self.browse()
+
+    @api.constrains('login')
+    def _check_shahtaj_login_case_insensitive(self):
+        for user in self:
+            login = self._shahtaj_normalize_login(user.login)
+            if not login:
+                continue
+            conflict = self._shahtaj_login_conflict(login, exclude_ids=user.ids)
+            if conflict:
+                raise ValidationError(_(
+                    'Login "%(login)s" is already used.',
+                    login=user.login,
+                ))
+
     def write(self, vals):
+        if vals.get('login'):
+            vals = dict(vals, login=self._shahtaj_normalize_login(vals.get('login')))
         if self.env.context.get('shahtaj_skip_ui_sync'):
             res = super().write(vals)
             if 'company_id' in vals:
@@ -1378,6 +1420,47 @@ class ResUsers(models.Model):
                 'shahtaj_oil.group_shahtaj_delivery_man'
             )
 
+    shahtaj_field_role = fields.Char(
+        string='Field Role',
+        compute='_compute_shahtaj_field_role',
+        store=True,
+        index=True,
+    )
+
+    @api.depends('shahtaj_is_order_booker', 'shahtaj_is_delivery_man')
+    def _compute_shahtaj_field_role(self):
+        for user in self:
+            if user.shahtaj_is_order_booker:
+                user.shahtaj_field_role = 'Order Booker'
+            elif user.shahtaj_is_delivery_man:
+                user.shahtaj_field_role = 'Delivery Man'
+            else:
+                user.shahtaj_field_role = False
+
+    def _shahtaj_field_distributor_company(self):
+        """Return the single Dist company for a field worker, or empty."""
+        self.ensure_one()
+        user = self.sudo()
+        company = user.company_id
+        if (
+            not company
+            or not company.active
+            or not company.shahtaj_is_distributor_company
+            or set(user.company_ids.ids) != {company.id}
+        ):
+            return self.env['res.company']
+        return company
+
+    def _shahtaj_assert_field_distributor_company(self):
+        """Reject field API users who are not on exactly one distributor."""
+        self.ensure_one()
+        company = self._shahtaj_field_distributor_company()
+        if not company:
+            raise AccessError(_(
+                'This field account is not linked to one distributor company.'
+            ))
+        return company
+
     def _register_hook(self):
         # Column must exist before cron/HTTP fetch env.user (all stored fields).
         from odoo.addons.shahtaj_oil.hooks import ensure_res_users_delivery_man_column
@@ -1949,6 +2032,73 @@ class ResUsers(models.Model):
             'context': {'search_default_active': 1, 'active_test': False},
             'target': 'current',
         }
+
+    def _shahtaj_ensure_hq_manage_field_worker(self):
+        """HQ / Settings may archive or restore Dist order bookers and delivery men."""
+        user = self.env.user
+        if not (
+            user.has_group('base.group_system')
+            or user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        ):
+            raise AccessError(_(
+                'Only Manufacturer or Administrators can manage field workers from HQ.'
+            ))
+        for worker in self.sudo().with_context(active_test=False):
+            if not (worker.shahtaj_is_order_booker or worker.shahtaj_is_delivery_man):
+                raise UserError(_(
+                    'User "%(user)s" is not a field worker.',
+                    user=worker.display_name,
+                ))
+            if not worker.company_id.shahtaj_is_distributor_company:
+                raise UserError(_(
+                    'Field worker "%(user)s" is not attributed to a distributor.',
+                    user=worker.display_name,
+                ))
+
+    def _shahtaj_hq_field_network_action(self):
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Field Network'),
+            'res_model': 'res.users',
+            'view_mode': 'list,form',
+            'domain': [
+                '|',
+                ('shahtaj_is_order_booker', '=', True),
+                ('shahtaj_is_delivery_man', '=', True),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
+            ],
+            'context': {
+                'search_default_active': 1,
+                'search_default_group_company': 1,
+                'active_test': False,
+            },
+            'target': 'current',
+            'views': [
+                (self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_list').id, 'list'),
+                (self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_form').id, 'form'),
+            ],
+            'search_view_id': self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_search').id,
+        }
+
+    def action_shahtaj_hq_archive_field_worker(self):
+        self.ensure_one()
+        self.shahtaj_hq_set_field_worker_active(self.id, False)
+        return self._shahtaj_hq_field_network_action()
+
+    def action_shahtaj_hq_restore_field_worker(self):
+        self.ensure_one()
+        self.shahtaj_hq_set_field_worker_active(self.id, True)
+        return self._shahtaj_hq_field_network_action()
+
+    @api.model
+    def shahtaj_hq_set_field_worker_active(self, user_id, active):
+        """Archive or restore one Dist field worker from HQ."""
+        worker = self.sudo().with_context(active_test=False).browse(int(user_id)).exists()
+        if not worker:
+            raise UserError(_('Field worker not found.'))
+        worker._shahtaj_ensure_hq_manage_field_worker()
+        worker.sudo().write({'active': bool(active)})
+        return True
 
     def action_shahtaj_dm_view_jobs(self):
         """Open this delivery man's jobs (distributor dispatch view)."""

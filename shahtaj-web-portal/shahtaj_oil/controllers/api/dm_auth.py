@@ -99,6 +99,22 @@ class ShahtajDmApiAuth(http.Controller):
                     cr.commit()
                     raise AccessError(_('Administrator accounts cannot use the delivery man API.'))
 
+                company = user._shahtaj_field_distributor_company()
+                if not company:
+                    _log_login(
+                        user_env, user, 'failed',
+                        _('Login rejected for %(login)s', login=login),
+                        error_details='Not linked to one distributor company',
+                    )
+                    cr.commit()
+                    raise AccessError(_(
+                        'This field account is not linked to one distributor company.'
+                    ))
+                user_env = odoo.api.Environment(cr, uid, {
+                    'allowed_company_ids': [company.id],
+                })
+                user = user_env.user
+
                 expiration = datetime.now() + timedelta(days=API_KEY_DAYS)
                 api_key = user_env['res.users.apikeys'].sudo()._generate(
                     scope='rpc',
@@ -113,6 +129,7 @@ class ShahtajDmApiAuth(http.Controller):
                 )
                 cr.commit()
                 user_payload = _dm_user_brief(user)
+                company_payload = serializers.company_brief(user)
                 session_payload = {
                     'id': session.id,
                     'state': session.state,
@@ -144,6 +161,7 @@ class ShahtajDmApiAuth(http.Controller):
             'api_key': api_key,
             'expires_in_days': API_KEY_DAYS,
             'user': user_payload,
+            'company': company_payload,
             'session': session_payload,
             'online_status': presence['online_status'],
             'last_seen_at': presence['last_seen_at'],
@@ -158,6 +176,7 @@ class ShahtajDmApiAuth(http.Controller):
         session = request.env['shahtaj.dm.day.session'].get_or_create_today(user)
         return api_success({
             'user': _dm_user_brief(user),
+            'company': serializers.company_brief(user),
             'session': {
                 'id': session.id,
                 'state': session.state,

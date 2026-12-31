@@ -351,6 +351,19 @@
                             Product Catalog
                         </button>
                     </div>
+                    <div class="mb-2" t-if="this.canSeeMenu('field_network')">
+                        <button t-on-click="() => this.switchTab('field_network')" data-shahtaj-nav="field_network" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center transition-all w-100" t-att-style="this.state.activeTab === 'field_network' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
+                            <span class="me-3 d-flex align-items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="9" cy="7" r="4"/>
+                                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                                </svg>
+                            </span>
+                            Field Network
+                        </button>
+                    </div>
                     <div class="mb-2" t-if="this.canSeeMenu('territory')">
                         
                         <button t-on-click="() => this.toggleMenu('territory', 'areas')" data-shahtaj-nav="territory" data-shahtaj-menu="1" class="list-group-item list-group-item-action border-0 rounded text-start d-flex align-items-center justify-content-between transition-all w-100" t-att-style="this.state.activeTab === 'territory' ? 'background-color: #0f172a; color: #ffffff;' : 'color: #4b5563; background-color: transparent;'">
@@ -706,6 +719,26 @@
                                         <small class="text-muted d-block mb-3">Shared products for every Dist</small>
                                         <div class="so-ov-metric-label">Sellable products</div>
                                         <div class="so-ov-metric-value" t-esc="this.state.hqStats.product_count"/>
+                                    </div>
+                                </div>
+                                <div class="col-md-4" t-if="this.canSeeCard('field_network')">
+                                    <div class="so-ov-card p-4 h-100" style="cursor: pointer;" t-on-click="() => this.switchTab('field_network')">
+                                        <h5 class="fw-bold text-dark mb-1">Field Network</h5>
+                                        <small class="text-muted d-block mb-3">Order bookers and delivery men across Dist</small>
+                                        <div class="d-flex gap-4">
+                                            <div>
+                                                <div class="so-ov-metric-label">Workers</div>
+                                                <div class="so-ov-metric-value" t-esc="this.state.hqStats.field_worker_count"/>
+                                            </div>
+                                            <div>
+                                                <div class="so-ov-metric-label">Bookers</div>
+                                                <div class="so-ov-metric-value" t-esc="this.state.hqStats.field_booker_count"/>
+                                            </div>
+                                            <div>
+                                                <div class="so-ov-metric-label">Delivery</div>
+                                                <div class="so-ov-metric-value" t-esc="this.state.hqStats.field_dm_count"/>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1228,6 +1261,9 @@
                     </div>
                     <div t-if="this.contentReady and this.state.renderedTab === 'catalog'">
                         <HqCatalog />
+                    </div>
+                    <div t-if="this.contentReady and this.state.renderedTab === 'field_network'">
+                        <HqFieldNetwork />
                     </div>
 
                     <div t-if="this.contentReady and this.state.renderedTab === 'territory'">

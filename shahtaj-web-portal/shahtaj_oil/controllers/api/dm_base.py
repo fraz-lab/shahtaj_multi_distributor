@@ -6,6 +6,8 @@ from odoo import _
 from odoo.exceptions import AccessError
 from odoo.http import request
 
+from odoo.addons.shahtaj_oil.controllers.api.base import pin_field_api_company
+
 
 DM_GROUP = 'shahtaj_oil.group_shahtaj_delivery_man'
 DISTRIBUTOR_GROUP = 'shahtaj_oil.group_shahtaj_distributor'
@@ -40,6 +42,7 @@ def ensure_delivery_man():
         ))
     if not user.shahtaj_is_delivery_man:
         raise AccessError(_('This account is not marked as a delivery man.'))
+    pin_field_api_company(user)
 
 
 def dm_service():

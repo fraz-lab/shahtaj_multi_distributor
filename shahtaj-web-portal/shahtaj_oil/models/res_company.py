@@ -1746,6 +1746,7 @@ class ResCompany(models.Model):
         Product = self.env['product.template'].sudo()
         Partner = self.env['res.partner'].sudo()
         SaleOrder = self.env['sale.order'].sudo()
+        Users = self.env['res.users'].sudo()
         Portal = self.env['shahtaj.portal.read']
 
         dist_domain = self._shahtaj_removable_distributor_domain()
@@ -1809,6 +1810,161 @@ class ResCompany(models.Model):
             'shops_by_distributor': shops_by_distributor,
             'orders_total': orders_total,
             'orders_by_distributor': orders_by_distributor,
+            'field_worker_count': Users.search_count([
+                '|',
+                ('shahtaj_is_order_booker', '=', True),
+                ('shahtaj_is_delivery_man', '=', True),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
+                ('active', '=', True),
+            ]),
+            'field_booker_count': Users.search_count([
+                ('shahtaj_is_order_booker', '=', True),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
+                ('active', '=', True),
+            ]),
+            'field_dm_count': Users.search_count([
+                ('shahtaj_is_delivery_man', '=', True),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
+                ('active', '=', True),
+            ]),
+        }
+
+    @api.model
+    def shahtaj_hq_field_network(self):
+        """HQ Field Network: Dist companies and their order bookers / delivery men."""
+        self._shahtaj_assert_manufacturer_portal()
+        Company = self.sudo().with_context(active_test=False)
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        companies = Company.search(
+            self._shahtaj_removable_distributor_domain(),
+            order='active desc, name asc',
+        )
+        workers = Users.search([
+            '|',
+            ('shahtaj_is_order_booker', '=', True),
+            ('shahtaj_is_delivery_man', '=', True),
+            ('company_id', 'in', companies.ids),
+        ], order='name asc, id asc')
+        workers.mapped('company_id')
+
+        dist_rows = []
+        for company in companies:
+            company_workers = workers.filtered(lambda user: user.company_id.id == company.id)
+            dist_rows.append({
+                'id': company.id,
+                'name': company.name or '',
+                'code': company.shahtaj_distributor_code or '',
+                'active': bool(company.active),
+                'worker_count': len(company_workers),
+                'booker_count': len(company_workers.filtered('shahtaj_is_order_booker')),
+                'dm_count': len(company_workers.filtered('shahtaj_is_delivery_man')),
+                'online_count': len(company_workers.filtered(
+                    lambda user: user.active and user.shahtaj_online_status == 'online'
+                )),
+            })
+
+        worker_rows = []
+        for user in workers:
+            company = user.company_id
+            last_seen = user.shahtaj_last_seen_at
+            worker_rows.append({
+                'id': user.id,
+                'name': user.name or '',
+                'login': user.login or '',
+                'employee_code': user.shahtaj_employee_code or '',
+                'company_id': company.id if company else False,
+                'company_name': company.name or '',
+                'company_code': company.shahtaj_distributor_code or '',
+                'role_key': 'order_booker' if user.shahtaj_is_order_booker else 'delivery_man',
+                'role': 'Order Booker' if user.shahtaj_is_order_booker else 'Delivery Man',
+                'active': bool(user.active),
+                'status': user.shahtaj_online_status or 'offline',
+                'last_seen_at': fields.Datetime.to_string(last_seen) if last_seen else '',
+            })
+
+        active_workers = [row for row in worker_rows if row['active']]
+        return {
+            'distributors': dist_rows,
+            'workers': worker_rows,
+            'totals': {
+                'workers': len(active_workers),
+                'bookers': len([row for row in active_workers if row['role_key'] == 'order_booker']),
+                'delivery_men': len([row for row in active_workers if row['role_key'] == 'delivery_man']),
+                'online': len([row for row in active_workers if row['status'] == 'online']),
+            },
+        }
+
+    @api.model
+    def shahtaj_hq_create_field_worker(self, vals):
+        """Create an order booker or delivery man on one distributor company."""
+        self._shahtaj_assert_manufacturer_portal()
+        vals = vals or {}
+        name = (vals.get('name') or '').strip()
+        login = self.env['res.users']._shahtaj_normalize_login(vals.get('login'))
+        password = vals.get('password') or ''
+        role = (vals.get('role') or '').strip()
+        employee_code = (vals.get('employee_code') or vals.get('shahtaj_employee_code') or '').strip()
+        try:
+            distributor_id = int(vals.get('distributor_id') or 0)
+        except (TypeError, ValueError):
+            distributor_id = 0
+
+        if not name:
+            raise UserError(_('Full name is required.'))
+        if not login:
+            raise UserError(_('Login is required.'))
+        if not password:
+            raise UserError(_('Password is required.'))
+        if role not in ('order_booker', 'delivery_man'):
+            raise UserError(_('Choose Order Booker or Delivery Man.'))
+        if not distributor_id:
+            raise UserError(_('Choose the distributor this field worker belongs to.'))
+
+        company = self.sudo().with_context(active_test=False).browse(distributor_id).exists()
+        if not company or not company.shahtaj_is_distributor_company:
+            raise UserError(_('Choose a valid distributor company.'))
+        if not company.active:
+            raise UserError(_('Cannot create a field worker on an archived distributor.'))
+
+        Users = self.env['res.users']
+        if Users._shahtaj_login_conflict(login):
+            raise UserError(_('Login "%s" is already used.', login))
+
+        group_xmlid = (
+            'shahtaj_oil.group_shahtaj_order_booker'
+            if role == 'order_booker'
+            else 'shahtaj_oil.group_shahtaj_delivery_man'
+        )
+        worker = Users.sudo().create({
+            'name': name,
+            'login': login,
+            'password': password,
+            'shahtaj_employee_code': employee_code or False,
+            'company_id': company.id,
+            'company_ids': [(6, 0, [company.id])],
+            'group_ids': [(6, 0, [self.env.ref(group_xmlid).id])],
+            'shahtaj_custom_frontend': False,
+            'shahtaj_distributor_financial_access': False,
+            'tz': 'Asia/Karachi',
+            'country_id': self.env.ref('base.pk').id,
+        })
+        self.env['shahtaj.activity.log'].log_business(
+            operation='hq.field_worker.create',
+            name='Field worker created',
+            related_record=worker,
+            message=_(
+                'Created %(role)s %(login)s for %(distributor)s',
+                role='order booker' if role == 'order_booker' else 'delivery man',
+                login=worker.login,
+                distributor=company.name,
+            ),
+        )
+        return {
+            'id': worker.id,
+            'name': worker.name,
+            'login': worker.login,
+            'company_id': company.id,
+            'role': role,
         }
 
     @api.model

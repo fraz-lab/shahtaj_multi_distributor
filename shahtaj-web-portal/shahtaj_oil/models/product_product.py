@@ -85,11 +85,13 @@ class ProductProduct(models.Model):
         exclude_visit_line_ids = set(exclude_visit_line_ids or [])
         committed = {pid: 0.0 for pid in product_ids}
 
-        VisitLine = self.env['shahtaj.visit.line']
+        # sudo: bookers can only read their own carts, but Dist stock is shared.
+        VisitLine = self.env['shahtaj.visit.line'].sudo()
         cart_lines = VisitLine.search([
             ('product_id', 'in', product_ids),
             ('visit_id.state', '=', 'in_progress'),
             ('visit_id.sale_order_id', '=', False),
+            ('visit_id.company_id', '=', self.env.company.id),
         ])
         for line in cart_lines:
             if line.id in exclude_visit_line_ids:
@@ -113,6 +115,7 @@ class ProductProduct(models.Model):
         lines = SaleLine.search([
             ('product_id', 'in', product_ids),
             ('order_id.state', 'in', ('sale', 'done')),
+            ('order_id.company_id', '=', self.env.company.id),
             ('display_type', '=', False),
         ])
         for line in lines:
@@ -243,6 +246,7 @@ class ProductProduct(models.Model):
         solines = SaleLine.search([
             ('product_id', '=', product.id),
             ('order_id.state', 'in', ('sale', 'done')),
+            ('order_id.company_id', '=', self.env.company.id),
             ('display_type', '=', False),
         ], order='order_id desc, id desc')
         orders_by_id = {}
@@ -281,6 +285,7 @@ class ProductProduct(models.Model):
             ('product_id', '=', product.id),
             ('visit_id.state', '=', 'in_progress'),
             ('visit_id.sale_order_id', '=', False),
+            ('visit_id.company_id', '=', self.env.company.id),
         ])
         carts = []
         held_carts = 0.0
@@ -300,6 +305,7 @@ class ProductProduct(models.Model):
         # Open DM jobs + van physical / free surplus.
         jobs = Delivery.search([
             ('line_ids.product_id', '=', product.id),
+            ('company_id', '=', self.env.company.id),
             ('state', 'in', ('not_ready', 'ready', 'picked', 'partial')),
         ], order='scheduled_date desc, id desc')
         job_rows = []

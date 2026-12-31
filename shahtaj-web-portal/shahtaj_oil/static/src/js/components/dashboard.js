@@ -37,10 +37,11 @@ import { FieldReports } from "./field_reports";
 import { ConfirmModal } from "./confirm_modal";
 import { HqDistributors } from "./hq/hq_distributors";
 import { HqCatalog } from "./hq/hq_catalog";
+import { HqFieldNetwork } from "./hq/hq_field_network";
 import { HqReports } from "./hq/hq_reports";
 
 export class ShahtajDashboard extends Component {
-    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog, HqReports }; 
+    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog, HqFieldNetwork, HqReports }; 
 
     setup() {
         this.orm = useService("orm");
@@ -135,6 +136,9 @@ export class ShahtajDashboard extends Component {
                 shops_by_distributor: [],
                 orders_total: 0,
                 orders_by_distributor: [],
+                field_worker_count: 0,
+                field_booker_count: 0,
+                field_dm_count: 0,
             },
             // Tracks which accordion menus are currently expanded
             expandedMenus: {
@@ -356,6 +360,9 @@ export class ShahtajDashboard extends Component {
                 shops_by_distributor: [],
                 orders_total: 0,
                 orders_by_distributor: [],
+                field_worker_count: 0,
+                field_booker_count: 0,
+                field_dm_count: 0,
             }, stats || {});
             if (stats?.ops_date && stats.ops_date !== this.state.opsDate) {
                 this.state.opsDate = stats.ops_date;
