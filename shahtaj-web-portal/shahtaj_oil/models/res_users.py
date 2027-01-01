@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
+from odoo.osv import expression
 
 from .shahtaj_visit_task import shahtaj_week_bounds
 
@@ -18,6 +19,106 @@ AWAY_THRESHOLD_MINUTES = 15
 
 class ResUsers(models.Model):
     _inherit = 'res.users'
+
+    def _shahtaj_hq_user_admin_access(self):
+        """Settings admins manage Dist field staff even when HQ is the current company."""
+        return (
+            not self.env.su
+            and self.env.user.has_group('base.group_system')
+        )
+
+    def _shahtaj_hq_manufacturer_access(self):
+        """Manufacturer HQ manages Dist field staff across companies."""
+        return (
+            not self.env.su
+            and not self.env.user.has_group('base.group_system')
+            and self.env.user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
+        )
+
+    def _shahtaj_hq_field_staff_ui(self):
+        """Native HQ Field Staff screens pass this context so admin stays scoped."""
+        return bool(self.env.context.get('shahtaj_hq_field_staff'))
+
+    def _shahtaj_hq_restricted_field_staff_access(self):
+        """HQ sees Dist order bookers and delivery men only.
+
+        Manufacturer is always limited to field staff. Settings admins keep
+        normal Users access, and use the same field-staff scope on HQ screens.
+        """
+        if self._shahtaj_hq_manufacturer_access():
+            return True
+        return (
+            self._shahtaj_hq_user_admin_access()
+            and self._shahtaj_hq_field_staff_ui()
+        )
+
+    def _shahtaj_hq_visible_user_domain(self):
+        return [
+            '|',
+            ('id', '=', self.env.uid),
+            '&',
+            '|',
+            ('shahtaj_is_order_booker', '=', True),
+            ('shahtaj_is_delivery_man', '=', True),
+            ('company_id.shahtaj_is_distributor_company', '=', True),
+        ]
+
+    def _shahtaj_hq_user_is_visible(self, user):
+        if user.id == self.env.uid:
+            return True
+        return bool(
+            (user.shahtaj_is_order_booker or user.shahtaj_is_delivery_man)
+            and user.company_id.shahtaj_is_distributor_company
+        )
+
+    @api.model
+    def _search(
+        self,
+        domain,
+        offset=0,
+        limit=None,
+        order=None,
+        *,
+        active_test=True,
+        bypass_access=False,
+    ):
+        """Keep HQ field staff lists visible when the current company is HQ.
+
+        Archived Dist order bookers and delivery men stay hidden from a HQ-only
+        company switcher unless the search runs with HQ field-staff access.
+        """
+        if not bypass_access and not self.env.su and self._shahtaj_hq_restricted_field_staff_access():
+            self.browse().check_access('read')
+            domain = expression.AND([domain or [], self._shahtaj_hq_visible_user_domain()])
+            return super(ResUsers, self.sudo())._search(
+                domain,
+                offset=offset,
+                limit=limit,
+                order=order,
+                active_test=active_test,
+                bypass_access=True,
+            )
+        return super()._search(
+            domain,
+            offset=offset,
+            limit=limit,
+            order=order,
+            active_test=active_test,
+            bypass_access=bypass_access,
+        )
+
+    def _check_access(self, operation):
+        """Allow HQ to open and restore archived Dist field staff records."""
+        if self._shahtaj_hq_restricted_field_staff_access():
+            Access = self.env['ir.model.access']
+            if Access.check(self._name, operation, raise_exception=False):
+                visible = self.sudo().with_context(active_test=False).filtered(
+                    self._shahtaj_hq_user_is_visible
+                )
+                forbidden = self - self.browse(visible.ids)
+                if not forbidden:
+                    return None
+        return super()._check_access(operation)
 
     shahtaj_employee_code = fields.Char(string='Booker Code')
     shahtaj_last_seen_at = fields.Datetime(
@@ -2041,24 +2142,24 @@ class ResUsers(models.Model):
             or user.has_group('shahtaj_oil.group_shahtaj_manufacturer')
         ):
             raise AccessError(_(
-                'Only Manufacturer or Administrators can manage field workers from HQ.'
+                'Only Manufacturer or Administrators can manage field staff from HQ.'
             ))
         for worker in self.sudo().with_context(active_test=False):
             if not (worker.shahtaj_is_order_booker or worker.shahtaj_is_delivery_man):
                 raise UserError(_(
-                    'User "%(user)s" is not a field worker.',
+                    'User "%(user)s" is not field staff.',
                     user=worker.display_name,
                 ))
             if not worker.company_id.shahtaj_is_distributor_company:
                 raise UserError(_(
-                    'Field worker "%(user)s" is not attributed to a distributor.',
+                    'Field staff "%(user)s" is not attributed to a distributor.',
                     user=worker.display_name,
                 ))
 
     def _shahtaj_hq_field_network_action(self):
         return {
             'type': 'ir.actions.act_window',
-            'name': _('Field Network'),
+            'name': _('Field Staff'),
             'res_model': 'res.users',
             'view_mode': 'list,form',
             'domain': [
@@ -2066,11 +2167,11 @@ class ResUsers(models.Model):
                 ('shahtaj_is_order_booker', '=', True),
                 ('shahtaj_is_delivery_man', '=', True),
                 ('company_id.shahtaj_is_distributor_company', '=', True),
+                ('active', '=', True),
             ],
             'context': {
-                'search_default_active': 1,
                 'search_default_group_company': 1,
-                'active_test': False,
+                'shahtaj_hq_field_staff': True,
             },
             'target': 'current',
             'views': [
@@ -2078,6 +2179,32 @@ class ResUsers(models.Model):
                 (self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_form').id, 'form'),
             ],
             'search_view_id': self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_search').id,
+        }
+
+    def _shahtaj_hq_archived_field_staff_action(self):
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Archived Field Staff'),
+            'res_model': 'res.users',
+            'view_mode': 'list,form',
+            'domain': [
+                '|',
+                ('shahtaj_is_order_booker', '=', True),
+                ('shahtaj_is_delivery_man', '=', True),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
+                ('active', '=', False),
+            ],
+            'context': {
+                'search_default_group_company': 1,
+                'active_test': False,
+                'shahtaj_hq_field_staff': True,
+            },
+            'target': 'current',
+            'views': [
+                (self.env.ref('shahtaj_oil.view_shahtaj_hq_archived_field_staff_list').id, 'list'),
+                (self.env.ref('shahtaj_oil.view_shahtaj_hq_field_network_form').id, 'form'),
+            ],
+            'search_view_id': self.env.ref('shahtaj_oil.view_shahtaj_hq_archived_field_staff_search').id,
         }
 
     def action_shahtaj_hq_archive_field_worker(self):
@@ -2088,17 +2215,142 @@ class ResUsers(models.Model):
     def action_shahtaj_hq_restore_field_worker(self):
         self.ensure_one()
         self.shahtaj_hq_set_field_worker_active(self.id, True)
-        return self._shahtaj_hq_field_network_action()
+        return self._shahtaj_hq_archived_field_staff_action()
 
     @api.model
     def shahtaj_hq_set_field_worker_active(self, user_id, active):
         """Archive or restore one Dist field worker from HQ."""
         worker = self.sudo().with_context(active_test=False).browse(int(user_id)).exists()
         if not worker:
-            raise UserError(_('Field worker not found.'))
+            raise UserError(_('Field staff member not found.'))
         worker._shahtaj_ensure_hq_manage_field_worker()
         worker.sudo().write({'active': bool(active)})
         return True
+
+    def _shahtaj_hq_field_worker_ops_labels(self):
+        """Return operational records that keep a worker on the current Dist."""
+        self.ensure_one()
+        worker = self.sudo().with_context(active_test=False)
+        labels = []
+        checks = [
+            ('shahtaj.visit.task', ['|', ('order_booker_id', '=', worker.id), ('delivery_man_id', '=', worker.id)], 'visit tasks'),
+            ('shahtaj.visit', [('order_booker_id', '=', worker.id)], 'shop visits'),
+            ('shahtaj.weekly.schedule', [('order_booker_id', '=', worker.id)], 'weekly schedules'),
+            ('shahtaj.visit.target', [('order_booker_id', '=', worker.id)], 'sales targets'),
+            ('sale.order', [('shahtaj_order_booker_id', '=', worker.id)], 'shop orders'),
+            ('shahtaj.dm.delivery', [('delivery_man_id', '=', worker.id)], 'delivery jobs'),
+        ]
+        for model, domain, label in checks:
+            if model not in self.env:
+                continue
+            if self.env[model].sudo().with_context(active_test=False).search_count(domain):
+                labels.append(label)
+        if worker.shahtaj_is_delivery_man:
+            van = worker._shahtaj_get_van_location()
+            if van and self.env['stock.quant'].sudo().search_count([
+                ('location_id', '=', van.id),
+                ('quantity', '>', 0),
+            ]):
+                labels.append('van stock')
+        return labels
+
+    @api.model
+    def shahtaj_hq_update_field_worker(self, user_id, vals):
+        """Edit one Dist field worker from HQ: identity, password, or Dist attribution."""
+        self.env['res.company']._shahtaj_assert_manufacturer_portal()
+        vals = vals or {}
+        worker = self.sudo().with_context(active_test=False).browse(int(user_id)).exists()
+        if not worker:
+            raise UserError(_('Field staff member not found.'))
+        worker._shahtaj_ensure_hq_manage_field_worker()
+
+        name = (vals.get('name') if 'name' in vals else worker.name) or ''
+        name = name.strip()
+        login = self._shahtaj_normalize_login(
+            vals.get('login') if 'login' in vals else worker.login
+        )
+        employee_code = (
+            vals.get('employee_code')
+            if 'employee_code' in vals or 'shahtaj_employee_code' in vals
+            else worker.shahtaj_employee_code
+        )
+        employee_code = (employee_code or '').strip()
+        password = vals.get('password') or ''
+        try:
+            distributor_id = int(vals.get('distributor_id') or worker.company_id.id or 0)
+        except (TypeError, ValueError):
+            distributor_id = 0
+
+        if not name:
+            raise UserError(_('Full name is required.'))
+        if not login:
+            raise UserError(_('Login is required.'))
+        if self._shahtaj_login_conflict(login, exclude_ids=worker.ids):
+            raise UserError(_('Login "%s" is already used.', login))
+
+        company = worker.company_id
+        if distributor_id and distributor_id != worker.company_id.id:
+            company = self.env['res.company'].sudo().with_context(active_test=False).browse(
+                distributor_id
+            ).exists()
+            if not company or not company.shahtaj_is_distributor_company:
+                raise UserError(_('Choose a valid distributor company.'))
+            if not company.active:
+                raise UserError(_('Cannot move field staff to an archived distributor.'))
+            ops_labels = worker._shahtaj_hq_field_worker_ops_labels()
+            if ops_labels:
+                raise UserError(_(
+                    'Cannot move %(user)s to another distributor because this field staff member already has %(ops)s.',
+                    user=worker.display_name,
+                    ops=', '.join(ops_labels),
+                ))
+
+        write_vals = {
+            'name': name,
+            'login': login,
+            'shahtaj_employee_code': employee_code or False,
+        }
+        if password:
+            write_vals['password'] = password
+        if company and company.id != worker.company_id.id:
+            write_vals['company_id'] = company.id
+            write_vals['company_ids'] = [(6, 0, [company.id])]
+        worker.sudo().write(write_vals)
+        worker._shahtaj_stamp_distributor_partner_company()
+        if worker.shahtaj_is_delivery_man:
+            worker._shahtaj_ensure_new_dm_van_locations()
+        self.env['shahtaj.activity.log'].log_business(
+            operation='hq.field_worker.update',
+            name='Field staff updated',
+            related_record=worker,
+            message=_(
+                'Updated %(login)s for %(distributor)s',
+                login=worker.login,
+                distributor=worker.company_id.name,
+            ),
+        )
+        return {
+            'id': worker.id,
+            'name': worker.name,
+            'login': worker.login,
+            'company_id': worker.company_id.id,
+            'employee_code': worker.shahtaj_employee_code or '',
+        }
+
+    def action_shahtaj_hq_edit_field_worker(self):
+        self.ensure_one()
+        self._shahtaj_ensure_hq_manage_field_worker()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Edit Field Staff'),
+            'res_model': 'shahtaj.hq.edit.field.worker.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_worker_id': self.id,
+                'shahtaj_hq_field_staff': True,
+            },
+        }
 
     def action_shahtaj_dm_view_jobs(self):
         """Open this delivery man's jobs (distributor dispatch view)."""

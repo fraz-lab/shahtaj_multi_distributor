@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- HQ booker performance: Dist visit tasks grouped by distributor and booker. -->
+    <record id="view_shahtaj_hq_booker_task_list" model="ir.ui.view">
+        <field name="name">shahtaj.visit.task.list.shahtaj.hq.booker</field>
+        <field name="model">shahtaj.visit.task</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <list string="Booker Performance" create="0" delete="0" edit="0"
+                  decoration-muted="state in ('cancelled', 'skipped')"
+                  decoration-success="state == 'completed'"
+                  decoration-warning="state == 'pending'"
+                  decoration-info="state == 'in_progress'"
+                  default_order="company_id, order_booker_id, scheduled_date desc">
+                <field name="company_id" string="Distributor"/>
+                <field name="scheduled_date"/>
+                <field name="order_booker_id" context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="shahtaj_route_name" string="Route"/>
+                <field name="shahtaj_zone_name" string="Zone" optional="show"/>
+                <field name="shahtaj_shop_name" string="Shop"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'completed'"
+                       decoration-warning="state == 'pending'"
+                       decoration-info="state == 'in_progress'"
+                       decoration-danger="state == 'cancelled'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_hq_booker_task_search" model="ir.ui.view">
+        <field name="name">shahtaj.visit.task.search.shahtaj.hq.booker</field>
+        <field name="model">shahtaj.visit.task</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="company_id" string="Distributor"/>
+                <field name="order_booker_id" context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="shahtaj_shop_name" string="Shop"/>
+                <field name="shahtaj_route_name" string="Route"/>
+                <filter string="Today" name="today"
+                        domain="[('scheduled_date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter string="Pending" name="pending" domain="[('state', '=', 'pending')]"/>
+                <filter string="Completed" name="completed" domain="[('state', '=', 'completed')]"/>
+                <separator/>
+                <filter string="Distributor" name="group_company"
+                        context="{'group_by': 'company_id'}"/>
+                <filter string="Order Booker" name="group_booker"
+                        context="{'group_by': 'order_booker_id'}"/>
+                <filter string="Date" name="group_date"
+                        context="{'group_by': 'scheduled_date'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_booker_performance" model="ir.actions.act_window">
+        <field name="name">Booker Performance</field>
+        <field name="res_model">shahtaj.visit.task</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[
+            ('task_kind', '=', 'order_booker'),
+            ('company_id.shahtaj_is_distributor_company', '=', True),
+        ]</field>
+        <field name="context">{
+            'search_default_group_company': 1,
+            'create': False,
+            'edit': False,
+            'delete': False,
+            'shahtaj_hq_field_staff': True,
+        }</field>
+        <field name="search_view_id" ref="view_shahtaj_hq_booker_task_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No booker visit tasks yet</p>
+            <p>Tasks are grouped by distributor, then by order booker.</p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_booker_performance_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_hq_booker_task_list"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_booker_performance"/>
+    </record>
+
+    <record id="view_shahtaj_hq_booker_task_form" model="ir.ui.view">
+        <field name="name">shahtaj.visit.task.form.shahtaj.hq.booker</field>
+        <field name="model">shahtaj.visit.task</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <form string="Booker Performance" create="0" delete="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id" string="Distributor" readonly="1"/>
+                            <field name="scheduled_date" readonly="1"/>
+                            <field name="order_booker_id" readonly="1"
+                                   context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                            <field name="state" widget="badge" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="shahtaj_route_name" string="Route" readonly="1"/>
+                            <field name="shahtaj_zone_name" string="Zone" readonly="1"/>
+                            <field name="shahtaj_shop_name" string="Shop" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_booker_performance_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_hq_booker_task_form"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_booker_performance"/>
+    </record>
+
+    <!-- HQ delivery man performance: Dist jobs grouped by distributor and DM. -->
+    <record id="view_shahtaj_hq_dm_delivery_list" model="ir.ui.view">
+        <field name="name">shahtaj.dm.delivery.list.shahtaj.hq</field>
+        <field name="model">shahtaj.dm.delivery</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <list string="Delivery Man Performance" create="0" delete="0" edit="0"
+                  default_order="company_id, delivery_man_id, scheduled_date desc">
+                <field name="company_id" string="Distributor"/>
+                <field name="scheduled_date"/>
+                <field name="delivery_man_id" context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="shahtaj_order_name" string="Order"/>
+                <field name="shahtaj_shop_name" string="Shop"/>
+                <field name="state" widget="badge"/>
+                <field name="field_state" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_hq_dm_delivery_search" model="ir.ui.view">
+        <field name="name">shahtaj.dm.delivery.search.shahtaj.hq</field>
+        <field name="model">shahtaj.dm.delivery</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="company_id" string="Distributor"/>
+                <field name="delivery_man_id" context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="shahtaj_shop_name" string="Shop"/>
+                <field name="shahtaj_order_name" string="Order"/>
+                <filter string="Today" name="today"
+                        domain="[('scheduled_date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter string="Delivered" name="delivered" domain="[('state', '=', 'delivered')]"/>
+                <filter string="Not Done" name="not_done"
+                        domain="[('state', 'in', ('not_ready', 'ready', 'picked', 'partial'))]"/>
+                <separator/>
+                <filter string="Distributor" name="group_company"
+                        context="{'group_by': 'company_id'}"/>
+                <filter string="Delivery Man" name="group_dm"
+                        context="{'group_by': 'delivery_man_id'}"/>
+                <filter string="Date" name="group_date"
+                        context="{'group_by': 'scheduled_date'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_dm_performance" model="ir.actions.act_window">
+        <field name="name">Delivery Man Performance</field>
+        <field name="res_model">shahtaj.dm.delivery</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('company_id.shahtaj_is_distributor_company', '=', True)]</field>
+        <field name="context">{
+            'search_default_group_company': 1,
+            'create': False,
+            'edit': False,
+            'delete': False,
+            'shahtaj_hq_field_staff': True,
+        }</field>
+        <field name="search_view_id" ref="view_shahtaj_hq_dm_delivery_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No delivery jobs yet</p>
+            <p>Jobs are grouped by distributor, then by delivery man.</p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_dm_performance_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_hq_dm_delivery_list"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_dm_performance"/>
+    </record>
+
+    <record id="view_shahtaj_hq_dm_delivery_form" model="ir.ui.view">
+        <field name="name">shahtaj.dm.delivery.form.shahtaj.hq</field>
+        <field name="model">shahtaj.dm.delivery</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <form string="Delivery Man Performance" create="0" delete="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id" string="Distributor" readonly="1"/>
+                            <field name="scheduled_date" readonly="1"/>
+                            <field name="delivery_man_id" readonly="1"
+                                   context="{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                            <field name="state" widget="badge" readonly="1"/>
+                            <field name="field_state" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="shahtaj_order_name" string="Order" readonly="1"/>
+                            <field name="shahtaj_shop_name" string="Shop" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_dm_performance_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_hq_dm_delivery_form"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_dm_performance"/>
+    </record>
+
+    <!-- HQ targets: Dist company is visible and required. -->
+    <record id="view_shahtaj_hq_visit_target_list" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.list.shahtaj.hq</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <list default_order="company_id, date_start desc">
+                <field name="company_id" string="Distributor"/>
+                <field name="order_booker_id" context="{'active_test': False, 'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="period_status" string="Period" widget="badge"
+                       decoration-info="period_status == 'upcoming'"
+                       decoration-success="period_status == 'current'"
+                       decoration-muted="period_status == 'ended'"/>
+                <field name="target_type"/>
+                <field name="target_value"/>
+                <field name="achieved_value"/>
+                <field name="progress_percent" widget="progressbar"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_hq_visit_target_form" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.form.shahtaj.hq</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <form string="Order Booker Target">
+                <div class="alert alert-info mb-0" role="alert" invisible="not id">
+                    Distributor and order booker stay fixed on an existing target. Edit the period, type, value, and products only.
+                </div>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id" string="Distributor"
+                                   required="1"
+                                   domain="[('shahtaj_is_distributor_company', '=', True), ('active', '=', True)]"
+                                   options="{'no_create': True}"
+                                   readonly="id"/>
+                            <field name="order_booker_id" required="1"
+                                   domain="[('shahtaj_is_order_booker', '=', True), ('active', '=', True), ('company_id', '=', company_id)]"
+                                   context="{'active_test': False, 'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"
+                                   readonly="id"/>
+                            <field name="date_start" required="1"/>
+                            <field name="date_end" required="1"/>
+                            <field name="period_status" widget="badge" readonly="1"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="target_type" required="1"/>
+                            <field name="target_value"
+                                   invisible="target_type == 'product_bundle'"
+                                   required="target_type != 'product_bundle'"/>
+                            <field name="target_weight_uom"
+                                   invisible="target_type != 'collective_weight'"
+                                   required="target_type == 'collective_weight'"/>
+                        </group>
+                    </group>
+                    <group string="Products">
+                        <field name="line_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="product_id" required="1"/>
+                                <field name="measure_type"
+                                       column_invisible="parent.target_type != 'product_bundle'"/>
+                                <field name="target_value"
+                                       column_invisible="parent.target_type != 'product_bundle'"/>
+                                <field name="target_weight_uom"
+                                       column_invisible="parent.target_type != 'product_bundle'"
+                                       invisible="measure_type != 'weight'"/>
+                                <field name="achieved_value" readonly="1"/>
+                                <field name="progress_percent" widget="progressbar" readonly="1"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Progress">
+                        <field name="achieved_value" readonly="1"/>
+                        <field name="remaining_value" readonly="1"/>
+                        <field name="sales_value" readonly="1"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="progress_percent" widget="progressbar" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_hq_visit_target_search" model="ir.ui.view">
+        <field name="name">shahtaj.visit.target.search.shahtaj.hq</field>
+        <field name="model">shahtaj.visit.target</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="company_id" string="Distributor"/>
+                <field name="order_booker_id" context="{'active_test': False, 'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}"/>
+                <field name="target_type"/>
+                <filter string="Current" name="period_current"
+                        domain="[('period_status', '=', 'current')]"/>
+                <filter string="Upcoming" name="period_upcoming"
+                        domain="[('period_status', '=', 'upcoming')]"/>
+                <filter string="Ended" name="period_ended"
+                        domain="[('period_status', '=', 'ended')]"/>
+                <separator/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter string="Distributor" name="group_company"
+                        context="{'group_by': 'company_id'}"/>
+                <filter string="Order Booker" name="group_booker"
+                        context="{'group_by': 'order_booker_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_visit_target" model="ir.actions.act_window">
+        <field name="name">Field Targets</field>
+        <field name="res_model">shahtaj.visit.target</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('company_id.shahtaj_is_distributor_company', '=', True)]</field>
+        <field name="context">{
+            'search_default_group_company': 1,
+            'active_test': False,
+            'shahtaj_hq_field_staff': True,
+        }</field>
+        <field name="search_view_id" ref="view_shahtaj_hq_visit_target_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No field targets yet</p>
+            <p>Set a target for an order booker and keep it on that booker's distributor.</p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_visit_target_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_hq_visit_target_list"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_visit_target"/>
+    </record>
+
+    <record id="action_shahtaj_hq_visit_target_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_hq_visit_target_form"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_visit_target"/>
+    </record>
+</odoo>

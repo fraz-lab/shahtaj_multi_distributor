@@ -68,4 +68,15 @@
         </field>
     </record>
 
+    <record id="view_shahtaj_hq_visit_day_progress_form" model="ir.ui.view">
+        <field name="name">shahtaj.visit.day.progress.form.shahtaj.hq</field>
+        <field name="model">shahtaj.visit.day.progress</field>
+        <field name="inherit_id" ref="view_shahtaj_visit_day_progress_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='staff_user_id']" position="attributes">
+                <attribute name="context">{'shahtaj_hq_field_staff': True, 'form_view_ref': 'shahtaj_oil.view_shahtaj_hq_field_network_form'}</attribute>
+            </xpath>
+        </field>
+    </record>
+
 </odoo>

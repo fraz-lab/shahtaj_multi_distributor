@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Shahtaj Oil',
-    'version': '19.0.1.1.291',
+    'version': '19.0.1.1.300',
     'post_init_hook': 'post_init_hook',
     'category': 'Sales/Distribution',
     'summary': 'Unified Command Center for Shahtaj Oil distributions, field booking, and SPA frontend',
@@ -85,7 +85,9 @@
         'views/res_users_views.xml',
         'views/res_company_views.xml',
         'wizard/shahtaj_hq_create_field_worker_views.xml',
+        'wizard/shahtaj_hq_edit_field_worker_views.xml',
         'views/shahtaj_hq_field_network_views.xml',
+        'views/shahtaj_hq_field_ops_views.xml',
         'views/res_config_settings_views.xml',
 
         # ── 7. WIZARDS (actions used by menus) ──

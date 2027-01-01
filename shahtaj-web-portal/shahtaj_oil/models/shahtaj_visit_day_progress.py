@@ -52,8 +52,11 @@ class ShahtajVisitDayProgress(models.TransientModel):
     def action_open_for_user(self, staff_user, date_from=None, date_to=None):
         """Open day progress for one order booker / delivery man."""
         staff_user.ensure_one()
+        staff_user = staff_user.with_context(active_test=False)
         if not (staff_user.shahtaj_is_order_booker or staff_user.shahtaj_is_delivery_man):
             raise UserError(_('Select an order booker or delivery man.'))
+        if not staff_user.active:
+            raise UserError(_('Day Progress is available for active field staff only.'))
         if not date_from or not date_to:
             date_from, date_to = self._default_week_range()
         record = self.create({
@@ -62,18 +65,7 @@ class ShahtajVisitDayProgress(models.TransientModel):
             'date_to': date_to,
         })
         record.action_refresh()
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Day Progress — %s') % staff_user.name,
-            'res_model': 'shahtaj.visit.day.progress',
-            'res_id': record.id,
-            'view_mode': 'form',
-            'target': 'current',
-            'views': [(
-                self.env.ref('shahtaj_oil.view_shahtaj_visit_day_progress_form').id,
-                'form',
-            )],
-        }
+        return record._shahtaj_day_progress_action()
 
     def action_preset_this_week(self):
         self.ensure_one()
@@ -154,6 +146,15 @@ class ShahtajVisitDayProgress(models.TransientModel):
             'in_progress_total': sum(b['in_progress'] for b in buckets.values()),
             'progress_percent': (done_total * 100.0 / planned_total) if planned_total else 0.0,
         })
+        return self._shahtaj_day_progress_action()
+
+    def _shahtaj_day_progress_action(self):
+        self.ensure_one()
+        view = self.env.ref('shahtaj_oil.view_shahtaj_visit_day_progress_form')
+        context = {}
+        if self._shahtaj_hq_user():
+            view = self.env.ref('shahtaj_oil.view_shahtaj_hq_visit_day_progress_form')
+            context = {'shahtaj_hq_field_staff': True}
         return {
             'type': 'ir.actions.act_window',
             'name': _('Day Progress — %s') % self.staff_user_id.name,
@@ -161,15 +162,15 @@ class ShahtajVisitDayProgress(models.TransientModel):
             'res_id': self.id,
             'view_mode': 'form',
             'target': 'current',
-            'views': [(
-                self.env.ref('shahtaj_oil.view_shahtaj_visit_day_progress_form').id,
-                'form',
-            )],
+            'views': [(view.id, 'form')],
+            'context': context,
         }
 
     def _search_tasks(self):
         self.ensure_one()
         Task = self.env['shahtaj.visit.task']
+        if self._shahtaj_hq_user():
+            Task = Task.sudo()
         user = self.staff_user_id
         domain = [
             ('scheduled_date', '>=', self.date_from),
@@ -212,7 +213,7 @@ class ShahtajVisitDayProgress(models.TransientModel):
                 ('delivery_man_id', '=', user.id),
                 ('task_kind', '=', 'delivery_man'),
             ]
-        return {
+        action = {
             'type': 'ir.actions.act_window',
             'name': _('Visit Tasks (%s → %s)') % (date_from, date_to),
             'res_model': 'shahtaj.visit.task',
@@ -221,10 +222,36 @@ class ShahtajVisitDayProgress(models.TransientModel):
             'target': 'current',
             'context': {'create': False},
         }
+        if self._shahtaj_hq_user():
+            action.update({
+                'view_mode': 'list',
+                'views': [(
+                    self.env.ref('shahtaj_oil.view_shahtaj_hq_booker_task_list').id,
+                    'list',
+                )],
+                'search_view_id': self.env.ref(
+                    'shahtaj_oil.view_shahtaj_hq_booker_task_search'
+                ).id,
+                'context': {
+                    'create': False,
+                    'edit': False,
+                    'delete': False,
+                    'shahtaj_hq_field_staff': True,
+                },
+            })
+        return action
 
     def action_back_to_visit_hub(self):
         self.ensure_one()
+        if self._shahtaj_hq_user():
+            return self.env['res.users']._shahtaj_hq_field_network_action()
         return self.staff_user_id.action_shahtaj_open_visit_hub()
+
+    def _shahtaj_hq_user(self):
+        user = self.env.user
+        return user.has_group('base.group_system') or user.has_group(
+            'shahtaj_oil.group_shahtaj_manufacturer'
+        )
 
 
 class ShahtajVisitDayProgressLine(models.TransientModel):

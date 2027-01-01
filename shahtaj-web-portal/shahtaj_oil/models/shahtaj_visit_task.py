@@ -114,6 +114,28 @@ class ShahtajVisitTask(models.Model):
         ],
         ondelete='restrict',
     )
+    shahtaj_shop_name = fields.Char(
+        string='Shop Name',
+        compute='_compute_shahtaj_hq_labels',
+        compute_sudo=True,
+    )
+    shahtaj_route_name = fields.Char(
+        string='Route Name',
+        compute='_compute_shahtaj_hq_labels',
+        compute_sudo=True,
+    )
+    shahtaj_zone_name = fields.Char(
+        string='Zone Name',
+        compute='_compute_shahtaj_hq_labels',
+        compute_sudo=True,
+    )
+
+    @api.depends('shop_id', 'route_id', 'zone_id')
+    def _compute_shahtaj_hq_labels(self):
+        for task in self:
+            task.shahtaj_shop_name = task.shop_id.sudo().display_name or ''
+            task.shahtaj_route_name = task.route_id.sudo().display_name or ''
+            task.shahtaj_zone_name = task.zone_id.sudo().display_name or ''
     shop_visit_tag = fields.Selection(
         related='shop_id.shahtaj_visit_tag',
         string='Shop Visit',

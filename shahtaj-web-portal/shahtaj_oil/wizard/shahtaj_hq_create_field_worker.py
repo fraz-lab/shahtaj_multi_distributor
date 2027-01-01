@@ -6,7 +6,7 @@ from odoo.exceptions import UserError
 
 class ShahtajHqCreateFieldWorkerWizard(models.TransientModel):
     _name = 'shahtaj.hq.create.field.worker.wizard'
-    _description = 'Create HQ Field Worker'
+    _description = 'Create HQ Field Staff'
 
     distributor_id = fields.Many2one(
         'res.company',

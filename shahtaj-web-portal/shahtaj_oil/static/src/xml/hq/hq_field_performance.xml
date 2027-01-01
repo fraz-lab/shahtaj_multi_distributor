@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="shahtaj_oil.HqFieldPerformance" owl="1">
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+            <t t-if="this.state.selected and this.state.detail">
+                <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-start gap-3 rounded-top">
+                    <div>
+                        <button class="btn btn-sm btn-outline-secondary fw-bold mb-3" t-on-click="closeDetail">
+                            <i class="fa fa-arrow-left me-1"/> Back to performance
+                        </button>
+                        <h2 class="h4 fw-bold text-dark mb-1">
+                            <t t-esc="this.isBookerTab ? this.state.detail.booker.name : this.state.detail.delivery_man.name"/>
+                        </h2>
+                        <small class="text-muted">
+                            <t t-esc="this.isBookerTab ? this.state.detail.booker.company_name : this.state.detail.delivery_man.company_name"/>
+                            · <t t-esc="this.state.detail.date"/>
+                        </small>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <t t-if="this.isBookerTab">
+                        <h6 class="fw-bold mb-2">Visit tasks</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm align-middle">
+                                <thead class="bg-light small text-muted">
+                                    <tr><th>Shop</th><th>Route</th><th>Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    <t t-if="!this.state.detail.tasks.length">
+                                        <tr><td colspan="3" class="text-muted text-center py-3">No visit tasks for this day.</td></tr>
+                                    </t>
+                                    <tr t-foreach="this.state.detail.tasks" t-as="task" t-key="task.id">
+                                        <td><t t-esc="task.shop"/></td>
+                                        <td><t t-esc="task.route"/></td>
+                                        <td class="text-capitalize"><t t-esc="task.state"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <h6 class="fw-bold mb-2">Shop orders</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead class="bg-light small text-muted">
+                                    <tr><th>Order</th><th>Shop</th><th class="text-end">Amount</th><th>Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    <t t-if="!this.state.detail.orders.length">
+                                        <tr><td colspan="4" class="text-muted text-center py-3">No shop orders for this day.</td></tr>
+                                    </t>
+                                    <tr t-foreach="this.state.detail.orders" t-as="order" t-key="order.id">
+                                        <td><t t-esc="order.name"/></td>
+                                        <td><t t-esc="order.shop"/></td>
+                                        <td class="text-end"><t t-esc="order.amount"/></td>
+                                        <td class="text-capitalize"><t t-esc="order.state"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <h6 class="fw-bold mb-2">Delivery jobs</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead class="bg-light small text-muted">
+                                    <tr><th>Order</th><th>Shop</th><th>State</th><th>Field</th></tr>
+                                </thead>
+                                <tbody>
+                                    <t t-if="!this.state.detail.jobs.length">
+                                        <tr><td colspan="4" class="text-muted text-center py-3">No delivery jobs for this day.</td></tr>
+                                    </t>
+                                    <tr t-foreach="this.state.detail.jobs" t-as="job" t-key="job.id">
+                                        <td><t t-esc="job.order"/></td>
+                                        <td><t t-esc="job.shop"/></td>
+                                        <td class="text-capitalize"><t t-esc="job.state"/></td>
+                                        <td class="text-capitalize"><t t-esc="job.field_state || '—'"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                </div>
+            </t>
+            <t t-else="">
+                <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
+                    <div>
+                        <h2 class="h4 fw-bold text-dark mb-0"><t t-esc="this.isBookerTab ? 'Booker Performance' : 'Delivery Man Performance'"/></h2>
+                        <small class="text-muted"><t t-esc="this.isBookerTab ? 'Order booker visits and shop orders, grouped by distributor.' : 'Delivery man jobs and completion, grouped by distributor.'"/></small>
+                    </div>
+                    <button class="btn btn-outline-secondary fw-bold shadow-sm" t-on-click="refresh" t-att-disabled="this.state.isLoading">
+                        <i class="fa fa-refresh me-1" t-att-class="{'fa-spin': this.state.isLoading}"/> Refresh
+                    </button>
+                </div>
+                <div class="p-3 border-bottom d-flex flex-wrap gap-2">
+                    <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
+                        <div class="text-dark" style="font-weight: 800;"><t t-esc="this.isBookerTab ? 'Bookers' : 'Delivery men'"/></div>
+                        <div class="fs-4 text-dark" style="font-weight: 800;">
+                            <t t-esc="this.isBookerTab ? (this.state.totals.bookers || 0) : (this.state.totals.delivery_men || 0)"/>
+                        </div>
+                    </div>
+                    <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
+                        <div class="text-dark" style="font-weight: 800;"><t t-esc="this.isBookerTab ? 'Planned' : 'Assigned'"/></div>
+                        <div class="fs-4 text-dark" style="font-weight: 800;">
+                            <t t-esc="this.isBookerTab ? (this.state.totals.planned || 0) : (this.state.totals.assigned || 0)"/>
+                        </div>
+                    </div>
+                    <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
+                        <div class="text-dark" style="font-weight: 800;">Done</div>
+                        <div class="fs-4 text-dark" style="font-weight: 800;"><t t-esc="this.state.totals.done || 0"/></div>
+                    </div>
+                    <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
+                        <div class="text-dark" style="font-weight: 800;"><t t-esc="this.isBookerTab ? 'Shop orders' : 'Pending'"/></div>
+                        <div class="fs-4 text-dark" style="font-weight: 800;">
+                            <t t-esc="this.isBookerTab ? (this.state.totals.orders || 0) : (this.state.totals.pending || 0)"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+                    <select class="form-select form-select-sm shadow-sm" style="max-width: 240px;"
+                            t-model="this.state.distributorId" t-on-change="refresh">
+                        <option value="all">All distributors</option>
+                        <t t-foreach="this.state.distributors" t-as="dist" t-key="dist.id">
+                            <option t-att-value="'' + dist.id"><t t-esc="this.distributorLabel(dist)"/></option>
+                        </t>
+                    </select>
+                    <input type="date" class="form-control form-control-sm shadow-sm" style="max-width: 170px;"
+                           t-model="this.state.date" t-on-change="refresh"/>
+                    <div class="input-group input-group-sm shadow-sm" style="max-width: 260px;">
+                        <span class="input-group-text bg-white text-muted border-end-0"><i class="fa fa-search"/></span>
+                        <input type="text" class="form-control border-start-0" placeholder="Search field staff or Dist…"
+                               t-model="this.state.search"/>
+                    </div>
+                </div>
+                <div class="table-responsive position-relative">
+                    <t t-if="this.state.isLoading">
+                        <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center bg-white" style="z-index: 5; opacity: 0.7;">
+                            <div class="spinner-border text-primary" role="status"/>
+                        </div>
+                    </t>
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="bg-light text-uppercase small fw-bold text-muted">
+                            <tr>
+                                <th class="ps-4">Field Staff</th>
+                                <th>Distributor</th>
+                                <th class="text-center"><t t-esc="this.isBookerTab ? 'Planned' : 'Assigned'"/></th>
+                                <th class="text-center">Done</th>
+                                <th class="text-center">Progress</th>
+                                <th class="text-end pe-4">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-if="!this.filteredRows.length and !this.state.isLoading">
+                                <tr><td colspan="6" class="text-center py-5 text-muted fw-bold">No performance records match these filters.</td></tr>
+                            </t>
+                            <t t-foreach="this.groupedRows" t-as="group" t-key="group.id">
+                                <tr>
+                                    <td colspan="6" class="ps-4 py-2" t-att-style="this.distGroupStyle(group.id)">
+                                        <span class="badge fw-bold" t-att-style="this.distBadgeStyle(group.id)">
+                                            <t t-esc="group.name"/>
+                                            <t t-if="group.code"> · <t t-esc="group.code"/></t>
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr t-foreach="group.rows" t-as="row" t-key="row.id">
+                                    <td class="ps-4">
+                                        <div class="fw-bold text-dark"><t t-esc="row.name"/></div>
+                                        <small class="text-muted d-block"><t t-esc="row.login"/></small>
+                                    </td>
+                                    <td>
+                                        <span class="badge fw-bold" t-att-style="this.distBadgeStyle(row.company_id)">
+                                            <t t-esc="row.company_name"/>
+                                        </span>
+                                    </td>
+                                    <td class="text-center fw-bold"><t t-esc="this.isBookerTab ? row.planned : row.assigned"/></td>
+                                    <td class="text-center fw-bold"><t t-esc="row.done"/></td>
+                                    <td class="text-center fw-bold"><t t-esc="row.progress"/>%</td>
+                                    <td class="text-end pe-4">
+                                        <button class="btn btn-sm btn-outline-dark fw-bold" t-on-click="() => this.openRow(row)">View</button>
+                                    </td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

@@ -11,14 +11,14 @@
         <record id="rule_shahtaj_zone_company" model="ir.rule">
             <field name="name">Shahtaj Zone: multi-company</field>
             <field name="model_id" ref="model_shahtaj_zone"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_route_company" model="ir.rule">
             <field name="name">Shahtaj Route: multi-company</field>
             <field name="model_id" ref="model_shahtaj_route"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
@@ -32,49 +32,49 @@
         <record id="rule_shahtaj_visit_task_company" model="ir.rule">
             <field name="name">Shahtaj Visit Task: multi-company</field>
             <field name="model_id" ref="model_shahtaj_visit_task"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_visit_company" model="ir.rule">
             <field name="name">Shahtaj Visit: multi-company</field>
             <field name="model_id" ref="model_shahtaj_visit"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_visit_target_company" model="ir.rule">
             <field name="name">Shahtaj Visit Target: multi-company</field>
             <field name="model_id" ref="model_shahtaj_visit_target"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_dm_delivery_company" model="ir.rule">
             <field name="name">Shahtaj DM Delivery: multi-company</field>
             <field name="model_id" ref="model_shahtaj_dm_delivery"/>
-            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('company_id', 'in', company_ids), ('company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_dm_delivery_line_company" model="ir.rule">
             <field name="name">Shahtaj DM Delivery Line: multi-company</field>
             <field name="model_id" ref="model_shahtaj_dm_delivery_line"/>
-            <field name="domain_force">[('delivery_id.company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('delivery_id.company_id', 'in', company_ids), ('delivery_id.company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_visit_line_company" model="ir.rule">
             <field name="name">Shahtaj Visit Line: multi-company</field>
             <field name="model_id" ref="model_shahtaj_visit_line"/>
-            <field name="domain_force">[('visit_id.company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('visit_id.company_id', 'in', company_ids), ('visit_id.company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
         <record id="rule_shahtaj_visit_target_line_company" model="ir.rule">
             <field name="name">Shahtaj Visit Target Line: multi-company</field>
             <field name="model_id" ref="model_shahtaj_visit_target_line"/>
-            <field name="domain_force">[('target_id.company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', ('target_id.company_id', 'in', company_ids), ('target_id.company_id', 'in', user.company_ids.ids)]</field>
             <field name="global" eval="True"/>
         </record>
 
@@ -169,16 +169,18 @@
             <field name="perm_unlink" eval="False"/>
         </record>
 
-        <!-- Manufacturer: read Dist / OB / DM users across allowed companies -->
+        <!-- Manufacturer: read Dist order bookers and delivery men, plus self -->
         <record id="rule_shahtaj_manufacturer_read_staff" model="ir.rule">
-            <field name="name">Manufacturer: read distributor and field staff</field>
+            <field name="name">Manufacturer: read field staff</field>
             <field name="model_id" ref="base.model_res_users"/>
             <field name="domain_force">[
-                '|', '|', '|',
-                ('shahtaj_is_distributor', '=', True),
+                '|',
+                ('id', '=', user.id),
+                '&amp;',
+                '|',
                 ('shahtaj_is_order_booker', '=', True),
                 ('shahtaj_is_delivery_man', '=', True),
-                ('id', '=', user.id),
+                ('company_id.shahtaj_is_distributor_company', '=', True),
             ]</field>
             <field name="groups" eval="[(4, ref('group_shahtaj_manufacturer'))]"/>
             <field name="perm_read" eval="True"/>

@@ -1918,13 +1918,13 @@ class ResCompany(models.Model):
         if role not in ('order_booker', 'delivery_man'):
             raise UserError(_('Choose Order Booker or Delivery Man.'))
         if not distributor_id:
-            raise UserError(_('Choose the distributor this field worker belongs to.'))
+            raise UserError(_('Choose the distributor this field staff member belongs to.'))
 
         company = self.sudo().with_context(active_test=False).browse(distributor_id).exists()
         if not company or not company.shahtaj_is_distributor_company:
             raise UserError(_('Choose a valid distributor company.'))
         if not company.active:
-            raise UserError(_('Cannot create a field worker on an archived distributor.'))
+            raise UserError(_('Cannot create field staff on an archived distributor.'))
 
         Users = self.env['res.users']
         if Users._shahtaj_login_conflict(login):
@@ -1950,7 +1950,7 @@ class ResCompany(models.Model):
         })
         self.env['shahtaj.activity.log'].log_business(
             operation='hq.field_worker.create',
-            name='Field worker created',
+            name='Field staff created',
             related_record=worker,
             message=_(
                 'Created %(role)s %(login)s for %(distributor)s',
@@ -1966,6 +1966,427 @@ class ResCompany(models.Model):
             'company_id': company.id,
             'role': role,
         }
+
+    @api.model
+    def _shahtaj_hq_float(self, value, error_message):
+        if value in (None, False, ''):
+            return 0.0
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            raise UserError(error_message)
+
+    @api.model
+    def _shahtaj_hq_ops_date(self, ops_date=None):
+        Portal = self.env['shahtaj.portal.read']
+        ops_date = (ops_date or '').strip() or Portal._pkt_today().isoformat()
+        try:
+            start_dt, end_dt = Portal._pkt_bounds(ops_date)
+        except (TypeError, ValueError):
+            ops_date = Portal._pkt_today().isoformat()
+            start_dt, end_dt = Portal._pkt_bounds(ops_date)
+        return ops_date, start_dt, end_dt
+
+    @api.model
+    def _shahtaj_hq_dist_brief_rows(self, companies):
+        return [{
+            'id': company.id,
+            'name': company.name or '',
+            'code': company.shahtaj_distributor_code or '',
+            'active': bool(company.active),
+        } for company in companies]
+
+    @api.model
+    def shahtaj_hq_booker_performance(self, ops_date=None, company_id=None):
+        """HQ booker performance for one Asia/Karachi day, grouped by Dist."""
+        self._shahtaj_assert_manufacturer_portal()
+        ops_date, start_dt, end_dt = self._shahtaj_hq_ops_date(ops_date)
+        dists = self.sudo().with_context(active_test=False).search(
+            self._shahtaj_removable_distributor_domain(),
+            order='active desc, name asc',
+        )
+        if company_id:
+            dists = dists.filtered(lambda company: company.id == int(company_id))
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        Task = self.env['shahtaj.visit.task'].sudo()
+        SaleOrder = self.env['sale.order'].sudo()
+        bookers = Users.search([
+            ('shahtaj_is_order_booker', '=', True),
+            ('company_id', 'in', dists.ids),
+            ('active', '=', True),
+        ], order='company_id, name, id')
+        rows = []
+        totals = {'bookers': 0, 'planned': 0, 'done': 0, 'pending': 0, 'orders': 0}
+        for booker in bookers:
+            company = booker.company_id
+            tasks = Task.search([
+                ('task_kind', '=', 'order_booker'),
+                ('order_booker_id', '=', booker.id),
+                ('scheduled_date', '=', ops_date),
+                ('state', '!=', 'cancelled'),
+            ])
+            planned = len(tasks)
+            done = len(tasks.filtered(lambda task: task.state == 'completed'))
+            pending = len(tasks.filtered(lambda task: task.state in ('pending', 'in_progress')))
+            skipped = len(tasks.filtered(lambda task: task.state == 'skipped'))
+            orders = SaleOrder.search_count([
+                ('company_id', '=', company.id),
+                ('shahtaj_order_booker_id', '=', booker.id),
+                ('shahtaj_visit_id', '!=', False),
+                ('date_order', '>=', start_dt),
+                ('date_order', '<=', end_dt),
+            ])
+            progress = round((done / planned) * 100.0, 1) if planned else 0.0
+            rows.append({
+                'id': booker.id,
+                'name': booker.name or '',
+                'login': booker.login or '',
+                'employee_code': booker.shahtaj_employee_code or '',
+                'company_id': company.id,
+                'company_name': company.name or '',
+                'company_code': company.shahtaj_distributor_code or '',
+                'planned': planned,
+                'done': done,
+                'pending': pending,
+                'skipped': skipped,
+                'orders': orders,
+                'progress': progress,
+                'status': booker.shahtaj_online_status or 'offline',
+            })
+            totals['bookers'] += 1
+            totals['planned'] += planned
+            totals['done'] += done
+            totals['pending'] += pending
+            totals['orders'] += orders
+        return {
+            'date': ops_date,
+            'distributors': self._shahtaj_hq_dist_brief_rows(dists),
+            'rows': rows,
+            'totals': totals,
+        }
+
+    @api.model
+    def shahtaj_hq_booker_day_detail(self, booker_id, ops_date=None):
+        """HQ drill-down: one booker's tasks and shop orders for a day."""
+        self._shahtaj_assert_manufacturer_portal()
+        ops_date, start_dt, end_dt = self._shahtaj_hq_ops_date(ops_date)
+        booker = self.env['res.users'].sudo().with_context(active_test=False).browse(
+            int(booker_id)
+        ).exists()
+        if not booker or not booker.shahtaj_is_order_booker:
+            raise UserError(_('Order booker not found.'))
+        if not booker.company_id.shahtaj_is_distributor_company:
+            raise UserError(_('This order booker is not attributed to a distributor.'))
+        tasks = self.env['shahtaj.visit.task'].sudo().search([
+            ('task_kind', '=', 'order_booker'),
+            ('order_booker_id', '=', booker.id),
+            ('scheduled_date', '=', ops_date),
+        ], order='route_id, shop_id, id')
+        orders = self.env['sale.order'].sudo().search([
+            ('company_id', '=', booker.company_id.id),
+            ('shahtaj_order_booker_id', '=', booker.id),
+            ('shahtaj_visit_id', '!=', False),
+            ('date_order', '>=', start_dt),
+            ('date_order', '<=', end_dt),
+        ], order='date_order desc, id desc')
+        return {
+            'date': ops_date,
+            'booker': {
+                'id': booker.id,
+                'name': booker.name or '',
+                'login': booker.login or '',
+                'employee_code': booker.shahtaj_employee_code or '',
+                'company_id': booker.company_id.id,
+                'company_name': booker.company_id.name or '',
+                'company_code': booker.company_id.shahtaj_distributor_code or '',
+            },
+            'tasks': [{
+                'id': task.id,
+                'shop': task.shop_id.display_name or '',
+                'route': task.route_id.display_name or '',
+                'zone': task.zone_id.display_name or '',
+                'state': task.state or '',
+            } for task in tasks],
+            'orders': [{
+                'id': order.id,
+                'name': order.name or '',
+                'shop': order.partner_id.display_name or '',
+                'amount': order.amount_untaxed or 0.0,
+                'state': order.state or '',
+            } for order in orders],
+        }
+
+    @api.model
+    def shahtaj_hq_dm_performance(self, ops_date=None, company_id=None):
+        """HQ delivery man performance for one Asia/Karachi day, grouped by Dist."""
+        self._shahtaj_assert_manufacturer_portal()
+        ops_date, _start_dt, _end_dt = self._shahtaj_hq_ops_date(ops_date)
+        dists = self.sudo().with_context(active_test=False).search(
+            self._shahtaj_removable_distributor_domain(),
+            order='active desc, name asc',
+        )
+        if company_id:
+            dists = dists.filtered(lambda company: company.id == int(company_id))
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        Delivery = self.env['shahtaj.dm.delivery'].sudo()
+        dms = Users.search([
+            ('shahtaj_is_delivery_man', '=', True),
+            ('company_id', 'in', dists.ids),
+            ('active', '=', True),
+        ], order='company_id, name, id')
+        done_states = ('delivered', 'returned')
+        rows = []
+        totals = {'delivery_men': 0, 'assigned': 0, 'done': 0, 'pending': 0}
+        for dm in dms:
+            company = dm.company_id
+            jobs = Delivery.search([
+                ('delivery_man_id', '=', dm.id),
+                ('company_id', '=', company.id),
+                ('scheduled_date', '=', ops_date),
+            ])
+            assigned = len(jobs)
+            done = len(jobs.filtered(lambda job: job.state in done_states))
+            pending = max(assigned - done, 0)
+            progress = round((done / assigned) * 100.0, 1) if assigned else 0.0
+            rows.append({
+                'id': dm.id,
+                'name': dm.name or '',
+                'login': dm.login or '',
+                'employee_code': dm.shahtaj_employee_code or '',
+                'company_id': company.id,
+                'company_name': company.name or '',
+                'company_code': company.shahtaj_distributor_code or '',
+                'assigned': assigned,
+                'done': done,
+                'pending': pending,
+                'progress': progress,
+                'status': dm.shahtaj_online_status or 'offline',
+            })
+            totals['delivery_men'] += 1
+            totals['assigned'] += assigned
+            totals['done'] += done
+            totals['pending'] += pending
+        return {
+            'date': ops_date,
+            'distributors': self._shahtaj_hq_dist_brief_rows(dists),
+            'rows': rows,
+            'totals': totals,
+        }
+
+    @api.model
+    def shahtaj_hq_dm_day_detail(self, dm_id, ops_date=None):
+        """HQ drill-down: one delivery man's jobs for a day."""
+        self._shahtaj_assert_manufacturer_portal()
+        ops_date, _start_dt, _end_dt = self._shahtaj_hq_ops_date(ops_date)
+        dm = self.env['res.users'].sudo().with_context(active_test=False).browse(
+            int(dm_id)
+        ).exists()
+        if not dm or not dm.shahtaj_is_delivery_man:
+            raise UserError(_('Delivery man not found.'))
+        if not dm.company_id.shahtaj_is_distributor_company:
+            raise UserError(_('This delivery man is not attributed to a distributor.'))
+        jobs = self.env['shahtaj.dm.delivery'].sudo().search([
+            ('delivery_man_id', '=', dm.id),
+            ('company_id', '=', dm.company_id.id),
+            ('scheduled_date', '=', ops_date),
+        ], order='id desc')
+        return {
+            'date': ops_date,
+            'delivery_man': {
+                'id': dm.id,
+                'name': dm.name or '',
+                'login': dm.login or '',
+                'employee_code': dm.shahtaj_employee_code or '',
+                'company_id': dm.company_id.id,
+                'company_name': dm.company_id.name or '',
+                'company_code': dm.company_id.shahtaj_distributor_code or '',
+            },
+            'jobs': [{
+                'id': job.id,
+                'order': job.sale_order_id.display_name or '',
+                'shop': job.partner_id.display_name or '',
+                'state': job.state or '',
+                'field_state': job.field_state or '',
+            } for job in jobs],
+        }
+
+    @api.model
+    def _shahtaj_hq_target_row(self, target):
+        company = target.company_id
+        booker = target.order_booker_id
+        return {
+            'id': target.id,
+            'name': target.name or '',
+            'company_id': company.id if company else False,
+            'company_name': company.name or '',
+            'company_code': company.shahtaj_distributor_code or '',
+            'booker_id': booker.id if booker else False,
+            'booker_name': booker.name or '',
+            'date_start': fields.Date.to_string(target.date_start) if target.date_start else '',
+            'date_end': fields.Date.to_string(target.date_end) if target.date_end else '',
+            'period_status': target.period_status or '',
+            'target_type': target.target_type or '',
+            'target_value': target.target_value or 0.0,
+            'target_weight_uom': target.target_weight_uom or 'kg',
+            'achieved_value': target.achieved_value or 0.0,
+            'remaining_value': target.remaining_value or 0.0,
+            'progress_percent': target.progress_percent or 0.0,
+            'sales_value': target.sales_value or 0.0,
+            'active': bool(target.active),
+            'lines': [{
+                'id': line.id,
+                'product_id': line.product_id.id,
+                'product_name': line.product_id.display_name or '',
+                'measure_type': line.measure_type or 'qty',
+                'target_value': line.target_value or 0.0,
+                'target_weight_uom': line.target_weight_uom or 'kg',
+                'achieved_value': line.achieved_value or 0.0,
+                'progress_percent': line.progress_percent or 0.0,
+            } for line in target.line_ids],
+        }
+
+    @api.model
+    def shahtaj_hq_field_targets(self, company_id=None):
+        """HQ list of Dist order booker targets, plus bookers and catalog products."""
+        self._shahtaj_assert_manufacturer_portal()
+        dists = self.sudo().with_context(active_test=False).search(
+            self._shahtaj_removable_distributor_domain(),
+            order='active desc, name asc',
+        )
+        if company_id:
+            dists = dists.filtered(lambda company: company.id == int(company_id))
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        bookers = Users.search([
+            ('shahtaj_is_order_booker', '=', True),
+            ('company_id', 'in', dists.ids),
+            ('active', '=', True),
+        ], order='company_id, name, id')
+        targets = self.env['shahtaj.visit.target'].sudo().with_context(active_test=False).search([
+            ('company_id', 'in', dists.ids),
+        ], order='date_start desc, id desc')
+        products = self.env['product.product'].sudo().search([
+            ('sale_ok', '=', True),
+            ('active', '=', True),
+            ('product_tmpl_id.active', '=', True),
+            ('default_code', '!=', 'SHAHTAJ-LEGACY'),
+        ], order='name asc')
+        return {
+            'distributors': self._shahtaj_hq_dist_brief_rows(dists),
+            'bookers': [{
+                'id': booker.id,
+                'name': booker.name or '',
+                'company_id': booker.company_id.id,
+                'company_name': booker.company_id.name or '',
+            } for booker in bookers],
+            'products': [{
+                'id': product.id,
+                'name': product.display_name or product.name or '',
+            } for product in products],
+            'targets': [self._shahtaj_hq_target_row(target) for target in targets],
+        }
+
+    @api.model
+    def shahtaj_hq_save_field_target(self, vals):
+        """Create or update a Dist booker target from HQ."""
+        self._shahtaj_assert_manufacturer_portal()
+        vals = vals or {}
+        try:
+            booker_id = int(vals.get('booker_id') or vals.get('order_booker_id') or 0)
+        except (TypeError, ValueError):
+            booker_id = 0
+        booker = self.env['res.users'].sudo().with_context(active_test=False).browse(booker_id).exists()
+        if not booker or not booker.shahtaj_is_order_booker:
+            raise UserError(_('Choose an order booker.'))
+        company = booker.company_id
+        if not company or not company.shahtaj_is_distributor_company:
+            raise UserError(_('The order booker must belong to a distributor.'))
+        target_type = (vals.get('target_type') or '').strip()
+        date_start = vals.get('date_start') or ''
+        date_end = vals.get('date_end') or ''
+        if not date_start or not date_end or not target_type:
+            raise UserError(_('Start date, end date, and target type are required.'))
+        lines = vals.get('lines') or []
+        payload = {
+            'company_id': company.id,
+            'order_booker_id': booker.id,
+            'date_start': date_start,
+            'date_end': date_end,
+            'target_type': target_type,
+            'active': bool(vals.get('active', True)),
+            'product_id': False,
+            'target_weight_uom': vals.get('target_weight_uom') or 'kg',
+        }
+        if target_type == 'product_bundle':
+            payload['target_value'] = 100.0
+        else:
+            payload['target_value'] = self._shahtaj_hq_float(
+                vals.get('target_value'),
+                _('Enter a valid target value.'),
+            )
+        line_commands = [(5, 0, 0)]
+        for line in lines:
+            try:
+                product_id = int(line.get('product_id') or 0)
+            except (TypeError, ValueError):
+                product_id = 0
+            if not product_id:
+                continue
+            line_commands.append((0, 0, {
+                'product_id': product_id,
+                'measure_type': (
+                    line.get('measure_type') or 'qty'
+                    if target_type == 'product_bundle'
+                    else ('weight' if target_type == 'collective_weight' else 'qty')
+                ),
+                'target_value': (
+                    self._shahtaj_hq_float(
+                        line.get('target_value'),
+                        _('Enter a valid product target value.'),
+                    )
+                    if target_type == 'product_bundle' else 0.0
+                ),
+                'target_weight_uom': line.get('target_weight_uom') or payload['target_weight_uom'] or 'kg',
+            }))
+        payload['line_ids'] = line_commands
+        Target = self.env['shahtaj.visit.target'].sudo().with_company(company)
+        try:
+            target_id = int(vals.get('id') or 0)
+        except (TypeError, ValueError):
+            target_id = 0
+        try:
+            if target_id:
+                target = Target.with_context(active_test=False).browse(target_id).exists()
+                if not target:
+                    raise UserError(_('Target not found.'))
+                if not target.company_id.shahtaj_is_distributor_company:
+                    raise UserError(_('This target is not attributed to a distributor.'))
+                if booker.id != target.order_booker_id.id or company.id != target.company_id.id:
+                    raise UserError(_(
+                        'Distributor and order booker cannot be changed on an existing target. '
+                        'Update the target criteria only.'
+                    ))
+                payload['order_booker_id'] = target.order_booker_id.id
+                payload['company_id'] = target.company_id.id
+                target.write(payload)
+            else:
+                target = Target.create(payload)
+        except ValidationError as err:
+            raise UserError(err.args[0] if err.args else str(err)) from err
+        return self._shahtaj_hq_target_row(target)
+
+    @api.model
+    def shahtaj_hq_set_field_target_active(self, target_id, active):
+        """Archive or restore a Dist booker target from HQ."""
+        self._shahtaj_assert_manufacturer_portal()
+        target = self.env['shahtaj.visit.target'].sudo().with_context(active_test=False).browse(
+            int(target_id)
+        ).exists()
+        if not target:
+            raise UserError(_('Target not found.'))
+        if not target.company_id.shahtaj_is_distributor_company:
+            raise UserError(_('This target is not attributed to a distributor.'))
+        target.write({'active': bool(active)})
+        return True
 
     @api.model
     def _shahtaj_hq_active_dist_companies(self, company_id=None):

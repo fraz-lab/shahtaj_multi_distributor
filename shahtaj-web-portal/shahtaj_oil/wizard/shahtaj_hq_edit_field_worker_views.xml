@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_shahtaj_hq_edit_field_worker_wizard_form" model="ir.ui.view">
+        <field name="name">shahtaj.hq.edit.field.worker.wizard.form</field>
+        <field name="model">shahtaj.hq.edit.field.worker.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Edit Field Staff">
+                <group>
+                    <field name="worker_id" invisible="1"/>
+                    <field name="role_label"/>
+                    <field name="distributor_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="name"/>
+                    <field name="login"/>
+                    <field name="password" password="True"/>
+                    <field name="shahtaj_employee_code"/>
+                </group>
+                <div class="alert alert-info" role="alert">
+                    Leave the password empty to keep the current one.
+                    A field staff member can move to another distributor only when they have no visits, schedules, targets, orders, jobs, or van stock.
+                    Login names are unique even if the letter case is different.
+                </div>
+                <footer>
+                    <button name="action_save_field_worker" type="object"
+                            string="Save Field Staff" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

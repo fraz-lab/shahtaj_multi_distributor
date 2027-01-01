@@ -5,14 +5,18 @@
         <field name="model">res.users</field>
         <field name="priority">40</field>
         <field name="arch" type="xml">
-            <list string="Field Network" create="0" delete="0" edit="0"
+            <list string="Field Staff" create="0" delete="0" edit="0"
                   decoration-muted="not active"
                   default_order="company_id, name">
                 <header>
                     <button name="%(action_shahtaj_hq_create_field_worker_wizard)d"
                             type="action"
-                            string="Create Field Worker"
+                            string="Create Field Staff"
                             class="btn-primary"
+                            display="always"/>
+                    <button name="%(action_shahtaj_hq_archived_field_staff)d"
+                            type="action"
+                            string="View Archived"
                             display="always"/>
                 </header>
                 <field name="company_id" string="Distributor"/>
@@ -28,13 +32,44 @@
                 <field name="active" widget="boolean" readonly="1"/>
                 <field name="shahtaj_is_order_booker" column_invisible="1"/>
                 <field name="shahtaj_is_delivery_man" column_invisible="1"/>
+                <button name="action_shahtaj_hq_edit_field_worker" type="object"
+                        string="Edit" icon="fa-pencil" title="Edit" readonly="0"/>
                 <button name="action_shahtaj_hq_archive_field_worker" type="object"
                         string="Archive" icon="fa-archive" title="Archive"
                         invisible="not active" readonly="0"
-                        confirm="Archive this field worker? They will not be able to log in."/>
+                        confirm="Archive this field staff member? They will not be able to log in."/>
                 <button name="action_shahtaj_hq_restore_field_worker" type="object"
                         string="Restore" icon="fa-check" title="Restore"
                         invisible="active" readonly="0"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shahtaj_hq_archived_field_staff_list" model="ir.ui.view">
+        <field name="name">res.users.list.shahtaj.hq.archived.field.staff</field>
+        <field name="model">res.users</field>
+        <field name="priority">41</field>
+        <field name="arch" type="xml">
+            <list string="Archived Field Staff" create="0" delete="0" edit="0"
+                  decoration-muted="not active"
+                  default_order="company_id, name">
+                <header>
+                    <button name="%(action_shahtaj_hq_field_network)d"
+                            type="action"
+                            string="Back to Field Staff"
+                            display="always"/>
+                </header>
+                <field name="company_id" string="Distributor"/>
+                <field name="name"/>
+                <field name="login"/>
+                <field name="shahtaj_employee_code" string="Code" optional="show"/>
+                <field name="shahtaj_field_role" string="Role"/>
+                <field name="active" widget="boolean" readonly="1"/>
+                <field name="shahtaj_is_order_booker" column_invisible="1"/>
+                <field name="shahtaj_is_delivery_man" column_invisible="1"/>
+                <button name="action_shahtaj_hq_restore_field_worker" type="object"
+                        string="Restore" icon="fa-check" title="Restore"
+                        class="btn-success" readonly="0"/>
             </list>
         </field>
     </record>
@@ -44,12 +79,17 @@
         <field name="model">res.users</field>
         <field name="priority">40</field>
         <field name="arch" type="xml">
-            <form string="Field Worker" create="0" delete="0" edit="0">
+            <form string="Field Staff" create="0" delete="0" edit="0">
                 <header>
+                    <button name="action_shahtaj_hq_edit_field_worker" type="object"
+                            string="Edit" class="btn-primary" readonly="0"/>
+                    <button name="action_shahtaj_open_day_progress" type="object"
+                            string="Day Progress" readonly="0"
+                            invisible="not active"/>
                     <button name="action_shahtaj_hq_archive_field_worker" type="object"
                             string="Archive"
                             invisible="not active" readonly="0"
-                            confirm="Archive this field worker? They will not be able to log in."/>
+                            confirm="Archive this field staff member? They will not be able to log in."/>
                     <button name="action_shahtaj_hq_restore_field_worker" type="object"
                             string="Restore" class="oe_highlight"
                             invisible="active" readonly="0"/>
@@ -58,7 +98,7 @@
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
                             invisible="active"/>
                     <group>
-                        <group string="Worker">
+                        <group string="Field Staff">
                             <field name="name" readonly="1"/>
                             <field name="login" readonly="1"/>
                             <field name="shahtaj_employee_code" readonly="1"/>
@@ -96,8 +136,6 @@
                 <filter string="Delivery Men" name="delivery_men"
                         domain="[('shahtaj_is_delivery_man', '=', True)]"/>
                 <separator/>
-                <filter string="Active" name="active" domain="[('active', '=', True)]"/>
-                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
                 <filter string="Online" name="online"
                         domain="[('shahtaj_online_status', '=', 'online')]"/>
                 <filter string="Offline" name="offline"
@@ -111,8 +149,31 @@
         </field>
     </record>
 
+    <record id="view_shahtaj_hq_archived_field_staff_search" model="ir.ui.view">
+        <field name="name">res.users.search.shahtaj.hq.archived.field.staff</field>
+        <field name="model">res.users</field>
+        <field name="priority">41</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="login"/>
+                <field name="shahtaj_employee_code"/>
+                <field name="company_id" string="Distributor"/>
+                <filter string="Order Bookers" name="bookers"
+                        domain="[('shahtaj_is_order_booker', '=', True)]"/>
+                <filter string="Delivery Men" name="delivery_men"
+                        domain="[('shahtaj_is_delivery_man', '=', True)]"/>
+                <separator/>
+                <filter string="Distributor" name="group_company"
+                        context="{'group_by': 'company_id'}"/>
+                <filter string="Role" name="group_role"
+                        context="{'group_by': 'shahtaj_field_role'}"/>
+            </search>
+        </field>
+    </record>
+
     <record id="action_shahtaj_hq_field_network" model="ir.actions.act_window">
-        <field name="name">Field Network</field>
+        <field name="name">Field Staff</field>
         <field name="res_model">res.users</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[
@@ -120,19 +181,19 @@
             ('shahtaj_is_order_booker', '=', True),
             ('shahtaj_is_delivery_man', '=', True),
             ('company_id.shahtaj_is_distributor_company', '=', True),
+            ('active', '=', True),
         ]</field>
         <field name="context">{
-            'search_default_active': 1,
             'search_default_group_company': 1,
-            'active_test': False,
+            'shahtaj_hq_field_staff': True,
         }</field>
         <field name="search_view_id" ref="view_shahtaj_hq_field_network_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                No field workers yet
+                No field staff yet
             </p>
             <p>
-                Create order bookers and delivery men, attribute them to a distributor, or archive a worker.
+                Create, edit, or archive order bookers and delivery men, and keep each person on one distributor.
             </p>
         </field>
     </record>
@@ -149,5 +210,46 @@
         <field name="view_mode">form</field>
         <field name="view_id" ref="view_shahtaj_hq_field_network_form"/>
         <field name="act_window_id" ref="action_shahtaj_hq_field_network"/>
+    </record>
+
+    <record id="action_shahtaj_hq_archived_field_staff" model="ir.actions.act_window">
+        <field name="name">Archived Field Staff</field>
+        <field name="res_model">res.users</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[
+            '|',
+            ('shahtaj_is_order_booker', '=', True),
+            ('shahtaj_is_delivery_man', '=', True),
+            ('company_id.shahtaj_is_distributor_company', '=', True),
+            ('active', '=', False),
+        ]</field>
+        <field name="context">{
+            'search_default_group_company': 1,
+            'active_test': False,
+            'shahtaj_hq_field_staff': True,
+        }</field>
+        <field name="search_view_id" ref="view_shahtaj_hq_archived_field_staff_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No archived field staff
+            </p>
+            <p>
+                Open an archived order booker or delivery man to review the record, then restore access when needed.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_shahtaj_hq_archived_field_staff_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_shahtaj_hq_archived_field_staff_list"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_archived_field_staff"/>
+    </record>
+
+    <record id="action_shahtaj_hq_archived_field_staff_view_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_shahtaj_hq_field_network_form"/>
+        <field name="act_window_id" ref="action_shahtaj_hq_archived_field_staff"/>
     </record>
 </odoo>

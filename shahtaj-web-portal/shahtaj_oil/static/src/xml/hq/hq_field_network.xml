@@ -6,7 +6,7 @@
                 <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-start gap-3 rounded-top">
                     <div>
                         <button class="btn btn-sm btn-outline-secondary fw-bold mb-3" t-on-click="closeWorker">
-                            <i class="fa fa-arrow-left me-1"/> Back to Field Network
+                            <i class="fa fa-arrow-left me-1"/> <t t-esc="this.isArchivedView ? 'Back to Archived Field Staff' : 'Back to Field Staff'"/>
                         </button>
                         <h2 class="h4 fw-bold text-dark mb-1"><t t-esc="this.state.selectedWorker.name"/></h2>
                         <small class="text-muted">
@@ -17,6 +17,10 @@
                     <div class="d-flex align-items-center gap-2">
                         <span t-if="!this.state.selectedWorker.active" class="badge bg-danger">Archived</span>
                         <span t-else="" class="badge bg-success">Active</span>
+                        <button t-if="this.canMutate"
+                                class="btn btn-sm btn-outline-dark fw-bold"
+                                t-on-click="() => this.openEditForm(this.state.selectedWorker)"
+                                t-att-disabled="this.state.isLoading">Edit</button>
                         <button t-if="this.canMutate and this.state.selectedWorker.active"
                                 class="btn btn-sm btn-outline-danger fw-bold"
                                 t-on-click="() => this.askArchive(this.state.selectedWorker)"
@@ -31,7 +35,7 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="border rounded-3 p-3 h-100">
-                                <div class="small text-muted fw-bold mb-2">Worker</div>
+                                <div class="small text-muted fw-bold mb-2">Field Staff</div>
                                 <div class="fw-bold"><t t-esc="this.state.selectedWorker.name"/></div>
                                 <div class="text-muted">Login: <t t-esc="this.state.selectedWorker.login"/></div>
                                 <div class="text-muted">Code: <t t-esc="this.state.selectedWorker.employee_code || '—'"/></div>
@@ -65,23 +69,32 @@
             <t t-else="">
                 <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 rounded-top">
                     <div>
-                        <h2 class="h4 fw-bold text-dark mb-0">Field Network</h2>
-                        <small class="text-muted">Create, archive, and review order bookers and delivery men across distributors.</small>
+                        <button t-if="this.isArchivedView" class="btn btn-sm btn-outline-secondary fw-bold mb-3" t-on-click="closeArchivedView">
+                            <i class="fa fa-arrow-left me-1"/> Back to Field Staff
+                        </button>
+                        <h2 class="h4 fw-bold text-dark mb-0"><t t-esc="this.isArchivedView ? 'Archived Field Staff' : 'Field Staff'"/></h2>
+                        <small class="text-muted">
+                            <t t-if="this.isArchivedView">Review and restore archived order bookers and delivery men across distributors.</t>
+                            <t t-else="">Create, edit, archive, and review order bookers and delivery men across distributors.</t>
+                        </small>
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <button class="btn btn-outline-secondary fw-bold shadow-sm" t-on-click="refresh" t-att-disabled="this.state.isLoading">
                             <i class="fa fa-refresh me-1" t-att-class="{'fa-spin': this.state.isLoading}"/> Refresh
                         </button>
-                        <button t-if="this.canMutate" class="btn btn-dark fw-bold shadow-sm" t-on-click="openCreateForm" t-att-disabled="this.state.isLoading">
-                            <i class="fa fa-plus me-1"/> Create Field Worker
+                        <button t-if="!this.isArchivedView" class="btn btn-outline-danger fw-bold shadow-sm" t-on-click="openArchivedView" t-att-disabled="this.state.isLoading" title="View Archived Field Staff">
+                            <i class="fa fa-archive me-1"/> View Archived
+                        </button>
+                        <button t-if="this.canMutate and !this.isArchivedView" class="btn btn-dark fw-bold shadow-sm" t-on-click="openCreateForm" t-att-disabled="this.state.isLoading">
+                            <i class="fa fa-plus me-1"/> Create Field Staff
                         </button>
                     </div>
                 </div>
 
                 <div class="p-3 border-bottom d-flex flex-wrap gap-2">
                     <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
-                        <div class="text-dark" style="font-weight: 800;">Active workers</div>
-                        <div class="fs-4 text-dark" style="font-weight: 800;"><t t-esc="this.state.totals.workers"/></div>
+                        <div class="text-dark" style="font-weight: 800;"><t t-esc="this.isArchivedView ? 'Archived field staff' : 'Active field staff'"/></div>
+                        <div class="fs-4 text-dark" style="font-weight: 800;"><t t-esc="this.isArchivedView ? this.archivedCount : this.state.totals.workers"/></div>
                     </div>
                     <div class="border rounded-3 px-4 py-2" style="min-width: 170px;">
                         <div class="text-dark" style="font-weight: 800;">Order bookers</div>
@@ -102,7 +115,7 @@
                             t-model="this.state.distributorId">
                         <option value="all">All distributors</option>
                         <t t-foreach="this.state.distributors" t-as="dist" t-key="dist.id">
-                            <option t-att-value="dist.id"><t t-esc="this.distributorLabel(dist)"/></option>
+                            <option t-att-value="'' + dist.id"><t t-esc="this.distributorLabel(dist)"/></option>
                         </t>
                     </select>
                     <select class="form-select form-select-sm shadow-sm" style="max-width: 180px;"
@@ -111,12 +124,10 @@
                         <option value="order_booker">Order Booker</option>
                         <option value="delivery_man">Delivery Man</option>
                     </select>
-                    <select class="form-select form-select-sm shadow-sm" style="max-width: 160px;"
+                    <select t-if="!this.isArchivedView" class="form-select form-select-sm shadow-sm" style="max-width: 160px;"
                             t-model="this.state.status">
                         <option value="active">Active</option>
-                        <option value="archived">Archived</option>
                         <option value="online">Online</option>
-                        <option value="all">All statuses</option>
                     </select>
                     <div class="input-group input-group-sm shadow-sm" style="max-width: 280px;">
                         <span class="input-group-text bg-white text-muted border-end-0"><i class="fa fa-search"/></span>
@@ -135,7 +146,7 @@
                     <table class="table table-hover mb-0 align-middle">
                         <thead class="bg-light text-uppercase small fw-bold text-muted">
                             <tr>
-                                <th class="ps-4">Worker</th>
+                                <th class="ps-4">Field Staff</th>
                                 <th>Distributor</th>
                                 <th>Role</th>
                                 <th>Status</th>
@@ -146,7 +157,7 @@
                             <t t-if="!this.shownCount and !this.state.isLoading">
                                 <tr>
                                     <td colspan="5" class="text-center py-5 text-muted fw-bold">
-                                        No field workers match these filters.
+                                        <t t-esc="this.isArchivedView ? 'No archived field staff found.' : 'No field staff match these filters.'"/>
                                     </td>
                                 </tr>
                             </t>
@@ -192,6 +203,10 @@
                                         <td class="text-end pe-4 text-nowrap">
                                             <button class="btn btn-sm btn-outline-dark fw-bold me-1"
                                                     t-on-click="() => this.openWorker(worker)">View</button>
+                                            <button t-if="this.canMutate"
+                                                    class="btn btn-sm btn-outline-dark fw-bold me-1"
+                                                    t-on-click="() => this.openEditForm(worker)"
+                                                    t-att-disabled="this.state.isLoading">Edit</button>
                                             <button t-if="this.canMutate and worker.active"
                                                     class="btn btn-sm btn-outline-danger fw-bold"
                                                     t-on-click="() => this.askArchive(worker)"
@@ -216,8 +231,8 @@
                 <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 640px; max-width: 96%; max-height: 92vh; overflow-y: auto;">
                     <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
                         <div>
-                            <h5 class="fw-bold mb-0">Create Field Worker</h5>
-                            <small class="text-muted">The worker is attributed to the selected distributor. Login names are unique even if the letter case is different.</small>
+                            <h5 class="fw-bold mb-0"><t t-esc="this.state.editingWorkerId ? 'Edit Field Staff' : 'Create Field Staff'"/></h5>
+                            <small class="text-muted">The field staff member is attributed to the selected distributor. Login names are unique even if the letter case is different. Leave password empty on edit to keep the current one.</small>
                         </div>
                         <button class="btn btn-sm btn-close" t-on-click="closeForm"/>
                     </div>
@@ -227,13 +242,13 @@
                             <select class="form-select shadow-sm" t-model="this.state.form.distributorId">
                                 <option value="">Choose distributor</option>
                                 <t t-foreach="this.activeDistributors" t-as="dist" t-key="dist.id">
-                                    <option t-att-value="dist.id"><t t-esc="this.distributorLabel(dist)"/></option>
+                                    <option t-att-value="'' + dist.id"><t t-esc="this.distributorLabel(dist)"/></option>
                                 </t>
                             </select>
                         </div>
                         <div class="col-md-6">
                             <label class="small fw-bold">Role <span class="text-danger">*</span></label>
-                            <select class="form-select shadow-sm" t-model="this.state.form.role">
+                            <select class="form-select shadow-sm" t-model="this.state.form.role" t-att-disabled="this.state.editingWorkerId">
                                 <option value="order_booker">Order Booker</option>
                                 <option value="delivery_man">Delivery Man</option>
                             </select>
@@ -247,8 +262,12 @@
                             <input type="text" class="form-control shadow-sm" t-model="this.state.form.login" placeholder="e.g. 03001234567 or ahmed" autocomplete="off"/>
                         </div>
                         <div class="col-md-6">
-                            <label class="small fw-bold">Password <span class="text-danger">*</span></label>
-                            <input type="password" class="form-control shadow-sm" t-model="this.state.form.password" autocomplete="new-password"/>
+                            <label class="small fw-bold">
+                                Password
+                                <span t-if="!this.state.editingWorkerId" class="text-danger">*</span>
+                            </label>
+                            <input type="password" class="form-control shadow-sm" t-model="this.state.form.password" autocomplete="new-password"
+                                   t-att-placeholder="this.state.editingWorkerId ? 'Leave empty to keep current password' : ''"/>
                         </div>
                         <div class="col-md-6">
                             <label class="small fw-bold">Employee Code</label>
@@ -257,8 +276,8 @@
                     </div>
                     <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
                         <button class="btn btn-light border fw-bold" t-on-click="closeForm">Cancel</button>
-                        <button class="btn btn-dark fw-bold" t-on-click="submitCreate" t-att-disabled="this.state.isLoading">
-                            Create Field Worker
+                        <button class="btn btn-dark fw-bold" t-on-click="submitForm" t-att-disabled="this.state.isLoading">
+                            <t t-esc="this.state.editingWorkerId ? 'Save Field Staff' : 'Create Field Staff'"/>
                         </button>
                     </div>
                 </div>

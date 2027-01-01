@@ -6,7 +6,7 @@ Progress is computed from completed visits and confirmed sale orders.
 from datetime import timedelta
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 # Only these three target modes are offered to distributors / API.
 TARGET_TYPES = [
@@ -52,8 +52,15 @@ class ShahtajVisitTarget(models.Model):
         string='Company',
         required=True,
         index=True,
-        default=lambda self: self.env.company,
+        default=lambda self: self._shahtaj_default_target_company(),
     )
+
+    @api.model
+    def _shahtaj_default_target_company(self):
+        company = self.env.company
+        if company.shahtaj_is_distributor_company:
+            return company
+        return False
 
     def init(self):
         self.env.cr.execute(
@@ -74,6 +81,38 @@ class ShahtajVisitTarget(models.Model):
         ondelete='restrict',
         domain="[('shahtaj_is_order_booker', '=', True), ('company_id', '=', company_id)]",
     )
+
+    @api.onchange('order_booker_id')
+    def _onchange_order_booker_id_company(self):
+        if self.order_booker_id and self.order_booker_id.company_id:
+            self.company_id = self.order_booker_id.company_id
+
+    @api.onchange('company_id')
+    def _onchange_company_id_booker(self):
+        if (
+            self.company_id
+            and self.order_booker_id
+            and self.order_booker_id.company_id != self.company_id
+        ):
+            self.order_booker_id = False
+
+    @api.constrains('company_id', 'order_booker_id')
+    def _check_booker_company(self):
+        for target in self:
+            booker = target.order_booker_id
+            company = target.company_id
+            if not booker or not company:
+                continue
+            if not company.shahtaj_is_distributor_company:
+                raise ValidationError(_(
+                    'Targets must be set on a distributor company.'
+                ))
+            if booker.company_id != company:
+                raise ValidationError(_(
+                    'Order booker %(booker)s does not belong to %(company)s.',
+                    booker=booker.display_name,
+                    company=company.display_name,
+                ))
     date_start = fields.Date(string='Period Start', required=True)
     date_end = fields.Date(string='Period End', required=True)
     target_type = fields.Selection(
@@ -312,7 +351,7 @@ class ShahtajVisitTarget(models.Model):
         self.ensure_one()
         if not product_ids:
             return {}
-        lines = self.env['sale.order.line'].search(
+        lines = self.env['sale.order.line'].sudo().search(
             self._sale_order_line_domain_for_target(
                 self.order_booker_id,
                 self.date_start,
@@ -330,7 +369,7 @@ class ShahtajVisitTarget(models.Model):
         self.ensure_one()
         if not product_ids:
             return {}
-        lines = self.env['sale.order.line'].search(
+        lines = self.env['sale.order.line'].sudo().search(
             self._sale_order_line_domain_for_target(
                 self.order_booker_id,
                 self.date_start,
@@ -350,7 +389,7 @@ class ShahtajVisitTarget(models.Model):
         self.ensure_one()
         if not product_ids:
             return {}
-        lines = self.env['sale.order.line'].search(
+        lines = self.env['sale.order.line'].sudo().search(
             self._sale_order_line_domain_for_target(
                 self.order_booker_id,
                 self.date_start,
@@ -497,9 +536,15 @@ class ShahtajVisitTarget(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        Users = self.env['res.users'].sudo()
         for vals in vals_list:
             if vals.get('target_type') == 'product_bundle' and not vals.get('target_value'):
                 vals['target_value'] = 100.0
+            booker_id = vals.get('order_booker_id')
+            if booker_id:
+                booker = Users.browse(int(booker_id)).exists()
+                if booker and booker.company_id:
+                    vals['company_id'] = booker.company_id.id
         targets = super().create(vals_list)
         Log = self.env['shahtaj.activity.log']
         for target in targets:
@@ -514,6 +559,32 @@ class ShahtajVisitTarget(models.Model):
     def write(self, vals):
         if vals.get('target_type') == 'product_bundle' and not vals.get('target_value'):
             vals = dict(vals, target_value=100.0)
+        if 'order_booker_id' in vals or 'company_id' in vals:
+            for target in self:
+                if 'order_booker_id' in vals:
+                    try:
+                        new_booker_id = int(vals.get('order_booker_id') or 0)
+                    except (TypeError, ValueError):
+                        new_booker_id = 0
+                    if new_booker_id and new_booker_id != target.order_booker_id.id:
+                        raise UserError(_(
+                            'Distributor and order booker cannot be changed on an existing target. '
+                            'Update the target criteria only.'
+                        ))
+                if 'company_id' in vals and target.company_id:
+                    try:
+                        new_company_id = int(vals.get('company_id') or 0)
+                    except (TypeError, ValueError):
+                        new_company_id = 0
+                    if new_company_id and new_company_id != target.company_id.id:
+                        raise UserError(_(
+                            'Distributor and order booker cannot be changed on an existing target. '
+                            'Update the target criteria only.'
+                        ))
+        if vals.get('order_booker_id'):
+            booker = self.env['res.users'].sudo().browse(int(vals['order_booker_id'])).exists()
+            if booker and booker.company_id:
+                vals = dict(vals, company_id=booker.company_id.id)
         res = super().write(vals)
         tracked = {
             'order_booker_id', 'date_start', 'date_end', 'target_type',

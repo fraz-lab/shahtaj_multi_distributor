@@ -40,7 +40,7 @@
                     <group>
                         <group>
                             <field name="company_id" invisible="1"/>
-                            <field name="order_booker_id" required="1"/>
+                            <field name="order_booker_id" required="1" readonly="id"/>
                             <field name="date_start" required="1"/>
                             <field name="date_end" required="1"/>
                             <field name="period_status" widget="badge" readonly="1"

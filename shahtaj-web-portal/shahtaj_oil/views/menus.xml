@@ -73,10 +73,31 @@
               groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
 
     <menuitem id="menu_shahtaj_hq_field_network"
-              name="Field Network"
+              name="Field Staff"
               parent="menu_shahtaj_manufacturer"
               action="action_shahtaj_hq_field_network"
               sequence="55"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_hq_booker_performance"
+              name="Booker Performance"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_hq_booker_performance"
+              sequence="57"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_hq_dm_performance"
+              name="Delivery Man Performance"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_hq_dm_performance"
+              sequence="58"
+              groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
+
+    <menuitem id="menu_shahtaj_hq_field_targets"
+              name="Field Targets"
+              parent="menu_shahtaj_manufacturer"
+              action="action_shahtaj_hq_visit_target"
+              sequence="59"
               groups="shahtaj_oil.group_shahtaj_manufacturer,base.group_system"/>
 
     <!-- ── 3. Order Booker Operations (UI pack: ob_ops) ── -->
@@ -797,6 +818,7 @@
     <delete model="ir.ui.menu" id="menu_shahtaj_orders_all"/>
     <delete model="ir.ui.menu" id="menu_shahtaj_orders_rejected_menu"/>
     <delete model="ir.ui.menu" id="menu_shahtaj_dm_start_on_the_way"/>
+    <delete model="ir.ui.menu" id="menu_shahtaj_hq_archived_field_staff"/>
 
     <!-- Force-replace menu groups (menuitem @groups merges on upgrade and leaves stale packs). -->
     <record id="menu_shahtaj_accounting" model="ir.ui.menu">

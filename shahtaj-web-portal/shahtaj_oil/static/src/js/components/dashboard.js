@@ -38,10 +38,12 @@ import { ConfirmModal } from "./confirm_modal";
 import { HqDistributors } from "./hq/hq_distributors";
 import { HqCatalog } from "./hq/hq_catalog";
 import { HqFieldNetwork } from "./hq/hq_field_network";
+import { HqFieldPerformance } from "./hq/hq_field_performance";
+import { HqFieldTargets } from "./hq/hq_field_targets";
 import { HqReports } from "./hq/hq_reports";
 
 export class ShahtajDashboard extends Component {
-    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog, HqFieldNetwork, HqReports }; 
+    static components = { StaffManagement, OperationsTracking, DeliveryManPerformance, TerritoryRoutes, WarehouseInventory, FinancialsInvoicing, PortalSettings, SchedulesTargets, BankTransactions, Accounting, FieldReports, ConfirmModal, HqDistributors, HqCatalog, HqFieldNetwork, HqFieldPerformance, HqFieldTargets, HqReports }; 
 
     setup() {
         this.orm = useService("orm");
@@ -142,6 +144,7 @@ export class ShahtajDashboard extends Component {
             },
             // Tracks which accordion menus are currently expanded
             expandedMenus: {
+                field_network: false,
                 territory: false,
                 warehouse: false,
                 operations: false,
@@ -1119,6 +1122,9 @@ export class ShahtajDashboard extends Component {
         if (tabName === 'staff') {
             const role = canSee('staff', this.state.staffRole) ? this.state.staffRole : defaultStaffRole();
             this.state.staffRole = role || defaultStaffRole();
+        }
+        if (tabName === 'field_network' && (!subTabName || subTabName === 'archived')) {
+            subTabName = 'staff';
         }
         if (tabName === 'operations' && subTabName === 'all_deliveries') {
             subTabName = 'deliveries';

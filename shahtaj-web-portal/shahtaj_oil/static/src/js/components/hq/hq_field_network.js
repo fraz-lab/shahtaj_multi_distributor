@@ -26,6 +26,7 @@ export class HqFieldNetwork extends Component {
         this.notification = useService("notification");
         this.state = useState({
             isLoading: false,
+            viewMode: "active",
             distributors: [],
             workers: [],
             totals: { workers: 0, bookers: 0, delivery_men: 0, online: 0 },
@@ -35,6 +36,7 @@ export class HqFieldNetwork extends Component {
             status: "active",
             selectedWorker: null,
             showForm: false,
+            editingWorkerId: null,
             form: this._emptyForm(),
             confirmModal: {
                 isOpen: false,
@@ -47,6 +49,24 @@ export class HqFieldNetwork extends Component {
         });
         onWillStart(() => this.refresh());
         onWillDestroy(() => releaseOwnerPortalBusy(this));
+    }
+
+    get isArchivedView() {
+        return this.state.viewMode === "archived";
+    }
+
+    openArchivedView() {
+        this.state.viewMode = "archived";
+        this.state.status = "archived";
+        this.state.selectedWorker = null;
+        this.state.search = "";
+    }
+
+    closeArchivedView() {
+        this.state.viewMode = "active";
+        this.state.status = "active";
+        this.state.selectedWorker = null;
+        this.state.search = "";
     }
 
     get canMutate() {
@@ -137,6 +157,10 @@ export class HqFieldNetwork extends Component {
         return this.filteredWorkers.length;
     }
 
+    get archivedCount() {
+        return (this.state.workers || []).filter((row) => !row.active).length;
+    }
+
     distributorLabel(dist) {
         const code = dist.code ? ` · ${dist.code}` : "";
         return `${dist.name}${code}`;
@@ -180,6 +204,7 @@ export class HqFieldNetwork extends Component {
         if (!this.canMutate) {
             return;
         }
+        this.state.editingWorkerId = null;
         this.state.form = this._emptyForm();
         if (this.state.distributorId !== "all") {
             const selected = this.activeDistributors.find(
@@ -192,8 +217,25 @@ export class HqFieldNetwork extends Component {
         this.state.showForm = true;
     }
 
+    openEditForm(worker) {
+        if (!this.canMutate || !worker) {
+            return;
+        }
+        this.state.editingWorkerId = worker.id;
+        this.state.form = {
+            distributorId: String(worker.company_id || ""),
+            role: worker.role_key || "order_booker",
+            name: worker.name || "",
+            login: worker.login || "",
+            password: "",
+            employee_code: worker.employee_code || "",
+        };
+        this.state.showForm = true;
+    }
+
     closeForm() {
         this.state.showForm = false;
+        this.state.editingWorkerId = null;
         this.state.form = this._emptyForm();
     }
 
@@ -202,14 +244,22 @@ export class HqFieldNetwork extends Component {
         this.state.confirmModal.onConfirm = null;
     }
 
-    loginTakenLocally(login) {
+    loginTakenLocally(login, excludeId = null) {
         const key = (login || "").trim().toLowerCase();
         if (!key) {
             return false;
         }
         return (this.state.workers || []).some(
-            (row) => (row.login || "").trim().toLowerCase() === key,
+            (row) => row.id !== excludeId && (row.login || "").trim().toLowerCase() === key,
         );
+    }
+
+    async submitForm() {
+        if (this.state.editingWorkerId) {
+            await this.submitEdit();
+            return;
+        }
+        await this.submitCreate();
     }
 
     async submitCreate() {
@@ -221,7 +271,7 @@ export class HqFieldNetwork extends Component {
         const login = (form.login || "").trim();
         const password = form.password || "";
         if (!form.distributorId) {
-            this.notification.add("Choose the distributor this field worker belongs to.", { type: "danger" });
+            this.notification.add("Choose the distributor this field staff member belongs to.", { type: "danger" });
             return;
         }
         if (!name || !login || !password) {
@@ -244,10 +294,53 @@ export class HqFieldNetwork extends Component {
                 employee_code: (form.employee_code || "").trim(),
             }]);
             this.closeForm();
-            this.notification.add("Field worker created.", { type: "success" });
+            this.notification.add("Field staff member created.", { type: "success" });
             await this.refresh();
         } catch (error) {
-            this.notification.add(error.data?.message || error.message || "Could not create field worker.", { type: "danger" });
+            this.notification.add(error.data?.message || error.message || "Could not create field staff.", { type: "danger" });
+        } finally {
+            this.state.isLoading = false;
+            releaseOwnerPortalBusy(this);
+        }
+    }
+
+    async submitEdit() {
+        if (!this.canMutate || this.state.isLoading || !this.state.editingWorkerId) {
+            return;
+        }
+        const form = this.state.form;
+        const name = (form.name || "").trim();
+        const login = (form.login || "").trim();
+        if (!form.distributorId) {
+            this.notification.add("Choose the distributor this field staff member belongs to.", { type: "danger" });
+            return;
+        }
+        if (!name || !login) {
+            this.notification.add("Name and login are required.", { type: "danger" });
+            return;
+        }
+        if (this.loginTakenLocally(login, this.state.editingWorkerId)) {
+            this.notification.add(`Login "${login}" is already used.`, { type: "danger" });
+            return;
+        }
+        this.state.isLoading = true;
+        openPortalBusy(this);
+        try {
+            await this.orm.call("res.users", "shahtaj_hq_update_field_worker", [
+                this.state.editingWorkerId,
+                {
+                    distributor_id: Number(form.distributorId),
+                    name,
+                    login,
+                    password: form.password || "",
+                    employee_code: (form.employee_code || "").trim(),
+                },
+            ]);
+            this.closeForm();
+            this.notification.add("Field staff member updated.", { type: "success" });
+            await this.refresh();
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message || "Could not update field staff.", { type: "danger" });
         } finally {
             this.state.isLoading = false;
             releaseOwnerPortalBusy(this);
@@ -260,7 +353,7 @@ export class HqFieldNetwork extends Component {
         }
         this.state.confirmModal = {
             isOpen: true,
-            title: "Archive Field Worker",
+            title: "Archive Field Staff",
             message: `Archive ${worker.name}? They will not be able to log in.`,
             confirmLabel: "Archive",
             confirmClass: "btn btn-danger ms-2 fw-bold px-4",
@@ -274,7 +367,7 @@ export class HqFieldNetwork extends Component {
         }
         this.state.confirmModal = {
             isOpen: true,
-            title: "Restore Field Worker",
+            title: "Restore Field Staff",
             message: `Restore ${worker.name}? They will regain access.`,
             confirmLabel: "Restore",
             confirmClass: "btn btn-success ms-2 fw-bold px-4",
@@ -288,10 +381,10 @@ export class HqFieldNetwork extends Component {
         openPortalBusy(this);
         try {
             await this.orm.call("res.users", "shahtaj_hq_set_field_worker_active", [worker.id, active]);
-            this.notification.add(active ? "Field worker restored." : "Field worker archived.", { type: "success" });
+            this.notification.add(active ? "Field staff member restored." : "Field staff member archived.", { type: "success" });
             await this.refresh();
         } catch (error) {
-            this.notification.add(error.data?.message || error.message || "Could not update field worker.", { type: "danger" });
+            this.notification.add(error.data?.message || error.message || "Could not update field staff.", { type: "danger" });
         } finally {
             this.state.isLoading = false;
             releaseOwnerPortalBusy(this);

@@ -379,6 +379,22 @@ class ShahtajDmDelivery(models.Model):
         compute='_compute_display_name',
         store=True,
     )
+    shahtaj_order_name = fields.Char(
+        string='Order Name',
+        compute='_compute_shahtaj_hq_labels',
+        compute_sudo=True,
+    )
+    shahtaj_shop_name = fields.Char(
+        string='Shop Name',
+        compute='_compute_shahtaj_hq_labels',
+        compute_sudo=True,
+    )
+
+    @api.depends('sale_order_id', 'partner_id')
+    def _compute_shahtaj_hq_labels(self):
+        for delivery in self:
+            delivery.shahtaj_order_name = delivery.sale_order_id.sudo().display_name or ''
+            delivery.shahtaj_shop_name = delivery.partner_id.sudo().display_name or ''
     line_ids = fields.One2many(
         'shahtaj.dm.delivery.line',
         'delivery_id',

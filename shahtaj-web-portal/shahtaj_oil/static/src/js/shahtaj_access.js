@@ -221,7 +221,7 @@ const FINANCIAL_WAREHOUSE_SUBS = new Set(["inventory", "taxes", "archive"]);
 const MENU_SUBS = {
     distributors: [],
     catalog: [],
-    field_network: [],
+    field_network: ["staff", "booker_performance", "dm_performance", "targets"],
     territory: ["areas", "routes", "shops"],
     warehouse: ["inventory", "management", "taxes"],
     operations: ["orders", "deliveries", "checkins", "performance", "dm_performance"],
